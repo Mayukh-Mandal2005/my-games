@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Drowned Bells</title>
+<meta name="claude:search" content="The Drowned Bells is a turn-based strategy game played in the browser against a computer opponent. Players command soldiers and boats on a 3D hex archipelago where the tide rises and falls every few rounds, flooding and exposing the ground, and race to claim sunken bells. It has a teal sea, chalk cliffs and small painted figures. Similar to a hex wargame, 4X-lite or tactics board game, with one or two computer rivals or two people sharing a screen. Each soldier is walked in third or first person, with a map view as an option. Short hands-on lessons and a practice match teach new players.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--sea:#0a2c31;--sea2:#12434a;--line:#2b6067;--ink:#f4f8f1;--dim:#b4cfca;--me:#f2503b;--bell:#8fe0c4;--wet:#1746c4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0f6f7d;color:var(--ink);font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif}
+#stage{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#over{pointer-events:none}
+button{font:inherit;color:inherit;border:0;background:var(--sea2);border-radius:6px;min-height:44px;padding:6px 14px;cursor:pointer;touch-action:manipulation}
+button:hover:not(:disabled){background:#1b5861}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:"Grenze Gotisch",Georgia,serif;font-weight:700;line-height:1;margin:0}
+.pane{background:rgba(10,44,49,.94);border-radius:8px}
+/* top */
+#top{position:fixed;top:0;left:0;right:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;padding:10px;align-items:start;pointer-events:none}
+#top>*{pointer-events:auto}
+#lords{display:flex;gap:6px;flex-direction:column;justify-self:start}
+.lord{display:grid;grid-template-columns:8px auto auto;column-gap:10px;align-items:center;padding:6px 12px 6px 0;overflow:hidden;opacity:.86}
+.lord.on{opacity:1;box-shadow:0 0 0 2px #fff}
+.lord i{align-self:stretch;margin:-6px 0;grid-row:span 2}
+.lord b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lord .n{font:700 24px/1 "Grenze Gotisch",serif;text-align:right}.lord .n small{font-size:16px;color:var(--dim)}
+.lord .s{font-size:14px;color:var(--dim);grid-column:2/4}
+.lord.out{opacity:.5;text-decoration:line-through}
+#tide{width:372px;padding:8px 10px 6px}
+#tide p{margin:0;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+#tide h2{font-size:24px}#tide p span{font-size:14px;color:var(--dim);text-align:right}
+#slots{position:relative;display:grid;grid-template-columns:repeat(6,1fr);height:58px;margin-top:4px}
+#slots svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mk{position:absolute;inset:0;pointer-events:none}#slots #mk svg{width:18px;height:18px;transform:translate(-50%,-50%);inset:auto;left:58.333%;top:58%;fill:#fff}#mk i{position:absolute;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--sea);transform:translate(-50%,-50%)}
+#slots button{background:none;min-height:0;padding:0;border-radius:4px;position:relative}
+#slots button:hover{background:rgba(255,255,255,.12)}#slots button.now{background:rgba(255,255,255,.2)}#slots button.peek{box-shadow:inset 0 0 0 2px #fff}
+#menu{display:flex;gap:6px;justify-self:end;flex-wrap:wrap;justify-content:end}
+#menu button{padding:0;width:44px;background:rgba(10,44,49,.94)}#menu svg,.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+@media(min-width:901px){#lords{grid-column:1}#tide{grid-column:2}#menu{grid-column:3;grid-row:1}}
+/* bottom */
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;align-items:end;padding:10px;pointer-events:none}
+#bar>*{pointer-events:auto}
+#info{width:330px;padding:10px 14px 10px 10px;display:grid;grid-template-columns:78px minmax(0,1fr);gap:0 10px;min-height:98px;align-items:center}
+#info.plain{grid-template-columns:minmax(0,1fr);padding-left:14px}
+#info img{width:78px;height:78px}#info h3{font-size:24px}#info p{margin:2px 0 0;font-size:15px;line-height:1.3;color:var(--dim)}#info p strong{color:var(--ink);font-weight:700}
+#info button{grid-column:1/-1;margin-top:8px}
+#acts{margin-left:auto;display:flex;gap:8px;align-items:end}
+#acts button{min-height:52px;font-weight:700;background:rgba(10,44,49,.94)}#acts button.on{box-shadow:0 0 0 2px #fff}
+#acts #end{background:var(--me);font-size:19px;padding:6px 22px;color:#fff;background:#d13a26}#acts #end:hover{background:#b92f1d}#end small{display:block;font-size:14px;font-weight:500;line-height:1.1}
+#tray{position:fixed;right:10px;bottom:74px;width:min(620px,calc(100vw - 20px));padding:14px}
+#tray header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}#tray h2{font-size:28px}
+#tray header button{width:44px;padding:0}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--sea)}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.cards button{display:flex;flex-direction:column;align-items:center;padding:6px 4px 8px;line-height:1.15;gap:2px}.cards img{width:72px;height:72px}.cards b{font-weight:700}.cards span{font-size:14px;color:var(--dim)}
+.rites{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.rites button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 10px;text-align:left;align-items:center;padding:10px}.rites svg{width:40px;height:40px;grid-row:span 2}.rites span{font-size:14px;line-height:1.25;color:var(--dim);grid-column:2/4}.rites em{font:700 20px "Grenze Gotisch",serif}
+#note{margin:10px 0 0;font-size:15px;color:var(--dim)}
+#toast{position:fixed;left:50%;top:128px;transform:translateX(-50%);padding:8px 18px;font:700 24px/1.15 "Grenze Gotisch",serif;text-align:center;pointer-events:none;transition:opacity .25s;opacity:0;max-width:calc(100vw - 32px)}#toast.on{opacity:1}
+#tip{position:fixed;transform:translate(-50%,-100%);padding:6px 12px;pointer-events:none;text-align:center;font-size:15px;line-height:1.25;white-space:nowrap}#tip b{font:700 22px/1 "Grenze Gotisch",serif}
+#coach{position:fixed;left:10px;bottom:118px;width:400px;padding:12px 16px 14px 8px;background:var(--ink);color:#0a2c31;display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px;align-items:center;z-index:3}#coach>img{width:92px;height:92px;align-self:end}#coach h3{font-size:26px;margin-bottom:4px}#coach p{margin:0 0 10px;font-size:19px;line-height:1.3}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns button{background:#d13a26;color:#fff;font-weight:700}.btns button:hover{background:#b92f1d}.btns button+button:not(.quiet){background:#0a2c31}.btns button.quiet,.btns button.quiet:hover{background:none;color:#0a2c31;text-decoration:underline;font-weight:500;padding-inline:4px}
+.dots{display:flex;gap:6px;margin-top:8px}.dots i{width:10px;height:10px;border-radius:50%;background:#b9c9c3}.dots .done{background:#0a2c31}.dots .now{background:#d13a26}
+.nudge{animation:nudge .4s}@keyframes nudge{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#hand{position:fixed;width:46px;height:54px;margin:-58px 0 0 -23px;pointer-events:none;z-index:6;animation:bob .7s ease-in-out infinite alternate}#hand.up{margin-top:6px}#hand.up svg{transform:scaleY(-1)}#hand svg{width:100%;height:100%;fill:#d13a26;stroke:#fff;stroke-width:3;stroke-linejoin:round}@keyframes bob{to{translate:0 -12px}}#hand.up{animation-name:bobup}@keyframes bobup{to{translate:0 12px}}
+.school #lords,.school #tide,.school #info,.school #bundo,.school #acts button{display:none}.school.s-lords #lords{display:flex}.school.s-tide #tide,.school.s-end #end,.school.s-muster #bmuster,.school.s-rites #brites{display:block}.school #coach{bottom:16px}
+/* on foot */
+#goal,#foot,.school #bcam{display:none}.third #goal{display:block;position:fixed;left:50%;transform:translateX(-50%);padding:8px 18px 10px;text-align:center;pointer-events:none;width:max-content;max-width:min(440px,calc(100vw - 16px))}#goal b{display:block;font:700 26px/1.1 "Grenze Gotisch",serif}#goal span{font-size:15px;line-height:1.25;color:var(--dim);display:block;margin-top:2px}
+.third #foot{display:block}.moves{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:8px;align-items:end}.moves button{min-height:56px;font-weight:700;line-height:1.15;background:rgba(10,44,49,.94)}.moves small{display:block;font-size:14px;font-weight:500}.moves #fstrike{background:#fff;color:#0a2c31}
+.still #foot{display:none!important}.third #info{width:300px;min-height:0}.third #info p+p{display:none}.third #brites,.third #bview{display:none}.third #toast{top:228px}.third #end.ready{animation:pulse .8s ease-in-out infinite alternate}@keyframes pulse{to{box-shadow:0 0 0 6px rgba(255,255,255,.55)}}
+#stick{display:none;position:fixed;left:16px;bottom:76px;width:128px;height:128px;border-radius:50%;background:rgba(10,44,49,.5);border:2px solid rgba(255,255,255,.55);touch-action:none}#stick i{position:absolute;inset:36px;border-radius:50%;background:#fff;pointer-events:none}@media(pointer:coarse){#stick{display:block}}
+@media(max-width:1100px){.moves{left:auto;right:10px;transform:none;bottom:76px}}
+details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;text-decoration:underline}
+/* sheets */
+.sheet{position:fixed;inset:0;background:rgba(6,28,32,.72);display:grid;place-items:center;padding:16px;overflow:auto}
+.sheet>div{background:var(--sea);border-radius:10px;width:min(760px,100%);padding:clamp(18px,4vw,34px);max-height:100%;overflow:auto}
+.sheet h2{font-size:44px}.sheet h3{font-size:26px;margin:20px 0 4px}.sheet p{margin:6px 0;max-width:66ch}
+.sheet table{width:100%;border-collapse:collapse;margin-top:8px}.sheet td,.sheet th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}.sheet td:nth-child(n+2):nth-child(-n+5),.sheet .num td+td{white-space:nowrap}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.go{background:#d13a26;color:#fff;font-weight:700;font-size:19px;min-height:52px;padding:6px 26px}.go:hover:not(:disabled){background:#b92f1d}
+/* title */
+#title{position:fixed;inset:0;overflow:auto;display:grid;align-items:center;padding:24px clamp(16px,5vw,72px)}
+#title form{width:min(470px,100%)}
+#title h1{font-size:clamp(58px,8.4vw,104px);line-height:.8;color:#0a2c31;letter-spacing:-.01em}
+#title .lead{color:#0a2c31;font-size:19px;font-weight:700;line-height:1.3;margin:16px 0 18px;max-width:34ch}
+#title .pane{padding:16px}fieldset{border:0;padding:0;margin:0 0 14px}legend{padding:0;font-weight:700;margin-bottom:6px}
+.pick{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.pick button{padding:6px 8px;line-height:1.2}.pick button[aria-pressed=true]{background:var(--ink);color:var(--sea);font-weight:700}
+#trait{margin:6px 0 0;font-size:15px;color:var(--dim);min-height:2.6em}
+#title .row{margin-top:0}#title .go{flex:1 1 100%;font-size:26px;min-height:62px}#title details{margin:6px 0 -8px}
+@media(max-width:900px){#top{grid-template-columns:minmax(0,1fr) auto}#tide{grid-row:2;grid-column:1/3;width:auto;justify-self:stretch}#slots{height:40px}#lords{flex-direction:row;flex-wrap:wrap}#toast{top:200px}}
+@media(max-width:900px) and (min-width:621px){#tide{width:372px;justify-self:center}}
+@media(max-width:620px){#top{padding:8px;gap:6px;grid-template-columns:minmax(0,1fr)}#top>*{grid-column:1;grid-row:auto}#lords{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);justify-self:stretch}.lord{padding:4px 8px 4px 0;column-gap:8px;grid-template-columns:8px minmax(0,1fr) auto}.lord i{margin:-4px 0}.w{display:none}#menu{pointer-events:none}#menu button{pointer-events:auto}#tray:not([hidden])~#bar #info,#game:not(.school) #coach:has(~#tray:not([hidden])){display:none}
+#bar{flex-direction:column;align-items:stretch;gap:6px;padding:8px}#info{width:auto;min-height:74px;grid-template-columns:56px minmax(0,1fr);padding:8px 10px}#info img{width:56px;height:56px}#info h3{font-size:22px}#acts{margin:0}#acts button{flex:1;padding:6px 8px}#acts #end{flex:1.5;padding:6px 8px}
+#tray{left:8px;right:8px;bottom:68px;width:auto;padding:12px}.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.cards img{width:56px;height:56px}.rites{grid-template-columns:minmax(0,1fr)}
+#goal b{font-size:23px}.third #goal{top:auto;bottom:212px}.third #slots,.third #info{display:none}.third #tide{padding-bottom:8px}.third #toast{top:168px}.third .moves{flex-direction:column;align-items:stretch;width:min(176px,calc(100vw - 164px));gap:6px;bottom:68px}.moves button{min-height:44px!important}.moves small{display:none}.moves #fstrike small{display:block}.third #goal{bottom:auto;top:182px}.third #toast{top:262px}
+#coach,.school #coach{left:8px;right:8px;width:auto;bottom:148px;padding:8px 12px 10px 4px;grid-template-columns:68px minmax(0,1fr)}.school #coach{bottom:70px}#coach>img{width:68px;height:68px}#coach p{font-size:17px;margin-bottom:6px}.school.s-lords #lords{display:grid}.school #tray{bottom:auto;top:130px}.school #tray #note{display:none}#toast{top:214px;font-size:21px}
+#title{align-items:stretch;padding:20px 16px 16px}#title form{display:flex;flex-direction:column}#title .pane{margin-top:auto}#title .lead{margin:10px 0 24px;font-size:17px}#title h1{font-size:64px;margin-bottom:0}.sheet table{font-size:14px}.sheet .long{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="gl" aria-label="Game board"></canvas><canvas id="over"></canvas></div>
+
+<div id="game" hidden>
+  <div id="top">
+    <div id="lords"></div>
+    <section id="tide" class="pane" aria-label="Tide clock"><h2 id="tname"></h2><p><span id="tnext"></span><span id="round"></span></p><div id="slots"></div></section>
+    <div id="menu">
+      <button id="bundo" aria-label="Undo" title="Undo (Z)"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 8"/></svg></button>
+      <button id="bcam" aria-label="Change view" title="Change view (V)"><svg viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
+      <button id="bview" aria-label="Centre the map" title="Centre the map (C)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="bsound" aria-label="Sound" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M17 9a4 4 0 0 1 0 6M19.500 6.500a8 8 0 0 1 0 11"/></svg></button>
+      <button id="bhelp" aria-label="How to play" title="How to play (H)"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18v.1"/></svg></button>
+      <button id="bquit" aria-label="Leave to title" title="Leave to title"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg></button>
+    </div>
+  </div>
+  <div id="toast" class="pane" role="status"></div>
+  <div id="tip" class="pane" hidden></div>
+  <div id="hand" hidden><svg viewBox="0 0 46 54"><path d="M15 4h16v22h12L23 50 3 26h12z"/></svg></div>
+  <aside id="coach" class="pane" hidden></aside>
+  <section id="tray" class="pane" hidden></section>
+  <div id="goal" class="pane" role="status"></div>
+  <div id="foot"><div id="stick" aria-hidden="true"><i></i></div><div class="moves"><button id="fstrike" title="Strike (F)" hidden></button><button id="fland" hidden>Land soldier</button><button id="fdone" title="Finish with this figure (Space)" hidden>Stay put<small>Next figure</small></button><button id="fauto" title="Do the suggested move (G)" hidden>Do it for me</button></div></div>
+  <div id="bar">
+    <section id="info" class="pane plain" aria-live="polite"></section>
+    <div id="acts"><button id="bmuster">Muster</button><button id="brites">Rites</button><button id="end">End turn</button></div>
+  </div>
+</div>
+
+<div id="title"><form onsubmit="return false">
+  <h1>The Drowned Bells</h1>
+  <p class="lead">Walk your soldiers out to the old bells. Get them home before the sea comes in. Every bell with your flag on it scores at high tide.</p>
+  <div class="pane">
+    <div class="row"><button class="go" id="start">Play</button><button id="resume" hidden>Continue</button><button id="learn">Lessons</button><button id="how">Rules</button></div>
+    <details><summary>Change house, rival or difficulty</summary>
+    <fieldset><legend>Your house</legend><div class="pick" data-set="house"></div><p id="trait"></p></fieldset>
+    <fieldset><legend>Against</legend><div class="pick" data-set="foe"></div></fieldset>
+    <fieldset id="lvl"><legend>Difficulty</legend><div class="pick" data-set="level"></div></fieldset>
+    <fieldset><legend>Game length</legend><div class="pick" data-set="len"></div></fieldset></details>
+  </div></form>
+</div>
+
+<div id="help" class="sheet" role="dialog" aria-modal="true" aria-labelledby="hh" hidden><div>
+  <h2 id="hh">How to play</h2>
+  <p>Six bells and one Great Bell lie on ground the sea covers. Walk a soldier onto a bell to claim it. Each time high tide arrives, your bells toll at the start of your next turn: 1 renown each, 2 for the Great Bell. The first house to 5 renown wins a short game. A full one goes to 12, or 9 when three houses play. Standing a soldier on a rival's keep until your next turn begins knocks that house out.</p>
+  <h3>Walking and views</h3>
+  <p>You walk each soldier yourself, one after another. Move with W A S D, the arrow keys or the thumb stick, or tap where to go. Drag to look around. Lit ground is as far as they can go this turn, and the beam of light marks a good move. The eye button switches between third person, first person and a map view, where you can also use rites.</p>
+  <h3>The tide</h3>
+  <p>The clock at the top shows six rounds: low, low, rising, high, high, falling. Point at or tap any part of it to see the map at that moment. Sand floods as soon as the tide rises. Marsh floods only at high tide. Grass and chalk stay dry.</p>
+  <p>Soldiers caught in water lose 5 health a round and can only wade one hex. Boats left on dry ground cannot move and take 2 extra damage.</p>
+  <h3>Your turn</h3>
+  <p>Each figure moves, then strikes. Pick one, then pick a hex. White hexes stay dry next round, and blue ones flood. Click a red-ringed enemy to strike it: the numbers you see are exact, with no dice. The defender strikes back if it survives and can reach.</p>
+  <p>You do 1 more damage when a friend stands beside the target. Chalk, villages and keeps each take 1 off the damage. Soldiers heal 3 a turn in your own keep or villages.</p>
+  <h3>Salt</h3>
+  <p>Your keep pays 4 salt a turn and each village 2. Spend it on soldiers, one per settlement each turn and eight in all, or on one rite a turn. Rites hold or hasten the tide, or raise and lower the ground for good. Every rite makes your next one cost 1 more.</p>
+  <h3>Figures</h3><table><thead><tr><th>Name</th><th>Salt</th><th>Health</th><th>Move</th><th>Strike</th><th class="long">What it does</th></tr></thead><tbody id="utable"></tbody></table>
+  <h3>Controls</h3>
+  <p>On foot: F strikes, G does the suggested move, Space finishes with a soldier, V changes the view. On the map: drag to move, scroll or pinch to zoom, right-drag or twist with two fingers to turn it. Keys: Tab next figure, E end turn, Z undo, C centre, H help, M sound, Esc cancel.</p>
+  <div class="row"><button class="go" id="hclose">Back to the game</button></div>
+</div></div>
+<div id="finish" class="sheet" role="dialog" aria-modal="true" hidden><div></div></div>
+
+<script src="three.min.js"></script>
+<script src="engine.js"></script>
+<script src="scene.js"></script>
+<script src="sound.js"></script>
+<script src="school.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

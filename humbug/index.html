@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Humbug</title>
+<meta name="claude:search" content="Humbug is a multiplayer bluffing trivia party game for friends, similar to Balderdash or Fibbage. Everyone invents a fake answer to a strange but true question, then votes for the real one. Points come from finding the truth and from fooling others. It looks like a sweet shop: candy pink, with answers as wrapped sweets that turn out to be gold or black and white humbugs.">
+<meta name="description" content="Make up a lie, spot the truth, fool your friends. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#ff8dbd">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M24 50 2 28v44ZM76 50l22-22v44Z' fill='%23ffe14a' stroke='%232b0b1e' stroke-width='5'/%3E%3Ccircle cx='50' cy='50' r='32' fill='%23fff' stroke='%232b0b1e' stroke-width='6'/%3E%3Cpath d='M36 22v56M50 18v64M64 22v56' stroke='%232b0b1e' stroke-width='7'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Modak&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-screen="home">
+
+  <header>
+    <button id="logo" type="button">Humbug</button>
+    <span id="where"></span>
+    <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+    <button id="leave" class="quiet" type="button">Leave</button>
+  </header>
+
+  <main id="home">
+    <section class="intro">
+      <h1>Humbug</h1>
+      <p class="lead">Make up a lie. Spot the truth. Fool your friends.</p>
+      <form id="enter" class="sheet">
+        <div class="you">
+          <button id="face" type="button" aria-label="Change your sweet"></button>
+          <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Type a name"></label>
+        </div>
+        <button id="go" class="big" type="submit">Start a room</button>
+        <div class="or">
+          <label for="code" class="hide">Room code</label>
+          <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code">
+          <button id="join" class="mid" type="button">Join</button>
+        </div>
+        <button id="solo" class="mid pale" type="button">Play now against the computer</button>
+        <p id="note" role="status"></p>
+      </form>
+    </section>
+    <section class="demo">
+      <p>One of these is true. Which one?</p>
+      <h2 id="demoQ" class="ask"></h2>
+      <div id="demoOpts" class="opts one"></div>
+      <div id="demoSay" role="status"></div>
+    </section>
+  </main>
+
+  <main id="lobby">
+    <section class="sheet invite">
+      <h2>Invite your friends</h2>
+      <p id="codeBig"></p>
+      <p id="inviteText">Send them the link. It opens straight into this room, with no sign-up.</p>
+      <div class="row"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="big pale" type="button">Share</button></div>
+    </section>
+    <section class="sheet setup">
+      <h2>This game</h2>
+      <div id="opts"></div>
+      <button id="start" class="big" type="button">Start the game</button>
+      <p id="startNote"></p>
+    </section>
+    <section class="crowd">
+      <h2 id="crowdTitle">Players</h2>
+      <ul id="crowd"></ul>
+      <button id="addBot" class="mid pale" type="button">Add a computer player</button>
+    </section>
+  </main>
+
+  <main id="game">
+    <div id="time"><span id="round"></span><div class="rock"><i id="rock"></i></div><b id="clock"></b></div>
+    <section id="stage">
+      <h2 id="q" class="ask"></h2>
+      <p id="hint"></p>
+      <form id="write">
+        <label for="lie" class="hide">Your answer</label>
+        <input id="lie" maxlength="48" autocomplete="off" enterkeyhint="done">
+        <button id="hand" class="big">Hand it in</button>
+        <button id="borrow" class="mid pale" type="button">Stuck? Borrow a lie for half points</button>
+        <p id="nope" role="status"></p>
+      </form>
+      <div id="answers" class="opts"></div>
+      <div id="deck"></div>
+    </section>
+    <ol id="players"></ol>
+  </main>
+
+  <main id="end">
+    <h2 id="winner"></h2>
+    <section id="jars"></section>
+    <section id="awards"></section>
+    <section id="bestBox"><h2>The best lies of the game</h2><ul id="best"></ul><p id="saved" role="status"></p></section>
+    <div class="row again"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button></div>
+  </main>
+
+  <div id="lost" role="alert"><div class="sheet"><h2>Reconnecting</h2><p id="lostText"></p></div></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="questions.js"></script>
+<script src="engine.js"></script>
+<script src="bots.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="faces.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

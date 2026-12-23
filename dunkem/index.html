@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Dunkem</title>
+<meta name="claude:search" content="Dunkem is a multiplayer bumper car battle for the browser. Vegetables in fairground dodgems ram each other off a giant biscuit floating in a cup of chai while it goes soggy and gets bitten away. Short rounds, power-ups, a twist each round, and computer players to practise against. Similar to sumo or knockout party games. Turquoise tablecloth, golden biscuit, chunky lettering.">
+<meta name="description" content="Bumper cars on a biscuit. Ram your friends into the chai. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#17b3a8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47' fill='%23fff'/%3E%3Ccircle cx='50' cy='50' r='39' fill='%23c9854a'/%3E%3Ccircle cx='50' cy='50' r='28' fill='%23f6c264' stroke='%2343101c' stroke-width='4'/%3E%3Ccircle cx='72' cy='32' r='13' fill='%23c9854a'/%3E%3Ccircle cx='42' cy='44' r='4' fill='%2343101c'/%3E%3Ccircle cx='54' cy='60' r='4' fill='%2343101c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Chango&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The game: bumper cars on a biscuit"></canvas>
+<div id="app" data-screen="home">
+
+  <header>
+    <button id="leave" class="chip" type="button">Leave</button>
+    <ol id="scores"></ol>
+    <span id="round"></span>
+    <button id="mute" class="chip" type="button" aria-pressed="false">Sound on</button>
+  </header>
+
+  <main id="home">
+    <section class="menu">
+      <h1>Dunkem</h1>
+      <p class="lead">Bumper cars on a biscuit. Knock everyone into the chai.</p>
+      <form id="enter">
+        <div id="drivers" role="radiogroup" aria-label="Your driver"></div>
+        <label for="name" class="hide">Your name</label>
+        <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
+        <button id="join" class="big hot" type="button" hidden></button>
+        <button id="solo" class="big hot" type="submit">Play now</button>
+        <button id="open" class="big" type="button">Play with friends</button>
+        <div class="or"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Got a room code?"><button id="go" class="big" type="button">Join</button></div>
+        <p id="note" role="status"></p>
+      </form>
+    </section>
+    <div class="hole"></div>
+  </main>
+
+  <main id="lobby">
+    <section class="menu">
+      <h2 id="roomTitle">Invite your friends</h2>
+      <p id="codeBig"></p>
+      <p id="inviteText">Send the link. It opens straight into this room.</p>
+      <div class="row" id="inviteRow"><button id="copy" class="big hot" type="button">Copy the link</button><button id="share" class="big" type="button">Share</button></div>
+      <ul id="crowd"></ul>
+      <button id="addBot" class="chip" type="button">Add a computer player</button>
+      <div class="set" id="rounds" role="group" aria-label="Rounds"></div>
+      <button id="start" class="big hot" type="button">Start</button>
+      <p id="startNote">You can drive around while you wait.</p>
+    </section>
+    <div class="hole"></div>
+  </main>
+
+  <main id="game"><div class="hole"></div></main>
+
+  <main id="end">
+    <section class="menu">
+      <h2 id="winner"></h2>
+      <ol id="table"></ol>
+      <div class="row"><button id="again" class="big hot" type="button">Play again</button><button id="toLobby" class="big" type="button">Back to the room</button></div>
+      <p id="endNote"></p>
+    </section>
+    <div class="hole"></div>
+  </main>
+
+  <div id="big" role="status"></div>
+  <p id="hint"></p>
+  <ul id="feed" aria-live="polite"></ul>
+  <button id="ram" type="button" aria-label="Ram"><span>Ram</span></button>
+  <div id="stick"><i></i></div>
+  <div id="lost" role="alert"><div><h2>Reconnecting</h2><p>Finding the room again. This can take a few seconds.</p></div></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="sim.js"></script>
+<script src="bots.js"></script>
+<script src="game.js"></script>
+<script src="sync.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="art.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,3 +1,20 @@
 # My Games
 
-Free browser games. Work happens on the `dev` branch; `main` gets it when it is ready.
+Free browser games. There is nothing to build: every folder is a static site.
+
+| Folder | Game |
+| --- | --- |
+| `doodlejack/` | Draw and guess, with sabotage |
+| `paper-knuckles/` | Draw a fighter and battle |
+| `humbug/` | Bluff trivia |
+| `who-invited-you/` | Hide in the crowd at a wedding |
+| `rotten-egg/` | Last-one-standing mini-games |
+| `dunkem/` | Bumper car battle |
+| `drowned-bells/` | Turn-based strategy (single player) |
+| `ring-and-run/` | 3D runner (single player) |
+
+To run on your computer: `npx serve`, then open the address it prints.
+
+## Branches
+
+`dev` holds the current games. Start each new piece of work from `dev`. `main` is updated only when the owner says the games are ready.

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Doodlejack</title>
+<meta name="claude:search" content="Doodlejack is a multiplayer drawing and guessing party game for friends, similar to skribbl.io or Pictionary. One player draws a secret word while the others guess and spend ink on pranks such as flipping the canvas. A faker round hides one player who does not know the word. Bright yellow and ballpoint blue, with paper sheets and doodled faces.">
+<meta name="description" content="Draw, guess and sabotage your friends. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#ffc91f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 8c10 14 38 28 36 52-2 18-16 28-36 28S16 78 14 60C12 36 40 22 50 8Z' fill='%23ffc91f' stroke='%2317206b' stroke-width='6'/%3E%3Cpath d='M22 40h56v12q-14 8-26-2-12 10-30 2Z' fill='%2317206b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Darumadrop+One&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-screen="home">
+
+  <header>
+    <button id="logo" type="button">Doodlejack</button>
+    <span id="where"></span>
+    <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+    <button id="leave" class="quiet" type="button">Leave</button>
+  </header>
+
+  <main id="home">
+    <section class="intro">
+      <h1>Doodlejack</h1>
+      <p class="lead">One of you draws. Everyone else guesses, or wrecks the drawing.</p>
+      <form id="enter" class="sheet">
+        <div class="you">
+          <button id="face" type="button" aria-label="Change your face"></button>
+          <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Type a name"></label>
+        </div>
+        <button id="go" class="big" type="submit">Start a room</button>
+        <div class="or">
+          <label for="code" class="hide">Room code</label>
+          <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code">
+          <button id="join" class="mid" type="button">Join</button>
+        </div>
+        <button id="solo" class="mid pale" type="button">Play now against the computer</button>
+        <p id="note" role="status"></p>
+      </form>
+    </section>
+    <section class="demo" aria-hidden="true">
+      <div class="paper"><i class="tape"></i><canvas id="demo"></canvas></div>
+      <p id="caption"></p>
+    </section>
+  </main>
+
+  <main id="lobby">
+    <section class="sheet invite">
+      <h2>Invite your friends</h2>
+      <p id="codeBig"></p>
+      <p id="inviteText">Send them the link. It opens straight into this room, with no sign-up.</p>
+      <div class="row"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="big pale" type="button">Share</button></div>
+    </section>
+    <section class="crowd">
+      <h2 id="crowdTitle">Players</h2>
+      <ul id="crowd"></ul>
+      <button id="addBot" class="mid pale" type="button">Add a computer player</button>
+    </section>
+    <section class="sheet setup">
+      <h2>This game</h2>
+      <div id="opts"></div>
+      <details id="ownBox"><summary>Use your own words</summary>
+        <label for="own">At least six, separated by commas</label>
+        <textarea id="own" rows="3" placeholder="our maths teacher, that blue scooter"></textarea></details>
+      <button id="start" class="big" type="button">Start the game</button>
+      <p id="startNote"></p>
+    </section>
+  </main>
+
+  <main id="game">
+    <ol id="players"></ol>
+    <section id="stage">
+      <div id="bar"><span id="clock">0</span><div id="word"></div><span id="round"></span></div>
+      <div id="board"><canvas id="ink" aria-label="The drawing"></canvas><div id="flash" role="status"></div><div id="over"></div></div>
+      <div id="deck"></div>
+    </section>
+    <section id="talk">
+      <ul id="chat" aria-live="polite"></ul>
+      <form id="say"><label for="msg" class="hide">Your guess</label><input id="msg" autocomplete="off" maxlength="80" enterkeyhint="send"><button class="mid">Send</button></form>
+    </section>
+  </main>
+
+  <main id="end">
+    <section id="podium"></section>
+    <section id="awards"></section>
+    <section><h2>The gallery</h2><p>Tap a drawing to watch it being made and save it as a GIF.</p><div id="gallery"></div></section>
+    <div class="row again"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button></div>
+  </main>
+
+  <dialog id="show">
+    <div class="paper"><canvas id="film"></canvas></div>
+    <h2 id="showWord"></h2><p id="showBy"></p>
+    <div class="row"><button id="gifShare" class="big" type="button">Share GIF</button><button id="gifSave" class="big" type="button">Save GIF</button><button id="shut" class="big pale" type="button">Close</button></div>
+    <p id="gifNote" role="status"></p>
+  </dialog>
+  <div id="lost" role="alert"><div class="sheet"><h2>Reconnecting</h2><p id="lostText"></p></div></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="words.js"></script>
+<script src="doodles.js"></script>
+<script src="engine.js"></script>
+<script src="bots.js"></script>
+<script src="ink.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="faces.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

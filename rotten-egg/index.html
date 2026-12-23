@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rotten Egg</title>
+<meta name="claude:search" content="Rotten Egg is a multiplayer last one standing party game for 2 to 12 friends, similar to WarioWare or Fall Guys in quick rounds. Everyone plays the same mini-game of about ten seconds and the worst egg cracks, until one is left. Knocked-out players are fried, throw yolk at survivors and can hatch back in. Duck-egg blue with a tomato red egg carton and egg characters.">
+<meta name="description" content="Quick mini-games. The worst egg cracks each round. Be the last one standing. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#7ed0c6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e2402f'/%3E%3Cpath d='M50 12c17 0 31 28 31 47S68 90 50 90 19 78 19 59s14-47 31-47Z' fill='%23fffaf2'/%3E%3Cpath d='M20 52l13 8 9-13 10 12 10-13 9 11 9-9' fill='none' stroke='%233b1230' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chango&family=Albert+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" hidden></canvas>
+<div id="app" data-screen="home">
+  <header>
+    <span id="where"></span>
+    <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+    <button id="leave" class="quiet" type="button">Leave</button>
+  </header>
+
+  <main id="home">
+    <section class="intro">
+      <h1>Rotten Egg</h1>
+      <p class="lead">Everyone plays the same ten-second game. The worst egg cracks. Last one standing wins.</p>
+      <form id="enter">
+        <div class="you">
+          <button id="face" type="button" aria-label="Change your egg"></button>
+          <label>Your name<input id="name" maxlength="12" autocomplete="off" placeholder="Type a name"></label>
+        </div>
+        <button id="go" class="big" type="submit">Start a room</button>
+        <button id="solo" class="big pale" type="button">Play the computer</button>
+        <div class="or">
+          <label for="code" class="hide">Room code</label>
+          <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code">
+          <button id="join" class="mid" type="button">Join</button>
+        </div>
+        <p id="note" role="status"></p>
+      </form>
+    </section>
+    <div class="box" aria-hidden="true"><ul id="demo" class="carton"></ul></div>
+  </main>
+
+  <main id="stage">
+    <div id="bar"><ul id="row"></ul><span id="clock"></span></div>
+    <div id="brief"><h2 id="gname"></h2><p id="how" role="status"></p></div>
+    <div id="field"><span id="count" aria-hidden="true"></span></div>
+    <p id="mine" role="status"></p>
+  </main>
+
+  <main id="carton">
+    <section class="table">
+      <h2 id="head" role="status"></h2>
+      <p id="panNote"></p>
+      <div class="box"><ul id="eggs" class="carton"></ul></div>
+      <div id="pan"><ul id="fried"></ul></div>
+    </section>
+    <section id="side">
+      <div id="invite">
+        <h3>Invite friends</h3>
+        <p id="codeBig"></p>
+        <p id="inviteText">The link opens straight into this room, with no sign-up.</p>
+        <div class="row"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="big pale" type="button">Share</button></div>
+      </div>
+      <div id="setup">
+        <button id="addBot" class="mid pale" type="button">Add a computer player</button>
+        <button id="start" class="big" type="button">Start the game</button>
+        <p id="startNote"></p>
+        <fieldset id="lives"><legend>Shells</legend>
+          <div class="set"><button type="button" value="0">Automatic</button><button type="button" value="1">Thin</button><button type="button" value="2">Normal</button><button type="button" value="3">Thick</button></div>
+          <p>A thin shell breaks at the first crack, a thick one at the third.</p></fieldset>
+      </div>
+      <div id="ending">
+        <div class="row"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button></div>
+        <p id="overNote">The host can start another match.</p>
+        <h3>Round by round</h3><ol id="hist"></ol>
+      </div>
+    </section>
+  </main>
+  <div id="lost" role="alert"><div><h2>Reconnecting</h2><p id="lostText"></p></div></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="games.js"></script>
+<script src="engine.js"></script>
+<script src="bots.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="faces.js"></script>
+<script src="stage.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Who Invited You?</title>
+<meta name="claude:search" content="Who Invited You? is a multiplayer hide-in-the-crowd party game set at a big, colourful wedding. Gatecrashers blend in with computer-run guests, play secret pranks and slip out of the gate, while one player is Aunty and hunts for them. Social stealth for friends in the browser, seen from above in pink, marigold and peacock teal, with computer players to practise against.">
+<meta name="description" content="Crash the wedding. Blend in, play your pranks, and don’t let Aunty catch you. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#7a0f46">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23d4145a'/%3E%3Cg fill='none' stroke='%23fff1d6' stroke-width='8'%3E%3Ccircle cx='30' cy='48' r='17'/%3E%3Ccircle cx='70' cy='48' r='17'/%3E%3Cpath d='M47 46q3-4 6 0M14 28l24-4M86 28l-24-4'/%3E%3C/g%3E%3Cpath d='M36 80q14-10 28 0' fill='none' stroke='%23ffb21a' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@500;700&family=Shrikhand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+<canvas id="view" aria-label="The wedding courtyard"></canvas>
+
+<header>
+  <span id="where"></span>
+  <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+  <button id="leave" class="quiet" type="button">Leave</button>
+</header>
+
+<main id="home">
+  <form id="enter" class="card">
+    <h1>Who Invited You?</h1>
+    <p class="lead">Crash the wedding. Blend in with the guests, play your pranks, and don’t let Aunty catch you.</p>
+    <div class="you">
+      <button id="face" type="button" aria-label="Change your picture"></button>
+      <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Type a name"></label>
+    </div>
+    <button id="go" class="big" type="submit">Start a room</button>
+    <div class="or">
+      <label for="code" class="hide">Room code</label>
+      <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code">
+      <button id="join" class="mid" type="button">Join</button>
+    </div>
+    <button id="solo" class="mid pale" type="button">Play now against the computer</button>
+    <p id="note" role="status"></p>
+  </form>
+</main>
+
+<main id="lobby">
+  <section class="card">
+    <div class="invite">
+      <h2>Invite your friends</h2>
+      <p id="codeBig"></p>
+      <p id="inviteText">Send them the link. It opens straight into this room, with no sign-up.</p>
+      <div class="row"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="mid pale" type="button">Share</button></div>
+    </div>
+    <h2 id="crowdTitle">Players</h2>
+    <ul id="crowd"></ul>
+    <button id="addBot" class="mid pale" type="button">Add a computer player</button>
+  </section>
+  <section class="card">
+    <h2>This game</h2>
+    <div id="opts"></div>
+    <button id="start" class="big" type="button">Start the game</button>
+    <p id="startNote"></p>
+  </section>
+</main>
+
+<main id="game">
+  <div id="top"><div id="clock">0:00</div><div id="round"></div></div>
+  <div id="side"></div>
+  <div id="flash" role="status"></div>
+  <button id="act" class="big" type="button">Dance</button>
+  <p id="tip"></p>
+  <section id="role" class="card"><canvas id="who" width="260" height="330"></canvas><div><h2 id="roleName"></h2><ul id="roleText"></ul><p id="roleWait"></p></div></section>
+  <section id="reveal" class="card"><h2 id="revTitle"></h2><ul id="revList"></ul></section>
+</main>
+
+<main id="end">
+  <section class="card"><h2 id="winner"></h2><ol id="podium"></ol></section>
+  <section class="card"><h2>Family gossip</h2><ul id="awards"></ul><div class="row"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="mid pale" type="button">Back to the room</button></div></section>
+</main>
+<div id="lost" role="alert"><div class="card"><h2>Reconnecting</h2><p id="lostText"></p></div></div>
+
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="map.js"></script>
+<script src="engine.js"></script>
+<script src="bots.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="art.js"></script>
+<script src="scene.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

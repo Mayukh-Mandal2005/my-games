@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paper Knuckles</title>
+<meta name="claude:search" content="Paper Knuckles is a multiplayer party game where whatever you sketch comes alive as a paper cut-out and fights your friends' sketches. Black ink is tough, red hurts, blue bounces and green grows back; lose both googly eyes and you are out. Similar in spirit to Drawful, Scribblenauts and Smash-style brawlers. Bright turquoise and yellow fight-poster look.">
+<meta name="description" content="Draw a fighter. It comes alive and battles your friends' drawings. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#ffd23f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='6' y='14' width='88' height='74' rx='26' fill='%23ee2a35'/%3E%3Ccircle cx='34' cy='48' r='20' fill='%23fff'/%3E%3Ccircle cx='68' cy='48' r='20' fill='%23fff'/%3E%3Ccircle cx='40' cy='50' r='10' fill='%231d1b26'/%3E%3Ccircle cx='74' cy='50' r='10' fill='%231d1b26'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700&family=Gasoek+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-screen="home">
+  <header>
+    <button id="logo" type="button">Paper Knuckles</button>
+    <span id="where"></span>
+    <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+    <button id="leave" class="quiet" type="button">Leave</button>
+  </header>
+
+  <main id="home">
+    <section class="front">
+      <h1>Paper Knuckles</h1>
+      <p class="lead">Draw a fighter. It comes alive. Knock the eyes off your friends’ drawings.</p>
+      <form id="enter">
+        <label for="name">Your name</label>
+        <input id="name" maxlength="14" autocomplete="off" placeholder="Type a name">
+        <button id="solo" class="big red" type="button">Play the computer</button>
+        <button id="go" class="big" type="submit">Play with friends</button>
+        <div class="or"><label for="code" class="hide">Room code</label>
+          <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="join" class="mid" type="button">Join</button></div>
+        <p id="note" role="status"></p>
+      </form>
+    </section>
+    <div class="ring"><canvas id="demo" aria-hidden="true"></canvas></div>
+  </main>
+
+  <main id="lobby">
+    <section class="sheet invite">
+      <h2>Invite your friends</h2>
+      <p id="codeBig"></p>
+      <p id="inviteText">Send them the link. It opens straight into this room, with no sign-up.</p>
+      <div class="row"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="big pale" type="button">Share</button></div>
+    </section>
+    <section class="sheet">
+      <h2 id="crowdTitle">Players</h2>
+      <ul id="crowd"></ul>
+      <button id="addBot" class="mid pale" type="button">Add a computer player</button>
+      <div id="opts"></div>
+      <button id="start" class="big red" type="button">Start drawing</button>
+      <p id="startNote"></p>
+    </section>
+  </main>
+
+  <main id="draw">
+    <div class="top"><span id="clock">0</span><div><h2 id="drawTitle"></h2><p id="drawHint"></p></div></div>
+    <div class="desk">
+      <div class="padbox"><canvas id="pad" width="900" height="900" aria-label="Drawing pad"></canvas><span class="faces">Front</span></div>
+      <div class="kit">
+        <div id="pens" role="group" aria-label="Ink"></div>
+        <div class="inkbar"><i id="inkLeft"></i><span id="inkText"></span></div>
+        <div class="row"><button id="undo" class="mid pale" type="button">Undo</button><button id="wipe" class="mid pale" type="button">Start over</button><button id="auto" class="mid pale" type="button">Draw one for me</button></div>
+        <button id="ready" class="big red" type="button">Ready to fight</button>
+        <ul id="waiting"></ul>
+      </div>
+    </div>
+  </main>
+
+  <main id="fight">
+    <canvas id="ring" tabindex="0" aria-label="The fight. Click or tap where you want to leap, or use the arrow keys."></canvas>
+    <ul id="hud"></ul>
+    <p id="tip"></p>
+    <div id="card"></div>
+  </main>
+
+  <main id="end">
+    <section id="champ"></section>
+    <section class="sheet table"><ol id="table"></ol><div id="awards"></div>
+      <div class="row"><button id="again" class="big red" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button><button id="save" class="big pale" type="button">Save the poster</button></div><p id="saveNote" role="status"></p></section>
+  </main>
+  <div id="lost" role="alert"><div class="sheet"><h2>Reconnecting</h2><p>Finding the room again. This can take a few seconds.</p></div></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="sim.js"></script>
+<script src="drawings.js"></script>
+<script src="engine.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="view.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

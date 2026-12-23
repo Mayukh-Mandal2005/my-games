@@ -1,0 +1,56 @@
+// Plays whole matches without a browser: node test.js
+const assert = require('assert');
+for (const f of ['games', 'engine', 'bots', 'net']) require('./' + f + '.js');
+const EGG = globalThis.EGG; let clock = 0, box = {};
+const make = (seed = 7) => { clock = 1; box = {}; return new EGG.Game({ now: () => clock, rnd: EGG.luck(seed), send: (id, m) => (box[id] ??= []).push(JSON.parse(JSON.stringify(m))) }); };
+const run = (g, ms, bots) => { for (let t = 0; t < ms; t += 100) { clock += 100; bots?.tick(); g.tick(); } };
+const until = (g, ok, bots) => { for (let t = 0; t < 2e6 && !ok(); t += 100) run(g, 100, bots); assert(ok(), 'stuck in ' + g.phase); };
+const people = (g, n) => 'ABCDEFGHIJKL'.slice(0, n).split('').map(name => g.add({ name }));
+let n = 0; const test = (name, fn) => { fn(); n++; console.log('ok   ' + name); };
+const round = (g, vals) => { until(g, () => g.phase === 'play'); for (const [p, v] of vals) g.handle(p.id, { t: 'score', r: g.round, v }); };
+
+test('the worst result cracks, and only the host can start', () => {
+  const g = make(), [a, b, c, d, e, f] = people(g, 6); g.handle(b.id, { t: 'start' }); assert.equal(g.phase, 'lobby'); g.handle(a.id, { t: 'start' }); assert.equal(a.lives, 1);
+  round(g, [[a, 5], [b, 9], [c, 1], [d, 2], [e, 3], [f, 4]]); assert.equal(g.phase, 'result'); assert(!b.alive && g.alive().length === 5); assert.equal(g.res.win, c.id);
+});
+test('one result each, from this round only, and only real numbers', () => {
+  const g = make(), [a, b] = people(g, 2); g.start(); assert.equal(a.lives, 3); until(g, () => g.phase === 'play');
+  g.handle(a.id, { t: 'score', r: 99, v: 1 }); g.handle(a.id, { t: 'score', r: 1, v: NaN }); g.handle(a.id, { t: 'score', r: 1, v: 'x' }); assert(!(a.id in g.scores));
+  g.handle(a.id, { t: 'score', r: 1, v: 8 }); g.handle(a.id, { t: 'score', r: 1, v: 1 }); assert.equal(g.scores[a.id], 8);
+});
+test('silence loses, a slow connection does not', () => {
+  const g = make(), [a, b, c] = people(g, 3); g.start(); until(g, () => g.phase === 'play'); g.handle(a.id, { t: 'score', r: 1, v: 5 });
+  run(g, EGG.GAMES[g.k].secs * 1000 + 2500); assert.equal(g.phase, 'play'); g.handle(b.id, { t: 'score', r: 1, v: 4 }); run(g, 900); assert.deepEqual(g.res.hit, [c.id]);
+});
+test('a dead heat cracks nobody, but cannot go on for ever', () => {
+  const g = make(), [a, b] = people(g, 2); g.start(); for (let i = 0; i < 2; i++) { round(g, [[a, 5], [b, 5]]); assert.equal(g.res.hit.length, 0); run(g, 7600); } round(g, [[a, 5], [b, 5]]); assert.equal(g.res.hit.length, 1);
+});
+test('fried eggs throw one yolk, survivors take two at most, and the best one comes back once', () => {
+  const g = make(), p = people(g, 7); g.start();
+  const lose = i => round(g, p.map((q, j) => [q, j === i ? 100 : j])); lose(6); g.handle(p[0].id, { t: 'yolk', who: p[1].id }); assert.deepEqual(g.splats, {});
+  g.handle(p[6].id, { t: 'yolk', who: p[0].id }); g.handle(p[6].id, { t: 'yolk', who: p[1].id }); assert.deepEqual(g.splats, { [p[0].id]: ['G'] });
+  // the first one out beats everybody from the pan
+  for (const i of [5, 4]) { round(g, p.map((q, j) => [q, j === 6 ? 0 : j === i ? 100 : j])); }
+  assert(p[6].pan > 5); round(g, p.map((q, j) => [q, j === 6 ? 0 : j === 3 ? 100 : j])); assert.equal(g.alive().length, 3);
+  until(g, () => g.phase === 'hatch'); assert.equal(g.hatched, p[6].id); assert(p[6].alive && g.alive().length === 4);
+  round(g, p.map((q, j) => [q, j === 6 ? 100 : j])); until(g, () => g.phase === 'intro'); assert.equal(g.alive().length, 3);
+});
+test('joining mid-match lands in the pan; leaving does not stop the rest', () => {
+  const g = make(), p = people(g, 4); g.start(); const late = g.add({ name: 'Late' }); assert(!late.alive); g.leave(p[0].id); run(g, 40000); assert(!p[0].alive); assert(g.running());
+  g.leave(p[1].id); g.leave(p[2].id); g.leave(late.id); assert.equal(g.phase, 'lobby');
+});
+test('handing over a room keeps shells, pan points and wins', () => {
+  const g = make(), p = people(g, 4); g.start(); round(g, p.map((q, j) => [q, j])); p[1].wins = 2; const v = g.view(p[1].id), h = make(); h.adopt(v, p[1].id, 't');
+  assert.equal(h.host, p[1].id); h.back(p[2].id); h.back(p[3].id); assert.equal(h.get(p[3].id).lives, 1); assert.equal(h.get(p[1].id).wins, 2); run(h, 6200); assert.equal(h.phase, 'intro'); assert.equal(h.round, 2); assert.equal(h.hist.length, 1);
+});
+test('cutting and circles are measured correctly', () => {
+  const sq = [[0, 0], [10, 0], [10, 10], [0, 10]]; assert.equal(EGG.cutArea(sq, [5, -3], [5, 20]), .5); assert(Math.abs(EGG.cutArea(sq, [2, 0], [2, 1]) % 1 - .8) < 1e-9 || Math.abs(EGG.cutArea(sq, [2, 0], [2, 1]) - .2) < 1e-9);
+  const ring = (rx, ry, upto = 6.283) => Array.from({ length: 90 }, (_, i) => [450 + Math.cos(i / 89 * upto) * rx, 500 + Math.sin(i / 89 * upto) * ry]);
+  assert(EGG.roundness(ring(200, 200)).pct > 99); const o = EGG.roundness(ring(220, 180)).pct; assert(o > 60 && o < 85, o); assert(EGG.roundness(ring(200, 200, 3)).why); assert(EGG.roundness(ring(40, 40)).why); assert(EGG.roundness([[1, 1]]).why);
+});
+test('every game explains itself and its results in words', () => { assert.equal(Object.keys(EGG.GAMES).length, 12); const r = EGG.luck(3); for (const [k, g] of Object.entries(EGG.GAMES)) { assert(g.how.length < 45); for (let i = 0; i < 500; i++) { const [v, ms] = g.bot(r, r()); assert(Number.isFinite(v) && ms <= g.secs * 1000 + 100, k + ms); assert(!/NaN|undefined/.test(EGG.show(k, v))); } } });
+test('300 full matches with computer players', () => {
+  let longest = 0, total = 0; for (let i = 0; i < 300; i++) { const g = make(i), bots = new EGG.Bots(g); g.add({ name: 'Me' }); for (let k = 0; k < 1 + i % 11; k++) EGG.addBot(g); g.start(); const t = clock; until(g, () => g.phase === 'over', bots); assert(g.winner); longest = Math.max(longest, clock - t); total += clock - t; }
+  console.log(`     average ${(total / 3e5).toFixed(0)} s, longest ${(longest / 1000).toFixed(0)} s`);
+});
+console.log(n + ' tests passed');
