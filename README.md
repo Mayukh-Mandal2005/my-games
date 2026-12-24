@@ -17,6 +17,10 @@ Free browser games. There is nothing to build: every folder is a static site. Pi
 | `drowned-bells/` | Turn-based strategy (single player) |
 | `ring-and-run/` | 3D runner (single player) |
 
+The home page is `index.html`, with its style, script and animated crew in `home/`. To add a game, copy one of its list entries, put a 320x240 picture in `thumbs/`, and optionally give the crew a scene in `home/crew.js`.
+
+To change the site's name everywhere: `node site-name.mjs "New Name"`. Add the new address at the end if that changes too.
+
 To run on your computer: `npx serve`, then open the address it prints.
 
 To put the whole site on Cloudflare, with the shared tower: `wrangler.jsonc` has the settings, and `pile-up/README.md` the steps.
