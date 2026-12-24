@@ -34,7 +34,7 @@ export class Tower extends DurableObject {
       },
     };
     this.links = new Map();
-    this.host = new globalThis.PU.Host(store, () => ctx.getWebSockets().map(ws => this.link(ws)));
+    this.host = new globalThis.PU.Host(store, () => ctx.getWebSockets().filter(ws => ws.readyState === WebSocket.OPEN).map(ws => this.link(ws)));
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   link(ws) { let c = this.links.get(ws); if (!c) this.links.set(ws, c = new Connection(ws)); return c; }
@@ -56,7 +56,7 @@ export class Tower extends DurableObject {
   }
   webSocketClose(ws) { this.gone(ws); }
   webSocketError(ws) { this.gone(ws); }
-  gone(ws) { const c = this.link(ws); this.links.delete(ws); if (!c.left) { c.left = true; this.host.leave(c); } }
+  gone(ws) { const c = this.link(ws); if (!c.left) { c.left = true; this.host.leave(c); } this.links.delete(ws); }
 }
 
 export default {
