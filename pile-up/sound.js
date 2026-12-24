@@ -36,3 +36,5 @@ var PU = globalThis.PU || (globalThis.PU = {});
     play(k, p) { const t = performance.now(); if (off || !ctx || !out || t - (last[k] || 0) < 45) return; last[k] = t; try { SOUNDS[k](p); } catch { /* never let a sound stop the game */ } },
   };
 }
+// iPhone and iPad only let sound start once a tap has finished, so ask again after each one.
+if (typeof addEventListener === 'function') for (const t of ['pointerup', 'click']) addEventListener(t, () => PU.sound.unlock(), true);

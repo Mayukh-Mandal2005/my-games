@@ -52,3 +52,5 @@ h2{font-size:54px}#cp{margin-top:12px;font-size:20px}
 @media(max-aspect-ratio:4/5){#title{justify-content:space-between;padding:calc(var(--t) + 56px) 22px calc(var(--b) + 8px)}h1{font-size:min(29vw,15vh)}#title p{margin-top:16px}#play{width:100%}#title #best{text-align:center}#hud{gap:16px}#say{top:14%}}
 @media(max-height:480px){#title{gap:14px}h1{font-size:30vh}#title p{margin-top:12px}#hint{bottom:var(--b);left:var(--l);transform:none}#card>div{padding:18px 24px}#cp{margin-top:6px}#score{margin-top:10px}.row{margin-top:14px}h2{font-size:40px}#score b{font-size:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* The title screen covers the page, so keep the sound button above it. */
+#sound{z-index:1}

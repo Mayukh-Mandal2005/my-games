@@ -115,3 +115,6 @@ h1::after { content: ""; position: absolute; right: -.34em; bottom: -.4em; width
   #reveal { top: 22%; gap: 12px; } #reveal .sign { font-size: 32px; } #reveal p { font-size: 18px; } #pick { padding: 8px 12px; } #pick h2 { font-size: 20px; margin-bottom: 8px; } #cards .sign { font-size: 18px; min-height: 60px; padding: 6px; } #cards { grid-template-columns: 1fr 1fr 3.1fr; } #cards .own { grid-template-columns: 1fr auto; } .half select { font-size: 17px; } .half select:last-child { flex: 1.7; } #cards .own .big { width: auto; } #pickNote { margin-top: 6px; font-size: 16px; } .touch #hint { bottom: 8px; } #hint span { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition: none !important; } #feed li { animation-duration: 3.4s !important; } }
+/* Short phones: the menu is taller than the screen, so the whole home page scrolls. */
+@media (max-width: 760px) and (orientation: portrait) { #home { overflow-y: auto; pointer-events: auto; scrollbar-width: none; } }
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 700px) { #home { grid-template-rows: minmax(80px, 1fr) auto; } }

@@ -98,3 +98,6 @@ h1 { font-size: clamp(64px, 6.6vw, 96px); line-height: .95; color: #ffe9ea; padd
   #enter { gap: 7px; } .big, input { min-height: 46px; padding-block: 4px; font-size: 18px; } #game { padding: 0; } #feed { top: auto; bottom: 10px; } #hint { bottom: 8px; padding-right: 230px; } [data-screen=home] #leave { display: none; } [data-screen=home] header { left: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition: none !important; } #feed li { animation-duration: 3.2s !important; } }
+/* Short phones: the menu is taller than the screen, so the whole home page scrolls. */
+@media (max-width: 760px) and (orientation: portrait) { #home { overflow-y: auto; pointer-events: auto; scrollbar-width: none; } }
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 700px) { #home { grid-template-rows: minmax(80px, 1fr) auto; } }

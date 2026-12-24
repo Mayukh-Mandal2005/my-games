@@ -78,3 +78,5 @@ h2 { font: 400 38px/1.05 var(--big); }
 }
 @media (max-height: 560px) { h1 { font-size: 56px; } #home { gap: 8px; padding-bottom: 8px; } .lead { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Short screens: let the home page scroll. */
+#home { justify-content: safe center; overflow-y: auto; pointer-events: auto; scrollbar-width: none; }

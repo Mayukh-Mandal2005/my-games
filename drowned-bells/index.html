@@ -99,6 +99,18 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 #coach,.school #coach{left:8px;right:8px;width:auto;bottom:148px;padding:8px 12px 10px 4px;grid-template-columns:68px minmax(0,1fr)}.school #coach{bottom:70px}#coach>img{width:68px;height:68px}#coach p{font-size:17px;margin-bottom:6px}.school.s-lords #lords{display:grid}.school #tray{bottom:auto;top:130px}.school #tray #note{display:none}#toast{top:214px;font-size:21px}
 #title{align-items:stretch;padding:20px 16px 16px}#title form{display:flex;flex-direction:column}#title .pane{margin-top:auto}#title .lead{margin:10px 0 24px;font-size:17px}#title h1{font-size:64px;margin-bottom:0}.sheet table{font-size:14px}.sheet .long{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Phone held sideways: smaller panels so the island can be seen. */
+@media (orientation:landscape) and (max-height:520px){
+#top{padding:6px;gap:6px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.lord{padding:2px 8px 2px 0;column-gap:6px}.lord i{margin:-2px 0}.lord .s{display:none}.lord .n{font-size:19px}
+#lords{flex-direction:column;flex-wrap:nowrap}#tide{grid-row:1;grid-column:2;justify-self:center;width:min(280px,38vw);padding:4px 8px}#menu{grid-row:1;grid-column:3}#tide h2{font-size:19px}#tide p span{font-size:12px}#slots{height:30px}
+#menu{width:144px}
+.third #slots,.third #info{display:none}.third #goal{top:76px;max-width:min(320px,42vw);padding:4px 10px 6px}#goal b{font-size:19px}#goal span{font-size:13px}.third #toast{top:136px}#toast{top:96px;font-size:19px}
+#stick{width:104px;height:104px;bottom:10px;left:12px}#stick i{inset:30px}
+.moves,.third .moves{left:auto;right:8px;transform:none;bottom:62px;gap:6px}.moves button{min-height:44px!important}.moves small{display:none}
+#bar{padding:8px}#info{width:270px;min-height:0;grid-template-columns:52px minmax(0,1fr);padding:6px 10px}#info img{width:52px;height:52px}#info h3{font-size:20px}
+#coach,.school #coach{left:8px;bottom:8px;width:min(360px,48vw);max-height:calc(100% - 16px);overflow:auto;grid-template-columns:56px minmax(0,1fr);padding:8px 10px 8px 4px}#coach>img{width:56px;height:56px}#coach h3{font-size:21px}#coach p{font-size:15px;margin-bottom:6px}
+#tray{max-height:calc(100% - 76px);overflow:auto}
+}
 </style>
 </head>
 <body>

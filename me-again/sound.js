@@ -63,3 +63,5 @@ var MA = globalThis.MA || (globalThis.MA = {});
     hush() { if (!music) return; const m = music; music = null; try { m.gain.setTargetAtTime(0, ctx.currentTime, .05); } catch { /* already gone */ } setTimeout(() => m.disconnect(), 400); },
   };
 }
+// iPhone and iPad only let sound start once a tap has finished, so ask again after each one.
+if (typeof addEventListener === 'function') for (const t of ['pointerup', 'click']) addEventListener(t, () => MA.sound.unlock(), true);

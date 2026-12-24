@@ -137,3 +137,4 @@ fieldset p { font-size: 15px; margin-top: 6px; }
   #best li { grid-template-columns: 1fr; } #best button { grid-column: 1; grid-row: auto; justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+header { position: relative; z-index: 1; } /* the big title must not cover the Sound button */

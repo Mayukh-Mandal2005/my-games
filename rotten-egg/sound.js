@@ -34,3 +34,5 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     play(k, n) { if (!off && ctx && out) try { SOUNDS[k](n); } catch { /* never let a sound stop the game */ } },
   };
 }
+// iPhone and iPad only let sound start once a tap has finished, so ask again after each one.
+if (typeof addEventListener === 'function') for (const t of ['pointerup', 'click']) addEventListener(t, () => EGG.sound.unlock(), true);

@@ -24,7 +24,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--milk); outl
 .mid { background: var(--teal); color: var(--milk); font-weight: 700; padding: 10px 18px; border-radius: 12px; min-height: 46px; }
 .pale { background: var(--deep); }
 .quiet { background: #3d0a2bcc; font-weight: 700; font-size: 15px; padding: 0 14px; min-height: 44px; border-radius: 12px; }
-input { background: var(--milk); color: var(--ink); font-weight: 700; padding: 10px 14px; min-height: 48px; border-radius: 12px; width: 100%; user-select: text; -webkit-user-select: text; }
+input { background: var(--milk); color: var(--ink); font-size: max(16px, 1em); font-weight: 700; padding: 10px 14px; min-height: 48px; border-radius: 12px; width: 100%; user-select: text; -webkit-user-select: text; }
 input::placeholder { color: #8b5a6e; font-weight: 500; }
 
 header { position: fixed; z-index: 4; top: calc(12px + var(--t)); right: calc(12px + var(--r)); display: flex; gap: 8px; align-items: center; }
