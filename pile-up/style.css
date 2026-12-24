@@ -80,3 +80,4 @@ h2 { font: 400 38px/1.05 var(--big); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 /* Short screens: let the home page scroll. */
 #home { justify-content: safe center; overflow-y: auto; pointer-events: auto; scrollbar-width: none; }
+#home h1 { padding-top: .14em; } /* room for the outline, which a scrolling box would cut off */
