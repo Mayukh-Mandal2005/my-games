@@ -5,14 +5,14 @@
 //   2. A spring pulls each drop towards that spot, which is why they overshoot and wobble.
 //   3. The graphics card draws all seven as one liquid. Where drops touch, they melt together.
 //
-// Positions are in stage units: (0, 0) is the middle, y points up, and 1 is near the edge.
+// Scenes use stage units: (0, 0) is the middle of the stage, y points up, and 1 is near the edge.
+// Everything else is in screen pixels, because the crew can swim anywhere: when the page scrolls
+// down to the games, each drop leaves the stage and finds a card to hide behind.
 
 const DROPS = 7;
 const TAU = Math.PI * 2;
 const { sin, cos, abs, max, min, floor } = Math;
-// The canvas is this much taller than its place on the page, above and below, so a drop
-// that flies off is not cut in half. Must match #crew in style.css.
-const SPARE = 48;
+const MELT = 0.052;          // in stage units. Higher melts drops together from further away
 
 const COLOURS = ['#ff4d3d', '#ffb800', '#2f6bff', '#ff7fb5', '#12b59a', '#8ad14b', '#7a4dff'];
 
@@ -116,46 +116,45 @@ const VERTEX = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0
 // Runs once for every pixel. `field` is how far the pixel is from the liquid: below 0 is inside.
 const FRAGMENT = `
 precision highp float;
-uniform vec2 middle;        // centre of the canvas, in pixels
-uniform float unit;         // pixels in one stage unit
+uniform float tall;         // height of the canvas, in pixels
+uniform float melt;         // how far apart drops start to melt together, in pixels
 uniform vec3 drops[${DROPS}];     // x, y, radius
 uniform vec3 eyes[${DROPS}];      // where it looks (x, y), and how open the eyes are
 uniform vec3 colours[${DROPS}];
-const float MELT = 0.052;   // higher melts the drops together from further away
 
 void main() {
-  vec2 p = (gl_FragCoord.xy - middle) / unit;
+  vec2 p = vec2(gl_FragCoord.x, tall - gl_FragCoord.y);
   float total = 0.0;
   vec3 colour = vec3(0.0);
   vec2 slope = vec2(0.0);
   float ink = 0.0;
-  float blur = 1.2 / unit;
+  float blur = 1.2;
 
   for (int i = 0; i < ${DROPS}; i++) {
     vec2 away = p - drops[i].xy;
     float r = drops[i].z;
     float d = length(away);
-    float w = exp(clamp((r - d) / MELT, -60.0, 60.0));
+    float w = exp(clamp((r - d) / melt, -60.0, 60.0));
     total += w;
     colour += w * colours[i];
-    slope += w * away / max(r, 0.01);
+    slope += w * away / max(r, 1.0);
 
     vec2 e = away - eyes[i].xy * r * 0.26;
     e.x = abs(e.x) - r * 0.27;
     vec2 size = vec2(0.095, 0.15 * eyes[i].z + 0.012) * r;
     float eye = (length(e / size) - 1.0) * min(size.x, size.y);
-    ink = max(ink, (1.0 - smoothstep(-blur, blur, eye)) * step(0.06, r));
+    ink = max(ink, (1.0 - smoothstep(-blur, blur, eye)) * step(6.0, r));
   }
 
-  float field = -MELT * log(total);
+  float field = -melt * log(total);
   float cover = 1.0 - smoothstep(-blur, blur, field);
   if (cover <= 0.0) { gl_FragColor = vec4(0.0); return; }
 
   colour = sqrt(colour / total);
   slope /= total;
-  float light = dot(slope, normalize(vec2(-0.5, 0.85)));
+  float light = dot(slope, normalize(vec2(-0.5, -0.85)));
   colour *= 1.0 + 0.1 * light;
-  colour += 0.16 * smoothstep(0.35, 0.95, light) * smoothstep(0.0, -0.09, field);
+  colour += 0.16 * smoothstep(0.35, 0.95, light) * smoothstep(0.0, -1.7 * melt, field);
   colour = mix(colour, vec3(0.075, 0.106, 0.2), ink);
   gl_FragColor = vec4(min(colour, 1.0) * cover, cover);
 }`;
@@ -172,12 +171,15 @@ function makeProgram(gl) {
   return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
 }
 
+// stage: the element the scenes play in.
+// cards: optional, a function giving the boxes of the game cards on screen right now
+//        ({ x, y, w, h, open }, in screen pixels, `open` from 0 to 1).
 // Returns null when the browser can't draw it, so the page can show a still picture instead.
-export function createCrew(canvas, { still = false } = {}) {
+export function createCrew(canvas, { stage, cards = () => [], still = false }) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
   if (!gl) return null;
 
-  let where = {};
+  const where = {};
   function setUp() {
     const program = makeProgram(gl);
     if (!program) return false;
@@ -187,7 +189,7 @@ export function createCrew(canvas, { still = false } = {}) {
     const at = gl.getAttribLocation(program, 'at');
     gl.enableVertexAttribArray(at);
     gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['middle', 'unit', 'drops', 'eyes', 'colours']) where[name] = gl.getUniformLocation(program, name);
+    for (const name of ['tall', 'melt', 'drops', 'eyes', 'colours']) where[name] = gl.getUniformLocation(program, name);
     // Colours are squared here and square-rooted in the shader: mixing them that way stays bright.
     gl.uniform3fv(where.colours, COLOURS.flatMap((hex) => [1, 3, 5].map((n) => (parseInt(hex.slice(n, n + 2), 16) / 255) ** 2)));
     return true;
@@ -195,34 +197,88 @@ export function createCrew(canvas, { still = false } = {}) {
   if (!setUp()) return null;
 
   const drops = Array.from({ length: DROPS }, (_, i) => ({
-    x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0, lookX: 0, lookY: 0, blinkAt: 1.5 + i * 0.9,
+    x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0, lookX: 0, lookY: 0, blinkAt: 1.5 + i * 0.9, card: -1,
   }));
   const dropData = new Float32Array(DROPS * 3);
   const eyeData = new Float32Array(DROPS * 3);
   let scene = SCENES.rest;
+  let gather = -1;               // the card everyone crowds around, or -1
   let clock = 0;
   let last = 0;
   let frame = 0;
-  let onScreen = true;
   let lost = false;
-  let unit = 1;
+  let sharp = 1;                 // canvas pixels per screen pixel
+  let sharpest = 2;
+  let slow = 0;
   let pointer = null;
+  let home = { x: 0, y: 0, unit: 1, end: 1 };   // where the stage is on the page
 
-  function resize() {
-    const sharp = min(window.devicePixelRatio || 1, 2);
+  function measure() {
+    const box = stage.getBoundingClientRect();
+    home = {
+      x: box.left + box.width / 2,
+      y: box.top + box.height / 2 + scrollY,
+      unit: min(box.width, box.height) / 2.3,
+      end: stage.parentElement.offsetHeight,     // scrolled this far, the first screen is gone
+    };
+    sharp = min(window.devicePixelRatio || 1, sharpest);
     const w = Math.round(canvas.clientWidth * sharp);
     const h = Math.round(canvas.clientHeight * sharp);
-    if (!w || !h || (canvas.width === w && canvas.height === h)) return;
-    canvas.width = w;
-    canvas.height = h;
-    unit = min(w, h - 2 * SPARE * sharp) / 2.36;
-    if (!frame) draw();
+    if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
+    if (still) pose(); else if (!frame) draw();
   }
 
-  function move(dt) {
+  // Where drop i belongs on the stage, in screen pixels.
+  function onStage(i, scroll) {
+    const [x, y, r] = scene(i, clock);
+    return [home.x + x * home.unit, home.y - scroll - y * home.unit, r * home.unit];
+  }
+
+  // Where drop i belongs among the cards: peeking over the top of one, ducking now and then.
+  function behindCard(i, boxes) {
+    if (gather >= 0 && boxes[gather]) {
+      // All together: a row that slides along the sides and top of the card.
+      const { x, y, w, h } = boxes[gather];
+      const r = clamp(w * 0.12, 18, 42) * (1 + 0.16 * sin(clock * 2 + i * 1.9));
+      const side = h * 0.62;
+      const along = ((i + 0.5) / DROPS + 0.05 * sin(clock * 0.9)) * (w + 2 * side);
+      if (along < side) return [x - r * 0.45, y + side - along, r];
+      if (along < side + w) return [x + along - side, y - r * 0.3, r];
+      return [x + w + r * 0.45, y + along - side - w, r];
+    }
+    const d = drops[i];
+    const showing = (b) => b && b.y > 40 && b.y < innerHeight * 0.94;
+    if (!showing(boxes[d.card])) {
+      // Its card has scrolled away. Move to the visible card with the fewest drops.
+      let best = 99;
+      d.card = -1;
+      boxes.forEach((b, n) => {
+        if (!showing(b)) return;
+        const crowd = drops.reduce((sum, o) => sum + (o !== d && o.card === n), 0) + abs((n % DROPS) - i) * 0.05;
+        if (crowd < best) { best = crowd; d.card = n; }
+      });
+      if (d.card < 0) return null;
+    }
+    const { x, y, w } = boxes[d.card];
+    const r = clamp(w * 0.115, 16, 38);
+    const duck = ease(clamp(sin(clock * 0.8 + i * 2.3) * 3 - 1.7, 0, 1));
+    return [x + w * (0.5 + 0.32 * sin(i * 2.4 + clock * 0.13)), y - r * 0.4 + duck * r * 1.7, r];
+  }
+
+  function target(i, scroll, boxes) {
+    // One after another they let go of each other and swim down.
+    const gone = scroll > home.end * (0.16 + 0.055 * ((i * 3) % DROPS));
+    if (gone && !still) {
+      const spot = behindCard(i, boxes);
+      if (spot) return spot;
+    } else drops[i].card = -1;
+    return onStage(i, scroll);
+  }
+
+  function move(dt, scroll, boxes) {
     clock += dt;
     drops.forEach((d, i) => {
-      const [x, y, r] = scene(i, clock);
+      const [x, y, r] = target(i, scroll, boxes);
       const pull = 70 - i * 3;
       const drag = 11;
       d.vx += ((x - d.x) * pull - d.vx * drag) * dt;
@@ -236,7 +292,7 @@ export function createCrew(canvas, { still = false } = {}) {
       let lx = d.vx * 0.5;
       let ly = d.vy * 0.5;
       if (pointer) { lx = pointer.x - d.x; ly = pointer.y - d.y; }
-      const far = max(1, Math.hypot(lx, ly));
+      const far = max(home.unit, Math.hypot(lx, ly));
       d.lookX += (lx / far - d.lookX) * min(1, dt * 9);
       d.lookY += (ly / far - d.lookY) * min(1, dt * 9);
       if (clock > d.blinkAt + 0.16) d.blinkAt = clock + 1.8 + Math.random() * 4;
@@ -244,75 +300,97 @@ export function createCrew(canvas, { still = false } = {}) {
   }
 
   function draw() {
-    if (lost) return;
+    if (lost || !canvas.width) return;
+    const biggest = drops.reduce((m, d) => max(m, d.r), 0);
+    const melt = min(MELT * home.unit, biggest * 0.17) * sharp || 1;
     drops.forEach((d, i) => {
       const shut = clamp(1 - abs(clock - d.blinkAt - 0.08) / 0.08, 0, 1);
-      dropData.set([d.x, d.y, d.r], i * 3);
+      dropData.set([d.x * sharp, d.y * sharp, d.r * sharp], i * 3);
       eyeData.set([d.lookX, d.lookY, 1 - shut], i * 3);
     });
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.uniform2f(where.middle, canvas.width / 2, canvas.height / 2);
-    gl.uniform1f(where.unit, unit);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(where.tall, canvas.height);
+    gl.uniform1f(where.melt, melt);
     gl.uniform3fv(where.drops, dropData);
     gl.uniform3fv(where.eyes, eyeData);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Only the pixels around the drops are worked out, never the whole screen. That is what keeps
+    // phones cool. Drawing one box around everybody, or one box each, whichever is less work.
+    const boxes = drops.map((d, i) => {
+      const r = dropData[i * 3 + 2] + melt * 2.6;
+      const x = dropData[i * 3];
+      const y = canvas.height - dropData[i * 3 + 1];
+      return [x - r, y - r, x + r, y + r];
+    });
+    const all = boxes.reduce((a, b) => [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]);
+    const area = (b) => (b[2] - b[0]) * (b[3] - b[1]);
+    gl.enable(gl.SCISSOR_TEST);
+    for (const b of area(all) < boxes.reduce((sum, one) => sum + area(one), 0) ? [all] : boxes) {
+      const x = max(0, floor(b[0]));
+      const y = max(0, floor(b[1]));
+      const w = min(canvas.width, Math.ceil(b[2])) - x;
+      const h = min(canvas.height, Math.ceil(b[3])) - y;
+      if (w > 0 && h > 0) { gl.scissor(x, y, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    }
   }
 
   function tick(now) {
     frame = requestAnimationFrame(tick);
-    let dt = min(0.05, (now - last) / 1000);
+    const gap = (now - last) / 1000;
+    let dt = min(0.05, gap);
     last = now;
-    while (dt > 0) { move(min(dt, 1 / 90)); dt -= 1 / 90; }   // small steps keep the springs stable
+    // A device that can't keep up gets a slightly softer picture instead of a jerky one.
+    slow = gap > 0.024 ? slow + 1 : max(0, slow - 0.5);
+    if (slow > 45 && sharp > 1) { sharpest = max(1, sharp - 0.5); slow = 0; measure(); }
+    const scroll = scrollY;
+    const boxes = cards();
+    while (dt > 0) { move(min(dt, 1 / 90), scroll, boxes); dt -= 1 / 90; }   // small steps keep the springs stable
     draw();
   }
 
   // Runs only while someone can see it, so a hidden tab costs no battery.
   function wake() {
-    const run = onScreen && !still && !lost && !document.hidden;
+    const run = !still && !lost && !document.hidden;
     if (run && !frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     if (!run && frame) { cancelAnimationFrame(frame); frame = 0; }
   }
 
-  // With motion off, jump straight to a good moment of the scene and draw it once.
+  // With motion off, the crew holds one good moment of the scene and scrolls away with the page.
   function pose() {
     clock = 1.1;
     drops.forEach((d, i) => {
-      [d.x, d.y, d.r] = scene(i, clock);
+      [d.x, d.y, d.r] = onStage(i, 0);
       d.vx = d.vy = d.vr = d.lookX = d.lookY = 0;
       d.blinkAt = 9;
     });
     draw();
   }
 
-  new ResizeObserver(resize).observe(canvas);
-  new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; wake(); }).observe(canvas);
+  const watch = new ResizeObserver(measure);
+  watch.observe(stage);
+  watch.observe(canvas);
+  window.addEventListener('resize', measure);
   document.addEventListener('visibilitychange', wake);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; wake(); });
   canvas.addEventListener('webglcontextrestored', () => { lost = !setUp(); if (still) pose(); wake(); });
-
-  const toStage = (e) => {
-    const box = canvas.getBoundingClientRect();
-    const size = min(box.width, box.height - 2 * SPARE) / 2.36;
-    return { x: (e.clientX - box.left - box.width / 2) / size, y: (box.top + box.height / 2 - e.clientY) / size };
-  };
-  window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') pointer = toStage(e); }, { passive: true });
+  window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => { pointer = null; });
 
   // Poke them and they scatter.
-  canvas.parentElement.addEventListener('pointerdown', (e) => {
-    const from = toStage(e);
+  stage.addEventListener('pointerdown', (e) => {
     for (const d of drops) {
-      const dx = d.x - from.x;
-      const dy = d.y - from.y;
-      const far = Math.hypot(dx, dy) || 0.01;
-      const push = 5.5 / (0.6 + far * 1.6);
+      const dx = d.x - e.clientX;
+      const dy = d.y - e.clientY;
+      const far = Math.hypot(dx, dy) || 1;
+      const push = (5.5 * home.unit) / (0.6 + (far / home.unit) * 1.6);
       d.vx += (dx / far) * push;
       d.vy += (dy / far) * push;
     }
   });
 
-  resize();
-  if (still) pose();
+  drops.forEach((d) => { d.x = innerWidth / 2; d.y = innerHeight / 2; });
+  measure();
   wake();
 
   return {
@@ -322,14 +400,16 @@ export function createCrew(canvas, { still = false } = {}) {
       scene = next;
       if (still) pose();
     },
+    // Crowd around card number n, or go back to hiding with -1.
+    gather(n) { gather = n; },
     // A burst of energy, used when picking a game.
     toss() {
-      if (!still) for (const d of drops) { d.vx += (Math.random() - 0.5) * 11; d.vy += (Math.random() - 0.3) * 11; }
+      if (!still) for (const d of drops) { d.vx += (Math.random() - 0.5) * 11 * home.unit; d.vy -= (Math.random() - 0.3) * 11 * home.unit; }
     },
     setStill(on) {
       if (on === still) return;
       still = on;
-      if (still) pose();
+      measure();
       wake();
     },
   };

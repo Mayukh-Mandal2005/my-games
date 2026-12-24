@@ -1,5 +1,6 @@
-// Connects the list of games, the "Pick a game for me" button and the crew.
+// Connects the grid of games, the "Pick a game for me" button and the crew.
 import { createCrew } from './crew.js';
+import { createFlow } from './flow.js';
 
 const root = document.documentElement;
 const $ = (id) => document.getElementById(id);
@@ -8,19 +9,14 @@ const playLink = $('play');
 const caption = $('caption');
 const motionButton = $('motion');
 
-// The page itself is the list of games. Add a game there and it works here too.
+// The page itself is the list of games, with a colour each. Add one there and it works here too.
 const games = [...document.querySelectorAll('.game')].map((link) => ({
   id: link.dataset.game,
   link,
   name: link.querySelector('.name').textContent,
   line: link.querySelector('.line').textContent,
+  colour: link.style.getPropertyValue('--c').trim(),
 }));
-
-const TINTS = {
-  'pile-up': '#7a4dff', 'new-rule': '#1f9cff', 'me-again': '#00b8a0', 'four-idiots': '#a06bff',
-  doodlejack: '#ffb800', 'paper-knuckles': '#ff4d3d', humbug: '#ff5fa8', 'who-invited-you': '#e0115f',
-  'rotten-egg': '#12b59a', dunkem: '#ff8a1f', 'drowned-bells': '#4a6cff', 'ring-and-run': '#ffa53d',
-};
 
 // Remembering the pause can fail in private windows. The page works the same without it.
 const memory = {
@@ -30,7 +26,8 @@ const memory = {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let still = memory.get() ? memory.get() === 'off' : calm.matches;
 
-const crew = createCrew($('crew'), { still });
+const flow = createFlow(games.map((g) => g.link), { still });
+const crew = createCrew($('crew'), { stage: document.querySelector('.stage'), cards: flow.boxes, still });
 if (!crew) root.classList.add('no-crew');
 
 let picked = null;    // chosen with the button
@@ -39,11 +36,12 @@ let pointedAt = null; // under the mouse, or reached with the keyboard
 function show() {
   const game = pointedAt || picked;
   crew?.play(game ? game.id : 'rest');
-  if (game && TINTS[game.id]) root.style.setProperty('--tint', TINTS[game.id]);
+  crew?.gather(games.indexOf(pointedAt));
+  if (game?.colour) root.style.setProperty('--tint', game.colour);
   else root.style.removeProperty('--tint');
 }
 
-// Moving between two rows passes over a small gap, so wait a moment before letting go.
+// Moving between two cards passes over a small gap, so wait a moment before letting go.
 let letGo;
 function point(game) {
   clearTimeout(letGo);
@@ -56,6 +54,30 @@ for (const game of games) {
   game.link.addEventListener('focus', () => { if (game.link.matches(':focus-visible')) point(game); });
   game.link.addEventListener('blur', () => point(null));
 }
+
+// Opening a game: its colour splashes over the page from where you pressed, then the game loads.
+function splash(link, colour, x, y) {
+  const flood = document.createElement('div');
+  flood.className = 'flood';
+  flood.style.cssText = `--c: ${colour}; --x: ${x}px; --y: ${y}px`;
+  document.body.append(flood);
+  let left = false;
+  const go = () => { if (!left) { left = true; location.href = link; } };
+  flood.addEventListener('animationend', go);
+  setTimeout(go, 600);
+}
+function open(e, game) {
+  // Leave new tabs and the reduced motion setting alone.
+  if (still || !game || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const box = e.currentTarget.getBoundingClientRect();
+  const keyboard = !e.clientX && !e.clientY;
+  splash(game.link.href, game.colour, keyboard ? box.left + box.width / 2 : e.clientX, keyboard ? box.top + box.height / 2 : e.clientY);
+}
+for (const game of games) game.link.addEventListener('click', (e) => open(e, game));
+playLink.addEventListener('click', (e) => open(e, picked));
+// Coming back with the back button can show the page exactly as it was left.
+window.addEventListener('pageshow', () => document.querySelectorAll('.flood').forEach((flood) => flood.remove()));
 
 // Goes through every game in a random order before repeating one.
 let deck = [];
@@ -75,7 +97,7 @@ pickButton.addEventListener('click', () => {
   playLink.setAttribute('aria-label', `Play ${picked.name}`);
   playLink.hidden = false;
   pickButton.textContent = 'Pick another';
-  pickButton.classList.add('again');
+  pickButton.classList.add('plain');
 });
 
 // Left alone, the crew rehearses a game now and then.
@@ -87,12 +109,12 @@ setInterval(() => {
 }, 5000);
 
 function setMotion() {
+  root.classList.toggle('still', still);
+  flow.setStill(still);
   crew?.setStill(still);
   motionButton.textContent = still ? 'Play the animation' : 'Pause the animation';
 }
-if (crew) {
-  motionButton.hidden = false;
-  setMotion();
-  motionButton.addEventListener('click', () => { still = !still; memory.set(still ? 'off' : 'on'); setMotion(); });
-  calm.addEventListener?.('change', () => { if (!memory.get()) { still = calm.matches; setMotion(); } });
-}
+motionButton.hidden = false;
+setMotion();
+motionButton.addEventListener('click', () => { still = !still; memory.set(still ? 'off' : 'on'); setMotion(); });
+calm.addEventListener?.('change', () => { if (!memory.get()) { still = calm.matches; setMotion(); } });
