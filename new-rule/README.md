@@ -10,7 +10,7 @@ A colour fight on an Indian terrace for up to 8 friends. The first one out of ea
 
 ## Put it online
 
-It is a folder of plain files with nothing to build, so any static host works, including GitHub Pages and Vercel. On your own computer, run `npx serve` in this folder.
+It is a folder of plain files with nothing to build, so any static host works, including Cloudflare Pages and GitHub Pages. On your own computer, run `npx serve` in this folder.
 
 ## How players connect
 
