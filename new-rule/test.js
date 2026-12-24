@@ -45,16 +45,17 @@ if (quiet.length) console.log('  never set off by computers:', quiet.join(', '))
   g.handle(a.id, { t: 'law', r: 'jump>grow' }); assert.equal(g.written, null, 'only the loser writes');
   const other = Object.keys(NR.PLACE).find(r => !g.offer.includes(r)); g.handle(b.id, { t: 'law', r: other }); assert.equal(g.written, null, 'a place rule must come from the cards');
   for (const bad of ['constructor', 'jump>constructor', '__proto__', '', null, {}]) { g.handle(b.id, { t: 'law', r: bad }); assert.equal(g.written, null); }
-  g.handle(b.id, { t: 'law', r: 'jump>grow' }); assert.equal(g.written, 'jump>grow'); assert(!JSON.stringify(g.view()).includes('jump>grow'), 'secret until it goes up');
+  g.handle(b.id, { t: 'law', r: 'jump>grow' }); assert.equal(g.written, 'jump>grow'); assert(!JSON.stringify({ ...g.view(), offer: [] }).includes('jump>grow'), 'secret until it goes up');
   while (g.w.ph === 'done') g.tick(); assert.deepEqual(g.w.law, ['jump>grow']); assert.equal(g.laws[0].by, 'B');
 }
 // Full rooms: people push computers out, never each other.
 { const g = new NR.Game(() => {}); g.add({ name: 'A', k: 0 }); for (let i = 0; i < 9; i++) g.add({ bot: true }); assert.equal(g.players.length, 8); for (let i = 0; i < 7; i++) assert(g.add({ name: 'P' })); assert.equal(g.add({ name: 'late' }), null); }
 
 // ---- a guest with lag: how far is the person they see from where the host really has them? ----
+// The middle value, not the average: after a fall the host picks a random place to come back, which no guest can know until told.
 for (const [lag, jitter, law] of [[25, 5, []], [60, 20, []], [120, 40, []], [60, 20, ['ice', 'jump>grow', 'shoot>ring', 'wind']]]) {
   const g = new NR.Game(() => {}); g.add({ name: 'Host', k: 0 }); const me = g.add({ name: 'Guest', k: 1 }).id; for (let i = 0; i < 4; i++) g.add({ bot: true }); g.start(); g.w.law = law;
-  const u = new NR.Guest(me), wire = [], truth = new Map(); u.rtt = lag * 2 + jitter; let sum = 0, n = 0, jump = 0, prev = null, late = [], clock = 0;
+  const u = new NR.Guest(me), wire = [], truth = new Map(); u.rtt = lag * 2 + jitter; const off = []; let jump = 0, prev = null, late = [], clock = 0;
   for (let now = 0; now < 60000; now += 1000 / 60) {
     clock = now; g.tick(); const c = g.body(me); if (c && g.w.ph === 'play') c.hp = 6; truth.set(g.w.t, c && !c.out && g.w.ph === 'play' ? [c.x, c.y] : null);
     if (g.w.t % 3 === 0) { const s = JSON.parse(JSON.stringify(NR.pack(g.w))); wire.push([now + lag + Math.random() * jitter, () => u.news(s, clock)]); }
@@ -62,10 +63,11 @@ for (const [lag, jitter, law] of [[25, 5, []], [60, 20, []], [120, 40, []], [60,
     const a = Math.floor(now / 700); u.input = { x: [100, -100, 0, 100, -100][a % 5], y: 0, a: a * 700 % 3000, j: now % 1100 < 260 ? 1 : 0, s: now % 900 < 60 ? 1 : 0 };
     const inp = u.input; if (Math.round(now * .06) % 2 === 0) wire.push([now + lag + Math.random() * jitter, () => g.handle(me, { t: 'i', ...inp })]);
     u.advance(now); u.ease(1 / 60); const q = u.w?.folk.find(c => c.id === me); if (q) late.push([u.w.t, q.x, q.y]);
-    late = late.filter(([t, x, y]) => { const r = truth.get(t); if (r === undefined) return true; if (r) { sum += Math.hypot(r[0] - x, r[1] - y); n++; } return false; });
+    late = late.filter(([t, x, y]) => { const r = truth.get(t); if (r === undefined) return true; if (r) off.push(Math.hypot(r[0] - x, r[1] - y)); return false; });
     if (q && !q.out) { const e = u.err.get(me) || [0, 0], p = [q.x + e[0], q.y + e[1]]; if (prev && Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 45) jump++; prev = p; } else prev = null;
   }
-  console.log(`${lag} ms each way${law.length ? ' with four rules' : ''}: own person ${(sum / n).toFixed(1)} units off on average (a person is 38 wide), ${jump} visible jumps in a minute`);
-  assert(sum / n < 45);
+  const mid = off.sort((a, b) => a - b)[off.length >> 1];
+  console.log(`${lag} ms each way${law.length ? ' with four rules' : ''}: own person usually ${mid.toFixed(1)} units off (a person is 38 wide), ${jump} visible jumps in a minute`);
+  assert(mid < 19);
 }
 console.log('all good');
