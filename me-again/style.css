@@ -100,7 +100,7 @@ h1 { font-size: clamp(64px, 6.6vw, 96px); line-height: .95; color: #ffe9ea; padd
 @media (max-height: 480px) and (orientation: landscape) {
   header { position: absolute; left: 0; right: 0; min-height: 0; padding: 6px 10px; z-index: 1; align-items: flex-start; } #scores { flex-direction: column; align-content: flex-start; order: 0; gap: 3px; } #scores li { font-size: 17px; padding-block: 0; } #scores .badge { width: 26px !important; height: 26px !important; } #round:not(:empty), #time:not(:empty) { background: #060d11d9; border-radius: 10px; padding: 9px 12px; min-height: 44px; }
   [data-screen=game] #leave { order: 3; } #home, #lobby, #end { grid-template-columns: minmax(300px, 50vw) minmax(0, 1fr); padding: 4px 8px 4px 16px; } .menu { gap: 7px; align-content: start; } h1 { font-size: 40px; } .lead { display: none; } #big { top: 24%; }
-  #enter { gap: 7px; } .big, input { min-height: 46px; padding-block: 4px; font-size: 18px; } #game { padding: 0; } #feed { top: auto; bottom: 10px; } #hint { bottom: 8px; padding-right: 230px; } [data-screen=home] #leave { display: none; } [data-screen=home] header { left: auto; }
+  #enter { gap: 7px; } .big, input { min-height: 46px; padding-block: 4px; font-size: 18px; } #game { padding: 0; } #feed { top: auto; bottom: 58px; } #hint { bottom: 8px; padding-right: 230px; } [data-screen=home] #leave { display: none; } [data-screen=home] header { left: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition: none !important; } #feed li { animation-duration: 3.2s !important; } }
 /* Short phones: the menu is taller than the screen, so the whole home page scrolls. */
