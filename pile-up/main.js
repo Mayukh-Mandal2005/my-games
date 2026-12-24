@@ -53,7 +53,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
     if (!tower) return;
     $('facts').textContent = `Tower ${day}, camp ${open() + 1} of ${tower.rooms.length}, ${many(deaths, 'death')}`;
     const s = [];
-    if (mode === 'alone') s.push('You are climbing alone on this device: the shared pile is not switched on here yet.');
+    if (mode === 'alone') s.push('The shared tower can’t be reached right now, so you are climbing alone on this device.');
     s.push(deaths ? `Tower ${day} has seen ${many(deaths, 'death')}.` : `Tower ${day} is empty. Someone has to go first.`);
     if (tops.length) s.push(`${tops[0].owner === you ? 'You were' : tops[0].name + ' was'} first to the top${tops.length > 1 ? ', and ' + (tops.length - 1) + ' followed' : ''}.`);
     else if (deaths) s.push(open() ? `Nobody has reached the top. Camp ${open() + 1} of ${tower.rooms.length} is open.` : 'Nobody has got past the first room.');

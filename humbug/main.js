@@ -100,7 +100,7 @@
   }
   const WHY = {
     noroom: 'That room is not open. Check the code, or start your own room.', full: 'That room is full.', removed: 'The host removed you from that room.',
-    offline: 'Could not reach the game service. Check your internet and try again.', blocked: 'Your network blocked the connection. Try mobile data or another Wi-Fi.',
+    offline: 'Could not connect. Check your internet. If it works, we are very busy right now, so try again later.', blocked: 'Your network blocked the connection. Try mobile data or another Wi-Fi.',
   };
   const newCode = () => Array.from({ length: 5 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random() * 20)]).join('');
   const busy = on => { for (const b of $('enter').querySelectorAll('button')) b.disabled = on; };
