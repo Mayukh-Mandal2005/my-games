@@ -10,11 +10,11 @@ A co-op browser game for 1 to 8 friends. Each friend moves one arm or leg of the
 
 ## Put it online
 
-It is a static site with nothing to build. It works on GitHub Pages, on Vercel (import the repository, framework preset "Other", no build command) and on any other static host. On your own computer, run `npx serve` in the folder above and open `/four-idiots/`.
+It is a static site with nothing to build. It works on Cloudflare Pages, GitHub Pages, Vercel and any other static host. On your own computer, run `npx serve` in the folder above and open `/four-idiots/`.
 
 ## How it works
 
-The person who starts a room is its host. Their browser runs the body 60 steps a second and sends it to everyone 20 times a second, straight over WebRTC. PeerJS's free public service only introduces the browsers to each other, so Vercel or GitHub Pages never carries game traffic. If the host leaves, the next player takes over, keeps the stars and restarts the current job.
+The person who starts a room is its host. Their browser runs the body 60 steps a second and sends it to everyone 20 times a second, straight over WebRTC. PeerJS's free public service only introduces the browsers to each other, so the host of the website never carries game traffic. If the host leaves, the next player takes over, keeps the stars and restarts the current job.
 
 Players send only where their finger pulls: `[held, x, y]` per limb, measured from the shoulder or hip. Each guest's browser also runs the same body a moment ahead with its own finger, so your limb answers at once. When the host's version arrives it goes back, replays, and eases away any difference (`sync.js`).
 
