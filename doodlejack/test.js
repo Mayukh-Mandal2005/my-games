@@ -33,7 +33,7 @@ test('draw and guess: hidden word, scoring, close guesses, private chat', () => 
 });
 test('scoring: sooner is worth more, harder is worth more', () => {
   assert(DJ.worth(1, 1) > DJ.worth(.5, 1) && DJ.worth(.5, 1) > DJ.worth(0, 1) && DJ.worth(0, 1) > 0);
-  assert.equal(DJ.worth(1, 3), 2 * DJ.worth(1, 1)); assert.equal(DJ.worth(1, 0), DJ.worth(1, 1), 'your own words score like easy ones');
+  assert.equal(DJ.worth(1, 3), 2 * DJ.worth(1, 1));
 });
 test('words get harder from round to round, and letters appear with time but never all of them', () => {
   const g = make(); ['A', 'B'].forEach(name => g.add({ name })); g.cfg.rounds = 3; const seen = {};
@@ -96,6 +96,12 @@ test('lost messages are noticed and repaired', () => {
   box[b.id] = []; g.handle(b.id, { t: 'ping', v: 0, d: g.did, n: 3 });
   const fix = box[b.id].find(m => m.t === 'ops'); assert.equal(fix.n, 3); assert.equal(fix.log.length, 2); assert(box[b.id].some(m => m.t === 'v'));
   box[a.id] = []; g.handle(a.id, { t: 'op', d: g.did, n: 7, o: { k: 'u' } }); assert.equal(box[a.id][0].n, 5); assert.equal(g.log.length, 5);
+});
+test('the host can change the settings, but not the words', () => {
+  const g = make(), a = g.add({ name: 'A' }), b = g.add({ name: 'B' }), c = { rounds: 3, secs: 50, pranks: true, faker: false }, custom = 'one, two, three, four, five, six, seven';
+  g.handle(a.id, { t: 'cfg', c: { ...c, custom } }); g.flush(); assert.deepEqual(last(a.id).cfg, c); assert.deepEqual(last(b.id).cfg, c);
+  g.handle(a.id, { t: 'start' }); assert(g.choices.every(w => DJ.words.includes(w)));
+  const v = last(b.id), h = make(); h.adopt({ ...v, cfg: { ...c, custom } }, b.id, 't'); assert.deepEqual(h.cfg, c, 'an old saved room brings no words either');
 });
 test('leaving, coming back, and handing over a room', () => {
   const g = make(), ps = ['A', 'B', 'C'].map(name => g.add({ name })); g.start(); g.pick(0); ps[1].score = 70;

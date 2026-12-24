@@ -113,7 +113,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     ideas(mind) {
       const g = this.g, eye = this.look(), mask = g.mask;
       const fits = w => w.length === mask.length && [...mask].every((c, i) => c === '_' ? /[\p{L}\p{N}]/u.test(w[i]) : c === w[i]);
-      const list = g.pool().filter(w => fits(w.word) && mind.has(w.word) && !this.heard.has(DJ.plain(w.word)));
+      const list = DJ.words.filter(w => fits(w.word) && mind.has(w.word) && !this.heard.has(DJ.plain(w.word)));
       const blind = list.filter(w => !eye?.has(w.word)).length;
       return list.map(w => ({ word: w.word, p: eye?.has(w.word) ? eye.get(w.word) : 0.12 / blind })).sort((a, b) => b.p - a.p);
     }
@@ -123,7 +123,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const t = any(TALK[kind].filter(t => !this.talked.has(t))); if (t) { this.talked.add(t); g.handle(b.id, { t: 'say', text: t }); }
       };
       // Nobody thinks of every word. Things they have often seen drawn come to mind easily, clever phrases less so.
-      const mind = new Set(g.pool().filter(w => Math.random() < (Object.hasOwn(DJ.sketches, w.word) ? 0.88 : [0.5, 0.6, 0.45, 0.3][w.lv])).map(w => w.word));
+      const mind = new Set(DJ.words.filter(w => Math.random() < (Object.hasOwn(DJ.sketches, w.word) ? 0.88 : [0, 0.6, 0.45, 0.3][w.lv])).map(w => w.word));
       let mask = g.mask;
       const think = () => {
         if (b.got) return;

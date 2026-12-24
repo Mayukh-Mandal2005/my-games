@@ -192,18 +192,17 @@
     $('crowd').replaceChildren(...people.map(p => el('li', {}, pic(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''),
       boss && p.id !== me ? el('button', { type: 'button', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
     $('addBot').hidden = !boss || people.length >= DJ.config.maxPlayers;
-    const c = s.cfg, set = (k, v) => () => { toHost({ t: 'cfg', c: { ...c, custom: $('own').value, [k]: v } }); };
+    const c = s.cfg, set = (k, v) => () => { toHost({ t: 'cfg', c: { ...c, [k]: v } }); };
     const opt = (title, k, list, note) => el('fieldset', { disabled: !boss }, el('legend', {}, title),
       el('div', { className: 'set' }, ...list.map(([v, text]) => press(el('button', { type: 'button', onclick: set(k, v) }, text), c[k] === v))), note ? el('p', {}, note) : null);
     $('opts').replaceChildren(
       opt('Rounds', 'rounds', [[1, '1'], [2, '2'], [3, '3'], [4, '4']]), opt('Time to draw', 'secs', [[50, '50 s'], [80, '80 s'], [120, '2 min']]),
       opt('Pranks', 'pranks', [[true, 'On'], [false, 'Off']], 'Guess right to earn ink, then spend it on wrecking the drawing.'),
       opt('Faker round', 'faker', [[true, 'On'], [false, 'Off']], people.length < 3 ? 'Needs three players. Add a computer player to try it.' : 'Everyone adds one line to a drawing. One of you doesn’t know the word.'));
-    $('ownBox').hidden = !boss; $('start').hidden = !boss; $('start').disabled = people.length < 2;
+    $('start').hidden = !boss; $('start').disabled = people.length < 2;
     $('startNote').textContent = !boss ? 'The host starts the game.' : people.length < 2 ? 'You need at least one more player.' : ''; $('startNote').hidden = !$('startNote').textContent;
   }
-  $('own').onchange = () => toHost({ t: 'cfg', c: { ...view.cfg, custom: $('own').value } });
-  $('start').onclick = () => { if (view.host === me) toHost({ t: 'cfg', c: { ...view.cfg, custom: $('own').value } }); toHost({ t: 'start' }); };
+  $('start').onclick = () => toHost({ t: 'start' });
   $('addBot').onclick = () => toHost({ t: 'bot' });
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; }
@@ -243,7 +242,7 @@
   // What a right guess would earn at this moment.
   function worth() {
     const e = $('worth'); if (!e || view.ph !== 'draw') return;
-    const text = `${['A right guess', 'Easy word', 'Medium word', 'Hard word'][view.lv || 0]}: ${DJ.worth((endAt - performance.now()) / view.span, view.lv)} points now`;
+    const text = `${['', 'Easy word', 'Medium word', 'Hard word'][view.lv]}: ${DJ.worth((endAt - performance.now()) / view.span, view.lv)} points now`;
     if (e.textContent !== text) e.textContent = text;
   }
   function cover(mine, art) {
