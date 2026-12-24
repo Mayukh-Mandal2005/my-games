@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Me Again</title>
+<meta name="description" content="Ten-second fights in the neon rain. Then everyone you were comes back and does it again. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#060d11">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23101d24'/%3E%3Cg fill='none' stroke='%23ff4b55' stroke-width='6'%3E%3Cpath d='M22 46a28 24 0 0 1 56 0z' opacity='.35'/%3E%3Cpath d='M22 58a28 24 0 0 1 56 0z' opacity='.6'/%3E%3C/g%3E%3Cpath d='M20 72a30 26 0 0 1 60 0z' fill='%23ff4b55'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Tilt+Neon&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The game: a wet street at night, seen from above"></canvas>
+<div id="app" data-screen="home">
+
+  <header>
+    <button id="leave" class="chip" type="button">Leave</button>
+    <ol id="scores"></ol>
+    <span id="round"></span>
+    <span id="time"></span>
+    <button id="mute" class="chip" type="button" aria-pressed="false">Sound on</button>
+  </header>
+
+  <main id="home">
+    <section class="menu">
+      <h1>Me Again</h1>
+      <p class="lead">Ten-second fights in the rain. Then everyone you were comes back and does it again.</p>
+      <form id="enter">
+        <div id="umbrellas" role="radiogroup" aria-label="Your umbrella"></div>
+        <label for="name" class="hide">Your name</label>
+        <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
+        <button id="join" class="big hot" type="button" hidden></button>
+        <button id="now" class="big hot" type="submit">Play now<small>Against three computer players</small></button>
+        <div class="row">
+          <button id="alone" class="big" type="button">Fight yourself<small id="best"></small></button>
+          <button id="open" class="big" type="button">Play with friends<small>Up to 6 people</small></button>
+        </div>
+        <div class="or"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Got a room code?"><button id="go" class="big" type="button">Join</button></div>
+        <p id="note" role="status"></p>
+      </form>
+    </section>
+    <div class="hole"></div>
+  </main>
+
+  <main id="lobby">
+    <section class="menu">
+      <h2 id="roomTitle">Invite your friends</h2>
+      <p id="codeBig"></p>
+      <p id="inviteText">Send the link. It opens straight into this room.</p>
+      <div class="row" id="inviteRow"><button id="copy" class="big hot" type="button">Copy the link</button><button id="share" class="big" type="button">Share</button></div>
+      <ul id="crowd"></ul>
+      <button id="addBot" class="chip" type="button">Add a computer player</button>
+      <div class="set" id="rounds" role="group" aria-label="Rounds"></div>
+      <button id="start" class="big hot" type="button">Start</button>
+      <p id="startNote"></p>
+    </section>
+    <div class="hole"></div>
+  </main>
+
+  <main id="game"><div class="hole"></div></main>
+
+  <main id="end">
+    <section class="menu">
+      <h2 id="winner"></h2>
+      <p id="why"></p>
+      <ol id="table"></ol>
+      <button id="again" class="big hot" type="button">Play again</button>
+      <div class="row"><button id="tell" class="big" type="button">Share this</button><button id="toLobby" class="big" type="button">Back to the room</button></div>
+      <p id="endNote"></p>
+    </section>
+    <div class="hole"></div>
+  </main>
+
+  <div id="big" role="status"></div>
+  <p id="hint"></p>
+  <ul id="feed" aria-live="polite"></ul>
+  <button id="shoot" class="thumb" type="button">Shoot</button>
+  <button id="dash" class="thumb" type="button">Dash</button>
+  <div id="stick"><i></i></div>
+  <div id="lost" role="alert"><div><h2>Reconnecting</h2><p>Finding the room again. This can take a few seconds.</p></div></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="sim.js"></script>
+<script src="bots.js"></script>
+<script src="umbrellas.js"></script>
+<script src="game.js"></script>
+<script src="sync.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="street.js"></script>
+<script src="view.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
