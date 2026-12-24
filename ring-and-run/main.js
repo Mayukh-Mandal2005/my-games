@@ -15,7 +15,7 @@ const App = (() => {
     if (e.code === 'KeyM' && !e.repeat) return toggleSound();
     if (cardUp) return;                                      // the card's buttons handle their own keys
     if (['KeyP', 'Escape'].includes(e.code) && mode === 'run') return pause();
-    if (mode === 'title') { if (e.code !== 'Tab' && !e.repeat && !(e.target.id === 'sound')) { e.preventDefault(); begin(0); } return; }
+    if (mode === 'title') { if (e.code !== 'Tab' && !e.repeat && !e.target.closest?.('button')) { e.preventDefault(); begin(0); } return; }
     if ([...LEFT, ...RIGHT, ...UP].includes(e.code)) { e.preventDefault(); touch = false; }
     held.add(e.code); if (UP.includes(e.code) && !e.repeat) jump();
   });
@@ -56,10 +56,11 @@ const App = (() => {
     if (document.activeElement) document.activeElement.blur();
   }
   function saveBest() { const isNew = g.bells > best; if (isNew) { best = g.bells; store.set('best', best); } return isNew; }
-  function pause() { if (mode !== 'run' || paused) return; paused = true; held.clear(); drag = null; Sound.hush(true); showCard('Paused', '', [['Keep running', resume], ['Start over', () => { Sound.hush(false); begin(0); }]], false); }
+  function pause() { if (mode !== 'run' || paused) return; paused = true; held.clear(); drag = null; Sound.hush(true); showCard('Paused', '', [['Keep running', resume], ['Start over', () => { Sound.hush(false); begin(0); }], leave], false); }
   function resume() { hideCard(); paused = false; Sound.hush(false); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
+  const leave = ['Main page', () => location.assign('../')];
   function showCard(title, text, buttons, scores = true) {
     $('ch').textContent = title; $('cp').textContent = text; $('cp').hidden = !text; $('score').hidden = !scores;
     if (scores) $('score').innerHTML = `<div><b>${g.bells}</b>bells rung</div><div><b>${best}</b>your best</div>` + (rival ? `<div><b>${rival}</b>to beat</div>` : '');
@@ -74,10 +75,10 @@ const App = (() => {
   function lost() {
     const isNew = saveBest(), again = g.cleared, line = isNew && g.bells > 10 ? 'That is your best yet.' : again ? 'You reached island ' + again + '. You can carry on from there.' : 'Follow the bells. They mark the safe way through.';
     const go = again ? [['Carry on from island ' + again, () => begin(again)], ['Start over', () => begin(0)]] : [['Run again', () => begin(0)]];
-    showCard('The sea got you', line, [...go, ['Challenge a friend', challenge]]);
+    showCard('The sea got you', line, [...go, leave, ['Challenge a friend', challenge]]);
   }
   function won() {
-    saveBest(); showCard('You outran the sea', 'All five Great Bells are ringing, and the whole coast is safe on high ground.', [['Keep running', () => { hideCard(); island = { stage: g.cleared, bells: g.bells, fails: 0 }; begin(g.cleared); }], ['Start over', () => begin(0)], ['Challenge a friend', challenge]]);
+    saveBest(); showCard('You outran the sea', 'All five Great Bells are ringing, and the whole coast is safe on high ground.', [['Keep running', () => { hideCard(); island = { stage: g.cleared, bells: g.bells, fails: 0 }; begin(g.cleared); }], ['Start over', () => begin(0)], leave, ['Challenge a friend', challenge]]);
   }
 
   // ---- Words and numbers on screen ----

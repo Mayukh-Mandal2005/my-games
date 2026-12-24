@@ -34,6 +34,7 @@ button:hover:not(:disabled){background:#1b5861}button:disabled{opacity:.45;curso
 [hidden]{display:none!important}
 h1,h2,h3{font-family:"Grenze Gotisch",Georgia,serif;font-weight:700;line-height:1;margin:0}
 .pane{background:rgba(10,44,49,.94);border-radius:8px}
+body dialog.leaving{background:var(--sea);border-radius:10px}
 /* top */
 #top{position:fixed;top:0;left:0;right:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;padding:10px;align-items:start;pointer-events:none}
 #top>*{pointer-events:auto}
@@ -142,7 +143,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
       <button id="bview" aria-label="Centre the map" title="Centre the map (C)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button id="bsound" aria-label="Sound" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M17 9a4 4 0 0 1 0 6M19.500 6.500a8 8 0 0 1 0 11"/></svg></button>
       <button id="bhelp" aria-label="How to play" title="How to play (H)"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18v.1"/></svg></button>
-      <button id="bquit" aria-label="Leave to title" title="Leave to title"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg></button>
+      <button id="bquit" class="go-home"></button>
     </div>
   </div>
   <div id="toast" class="pane" role="status"></div>
@@ -162,7 +163,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
   <h1>The Drowned Bells</h1>
   <p class="lead">Walk your soldiers out to the old bells. Get them home before the sea comes in. Every bell with your flag on it scores at high tide.</p>
   <div class="pane">
-    <div class="row"><button class="go" id="start">Play</button><button id="resume" hidden>Continue</button><button id="learn">Lessons</button><button id="how">Rules</button></div>
+    <div class="row"><button class="go" id="start">Play</button><button id="resume" hidden>Continue</button><button id="learn">Lessons</button><button id="how">Rules</button><button id="home" class="go-home" type="button"></button></div>
     <details><summary>Change house, rival or difficulty</summary>
     <fieldset><legend>Your house</legend><div class="pick" data-set="house"></div><p id="trait"></p></fieldset>
     <fieldset><legend>Against</legend><div class="pick" data-set="foe"></div></fieldset>
@@ -198,6 +199,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 <script src="sound.js"></script>
 <script src="school.js"></script>
 <script src="ui.js"></script>
+<script src="../shared/home.js"></script>
 <script src="../shared/count.js"></script>
 <script src="../shared/feedback.js"></script>
 </body>

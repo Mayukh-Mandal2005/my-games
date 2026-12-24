@@ -23,7 +23,7 @@ main { display: none; flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; p
 header { display: flex; align-items: center; gap: 8px; padding: 8px 20px; max-width: 1280px; width: 100%; margin: 0 auto; }
 #logo { font: 26px var(--hand); background: none; border: 0; color: inherit; padding: 4px 0; cursor: pointer; }
 #where { flex: 1; white-space: nowrap; font-weight: 700; padding-left: 8px; }
-[data-screen=home] #logo, [data-screen=home] #leave { visibility: hidden; }
+[data-screen=home] #logo { visibility: hidden; }
 
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; min-height: 44px; border-radius: var(--rag); touch-action: manipulation; }

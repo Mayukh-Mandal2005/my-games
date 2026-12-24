@@ -36,7 +36,7 @@
     const players = [{ house: opt.house }]; if (opt.foe === 'friend') players.push({ house: other[0] }); else for (let i = 0; i < +opt.foe; i++) players.push({ house: other[i], ai: opt.level });
     store.set('opt', opt); begin(E.newGame({ seed, players, target: opt.len === 'short' ? 5 : 0 }));
   }
-  function save() { if (S && S.school) return; store.set('save', S && S.winner == null ? S : null); }
+  function save() { $('bquit').dataset.note = S && !S.school && S.winner == null ? 'Your game is saved. Continue is on the start screen.' : ''; if (S && S.school) return; store.set('save', S && S.winner == null ? S : null); }
   function title() { gameNo++; S = null; school = null; $('game').className = ''; show('coach', false); $('hand').hidden = true;
     show('game', false); show('finish', false); show('title', true); const sv = store.get('save'); show('resume', !!sv); const demo = E.newGame({ seed: 12, players: [{ house: 'vey' }, { house: 'ondry' }] }); demo.bells[0].owner = 0; demo.bells[2].owner = 1; View.load(demo); View.clearMarks(); View.attract(true); }
 
@@ -355,9 +355,9 @@
     if (!S.school) store.set('save', null); show('coach', false); const w = S.winner, won = human(w), n = gameNo, seed = S.seed; Sound(won ? 'win' : 'lose');
     const head = hotseat() ? `${lordName(w)} wins` : won ? 'The bells are yours' : 'The sea keeps its bells', why = S.how === 'keep' ? `${lordName(w)} took the last rival keep in round ${S.round}.` : `${lordName(w)} reached ${S.P[w].renown} renown in round ${S.round}.`;
     const tip = won || hotseat() ? '' : S.P[0].stats.drowned > 2 ? `The tide drowned ${S.P[0].stats.drowned} of your soldiers. Check the clock before you step onto sand.` : 'Bells only count at high tide, so save a fast figure to steal one back in the last round before it.';
-    $('finish').firstElementChild.innerHTML = `<h2>${head}</h2><p>${why} ${tip}</p><table class="num"><thead><tr><th>House</th><th>Renown</th><th>Bells rung</th><th>Slain</th><th>Drowned</th></tr></thead><tbody>${S.P.map((p, i) => `<tr><td><span style="display:inline-block;width:12px;height:12px;background:${View.TEAM[i]};margin-right:8px"></span>${E.HOUSES[p.house].name}</td><td>${p.renown}</td><td>${p.stats.rung}</td><td>${p.stats.slain}</td><td>${p.stats.drowned}</td></tr>`).join('')}</tbody></table><div class="row"><button class="go" data-a="new">New map</button><button data-a="same">Same map again</button><button data-a="title">Title screen</button></div>`;
+    $('finish').firstElementChild.innerHTML = `<h2>${head}</h2><p>${why} ${tip}</p><table class="num"><thead><tr><th>House</th><th>Renown</th><th>Bells rung</th><th>Slain</th><th>Drowned</th></tr></thead><tbody>${S.P.map((p, i) => `<tr><td><span style="display:inline-block;width:12px;height:12px;background:${View.TEAM[i]};margin-right:8px"></span>${E.HOUSES[p.house].name}</td><td>${p.renown}</td><td>${p.stats.rung}</td><td>${p.stats.slain}</td><td>${p.stats.drowned}</td></tr>`).join('')}</tbody></table><div class="row"><button class="go" data-a="new">New map</button><button data-a="same">Same map again</button><button data-a="title">Title screen</button><button data-a="main">Main page</button></div>`;
     setTimeout(() => { if (n === gameNo) { show('finish', true); $('finish').querySelector('.go').focus(); } }, 1500);
-    $('finish').onclick = e => { const a = e.target.dataset.a; if (a === 'new') fresh(); else if (a === 'same') fresh(seed); else if (a === 'title') title(); };
+    $('finish').onclick = e => { const a = e.target.dataset.a; if (a === 'new') fresh(); else if (a === 'same') fresh(seed); else if (a === 'title') title(); else if (a === 'main') location.assign('../'); };
   }
 
   // ---------- Title screen ----------

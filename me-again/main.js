@@ -222,14 +222,14 @@
       const n = s.solo.won, best = Math.max(bestBefore, n), fresh = n > bestBefore; if (old?.ph !== 'over') sound.play(fresh && n ? 'win' : 'lose');
       $('winner').textContent = n ? `You lasted ${plural(n, 'round')}` : 'Round 1 beat you';
       $('why').textContent = (s.solo.over === 'late' ? 'You ran out of time with lamps still lit.' : `You from round ${s.solo.by} got you.`) + (n ? fresh ? ' That is your best today.' : ` Your best today is ${best}.` : '');
-      $('table').replaceChildren(); $('again').hidden = false; $('again').textContent = 'Try again'; $('tell').hidden = !n; $('tell').textContent = 'Copy result'; $('toLobby').hidden = false; $('toLobby').textContent = 'Home';
+      $('table').replaceChildren(); $('again').hidden = false; $('again').textContent = 'Try again'; $('tell').hidden = !n; $('tell').textContent = 'Copy result'; $('toLobby').hidden = false; $('toLobby').textContent = 'Start screen';
       $('endNote').textContent = `Everyone gets the same street today. A new one opens in ${timeLeft()}.`;
     } else {
       const top = [...on].sort((a, b) => b.pts - a.pts || b.hits - a.hits), tie = top[1]?.pts === top[0].pts && top[1].hits === top[0].hits;
       if (old?.ph !== 'over') sound.play(top[0].id === me ? 'win' : 'lose');
       $('winner').textContent = tie ? 'It’s a draw' : top[0].id === me ? 'You win. So do you.' : `${top[0].name} wins`; $('why').textContent = '';
       $('table').replaceChildren(...top.map(p => el('li', { className: mark(p) }, MA.badge(p.k, 44), el('span', {}, p.name, el('small', {}, plural(p.hits, 'hit') + (p.saves ? `, saved a past self ${p.saves === 1 ? 'once' : p.saves + ' times'}` : ''))), el('b', {}, String(p.pts)))));
-      $('again').hidden = !boss || on.length < 2; $('again').textContent = 'Play again'; $('tell').hidden = true; $('toLobby').hidden = !boss && mode === 'room'; $('toLobby').textContent = mode === 'room' ? 'Back to the room' : 'Home'; $('endNote').textContent = boss ? '' : 'The host starts the next game.';
+      $('again').hidden = !boss || on.length < 2; $('again').textContent = 'Play again'; $('tell').hidden = true; $('toLobby').hidden = !boss && mode === 'room'; $('toLobby').textContent = mode === 'room' ? 'Back to the room' : 'Start screen'; $('endNote').textContent = boss ? '' : 'The host starts the next game.';
     }
   }
   let saidAt = '';

@@ -33,7 +33,6 @@ input::placeholder { color: #8b5a6e; font-weight: 500; }
 
 header { position: fixed; z-index: 4; top: calc(12px + var(--t)); right: calc(12px + var(--r)); display: flex; gap: 8px; align-items: center; }
 #where { font-weight: 700; font-size: 15px; background: #3d0a2bcc; border-radius: 12px; padding: 10px 14px; } #where:empty { display: none; }
-[data-screen=home] #leave { display: none; }
 
 #home { align-items: center; padding: calc(16px + var(--t)) clamp(16px, 5vw, 72px) calc(16px + var(--b)); overflow: auto; pointer-events: none; }
 #enter { width: min(440px, 100%); pointer-events: auto; }
@@ -84,3 +83,5 @@ header { position: fixed; z-index: 4; top: calc(12px + var(--t)); right: calc(12
   #side { font-size: 14px; padding: 8px 12px; gap: 0; } #act { left: auto; right: calc(20px + var(--r)); transform: none; bottom: calc(18px + var(--b)); font-size: 22px; padding: 16px 22px 13px; min-width: 150px; } #act:active { transform: translateY(4px); } #tip { display: none; } #flash { top: 60px; } #top { top: 6px; left: 50%; right: auto; transform: translateX(-50%); text-align: center; } #clock { font-size: 32px; } [data-phase=reveal] #reveal { width: min(700px, calc(100vw - 24px)); padding: 20px 24px; gap: 8px; } #revList { grid-template-columns: 1fr 1fr; gap: 4px 28px; max-height: 58vh; } #home { align-items: start; } #role { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { #flash { transition: none; } #act.now { animation: none; background: #fff3cf; } }
+/* The box that asks before you leave: shared/home.js */
+body dialog.leaving { background: var(--rani); } dialog.leaving .pale { color: var(--milk); box-shadow: 0 5px 0 #4a0629; }

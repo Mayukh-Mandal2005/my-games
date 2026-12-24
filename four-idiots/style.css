@@ -25,7 +25,6 @@ main { display: none; flex: 1; min-height: 0; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; min-height: 64px; }
 #job { display: flex; align-items: baseline; gap: 12px; background: var(--ink); color: #fff; padding: 8px 16px 2px; border-radius: 4px; opacity: 0; min-height: 40px; }
 [data-screen=game] #job.on { opacity: 1; } #jobName { font: 400 23px/1.25 var(--big); } #clock { font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; } #clock.late { color: #ffb81c; }
-[data-screen=home] #leave { visibility: hidden; }
 
 /* A matchbox label: thick rule, thin rule. */
 .label { background: var(--paper); border: 5px solid var(--ink); border-radius: 4px; outline: 2px solid var(--ink); outline-offset: -12px; padding: 24px 24px 22px; display: grid; gap: 12px; }
@@ -87,7 +86,7 @@ h1 { font-size: clamp(56px, 6.2vw, 92px); line-height: .86; white-space: nowrap;
   #lobby, #end { grid-template-rows: minmax(170px, 1fr) auto; } #lobby .hole { grid-row: 1; } #lobby .label, #end .label { max-height: 64vh; } #end { grid-template-rows: minmax(120px, 1fr) auto; } #end .label { max-height: 78vh; grid-row: 2; } #end .hole { grid-row: 1; }
   .label { padding: 19px 19px 17px; gap: 9px; } .big { min-height: 50px; font-size: 21px; } input { min-height: 48px; }
   header { padding: 8px 10px; min-height: 56px; gap: 6px; } #jobName { font-size: clamp(12px, 3.5vw, 17px); white-space: nowrap; } #job { padding: 8px 10px 2px; gap: 8px; } .chip { padding: 2px 10px; }
-  [data-screen=home] header { min-height: 0; padding: 0; } [data-screen=home] #mute { position: absolute; right: 10px; top: auto; bottom: calc(100% - 0px); display: none; }
+  [data-screen=home] header { min-height: 0; padding: 0; } [data-screen=home] #leave { position: relative; top: 2px; left: 2px; } [data-screen=home] #mute { position: absolute; right: 10px; top: auto; bottom: calc(100% - 0px); display: none; }
   [data-screen=lobby] #shouts.on { display: none; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -100,3 +99,5 @@ h1 { font-size: clamp(56px, 6.2vw, 92px); line-height: .86; white-space: nowrap;
   #home h1 { font-size: min(13vw, 50px); } #home .label { max-height: none; overflow: visible; }
 }
 @media (orientation: landscape) and (min-width: 761px) and (min-height: 521px) and (max-height: 760px) { #home h1 { font-size: 58px; } .label { gap: 8px; } }
+/* The box that asks before you leave: shared/home.js */
+body dialog.leaving { background: var(--paper); border: 5px solid var(--ink); border-radius: 4px; }

@@ -27,9 +27,9 @@ svg{fill:currentColor}
 #water{position:absolute;inset:0 auto 0 0;background:#1791a3;border-right:4px solid #fff;border-radius:7px 0 0 7px}
 #me{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;fill:#f2503b;stroke:#fff;stroke-width:2;transform:rotate(90deg)}
 #goal{position:absolute;right:-8px;top:50%;width:34px;height:34px;margin-top:-17px;fill:var(--bell);stroke:var(--deep);stroke-width:2.500;paint-order:stroke}
-#pause,#sound{position:fixed;top:var(--t);width:48px;padding:0;display:grid;place-items:center;pointer-events:auto}
-#pause{right:calc(var(--r) + 56px)}#sound{right:var(--r)}
-#pause svg,#sound svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round;stroke-linejoin:round}
+#pause,#sound,#home{position:fixed;top:var(--t);width:48px;padding:0;display:grid;place-items:center;pointer-events:auto}
+#pause,#home{right:calc(var(--r) + 56px)}#sound{right:var(--r)}
+#pause svg,#sound svg,#home svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round;stroke-linejoin:round}
 #sound .cross,#sound.off .wave{display:none}#sound.off .cross{display:inline}
 #spray{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(75% 85% at 50% 40%,transparent 62%,#ffffffd9 100%)}
 /* Teaching: only pictures and two or three words */
@@ -53,7 +53,7 @@ h1{font-size:clamp(84px,14.500vw,210px);line-height:.74;letter-spacing:-.015em;c
 #card>div{background:var(--deep);border-radius:14px;padding:30px 32px 32px;width:min(450px,100%)}
 h2{font-size:54px}#cp{margin-top:12px;font-size:20px}
 #score{display:flex;gap:34px;margin-top:20px}#score div{font-size:17px;color:#b4cfca}#score b{display:block;font:700 58px/.9 "Grenze Gotisch",serif;color:var(--bell)}#score div+div b{color:var(--ink)}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}.row button:not(.go){background:#1a525b}.row button:not(.go):hover{background:#22656f}.row .go{flex:1 1 100%}.row button{flex:1}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}.row button:not(.go){background:#1a525b}.row button:not(.go):hover{background:#22656f}.row .go{flex:1 1 100%}.row button{flex:1 1 auto}.row button:not(.go){padding-inline:12px}
 @media(max-aspect-ratio:4/5){#title{justify-content:space-between;padding:calc(var(--t) + 56px) 22px calc(var(--b) + 8px)}h1{font-size:min(29vw,15vh)}#title p{margin-top:16px}#play{width:100%}#title #best{text-align:center}#hud{gap:16px}#say{top:14%}}
 @media(max-height:480px){#title{gap:14px}h1{font-size:30vh}#title p{margin-top:12px}#hint{bottom:var(--b);left:var(--l);transform:none}#card>div{padding:18px 24px}#cp{margin-top:6px}#score{margin-top:10px}.row{margin-top:14px}h2{font-size:40px}#score b{font-size:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

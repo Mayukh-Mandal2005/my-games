@@ -19,7 +19,7 @@ main { display: none; flex: 1; min-height: 0; }
 header { display: flex; align-items: center; gap: 10px; padding: 12px; }
 #facts { background: var(--ink); color: #fff; border-radius: 12px; padding: 6px 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 #facts:empty, [data-screen=home] #facts { visibility: hidden; }
-[data-screen=home] #leave { visibility: hidden; } #mute { margin-left: auto; }
+#mute { margin-left: auto; }
 
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
