@@ -15,32 +15,40 @@
   // ---------------- pulling limbs ----------------
   // pulls[limb] = [held, x, y], measured from the shoulder or hip. A finger anywhere on the screen
   // drags the limb by the same amount; with several limbs you get the one nearest to your finger.
+  // A foot (and on the wall or the dance floor also a hand) stays where the finger put it while the
+  // body moves above it. Otherwise a hand moves along with the body, as an arm does when you walk.
   const pulls = {}, fingers = new Map(), keys = new Set(); let sel = 0, didPull = 0;
   const KEYS = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   const offset = l => { const w = world(), j = FI.joint(w, l), p = FI.at(w, l + 3); return [p.x - j.x, p.y - j.y]; };
   const hold = (l, x, y) => { const R = FI.reach(l), d = Math.hypot(x, y); if (d > R) { x *= R / d; y *= R / d; } pulls[l] = [1, Math.round(x * 10) / 10, Math.round(y * 10) / 10]; return d; };
   const release = l => { if (pulls[l]) pulls[l] = [0, pulls[l][1], pulls[l][2]]; };
+  const nearest = (ls, px, py) => { const w = world(), [x, y] = view.spot(px, py), far = l => { const p = FI.at(w, l + 3); return Math.hypot(p.x - x, p.y - y); }; return [...ls].sort((a, b) => far(a) - far(b))[0]; };
+  let hover = -1, pulledAt = 0; const tried = [0, 0, 0, 0], pulled = l => { didPull++; tried[l]++; pulledAt = performance.now(); };
   const letGo = () => { fingers.clear(); keys.clear(); for (const l in pulls) release(l); };
   cv.addEventListener('pointerdown', e => {
     e.preventDefault(); document.activeElement?.blur(); sound.unlock(); const w = world(); if (!me || !w || e.button > 0) return; try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     const taken = [...fingers.values()].map(f => f.l), free = myLimbs().filter(l => !taken.includes(l)); if (!free.length) return;
-    const [x, y] = view.spot(e.clientX, e.clientY), far = l => { const p = FI.at(w, l + 3); return Math.hypot(p.x - x, p.y - y); }, l = free.sort((a, b) => far(a) - far(b))[0], [ox, oy] = offset(l);
-    fingers.set(e.pointerId, { l, ox, oy, x: e.clientX, y: e.clientY }); sel = l; hold(l, ox, oy); didPull++;
+    const l = nearest(free, e.clientX, e.clientY), [ox, oy] = offset(l);
+    fingers.set(e.pointerId, { l, ox, oy, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, j: FI.joint(w, l) }); sel = l; hover = -1; hold(l, ox, oy); pulled(l);
   });
   cv.addEventListener('pointermove', e => {
-    const f = fingers.get(e.pointerId); if (!f || !world()) return; const k = (touch ? 1.25 : 1) / view.scale; const x = f.ox + (e.clientX - f.x) * k, y = f.oy + (e.clientY - f.y) * k, d = hold(f.l, x, y), R = FI.reach(f.l) + 12;
-    if (d > R) { f.ox = x * R / d; f.oy = y * R / d; f.x = e.clientX; f.y = e.clientY; } // past the limb's length: turning back answers at once
+    const f = fingers.get(e.pointerId); if (f) { f.cx = e.clientX; f.cy = e.clientY; follow(f); } else if (e.pointerType === 'mouse') { const mine = me && world() ? myLimbs() : []; hover = mine.length > 1 ? nearest(mine, e.clientX, e.clientY) : -1; }
   });
+  function follow(f) {
+    const w = world(); if (!w) return; const k = (touch ? 1.25 : 1) / view.scale, j = FI.isLeg(f.l) || w.job === 'climb' || w.job === 'dance' ? FI.joint(w, f.l) : f.j;
+    const x = f.ox + f.j.x - j.x + (f.cx - f.x) * k, y = f.oy + f.j.y - j.y + (f.cy - f.y) * k, d = hold(f.l, x, y), R = FI.reach(f.l) + 12;
+    if (d > R) { f.ox = x * R / d; f.oy = y * R / d; f.x = f.cx; f.y = f.cy; f.j = j; } // past the limb's length: turning back answers at once
+  }
   for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { const f = fingers.get(e.pointerId); if (f) { fingers.delete(e.pointerId); release(f.l); } });
   addEventListener('contextmenu', e => { if (touch || e.target === cv) e.preventDefault(); });
   addEventListener('keydown', e => {
     if (!me || e.target.closest?.('input') || e.ctrlKey || e.metaKey || e.altKey || !['game', 'lobby'].includes(shown)) return; const q = KEYS[e.code], mine = myLimbs();
     if (e.code === 'Space' && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat && mine.length) { release(sel); keys.clear(); sel = mine[(mine.indexOf(sel) + 1) % mine.length]; sound.unlock(); sound.play('tap'); chosen = performance.now(); } return; }
-    if (!q || !mine.length) return; e.preventDefault(); if (e.repeat) return; sound.unlock(); if (!mine.includes(sel)) sel = mine[0]; if (!keys.size) { hold(sel, ...offset(sel)); didPull++; chosen = performance.now(); } keys.add(q);
+    if (!q || !mine.length) return; e.preventDefault(); if (e.repeat) return; sound.unlock(); if (!mine.includes(sel)) sel = mine[0]; if (!keys.size) { hold(sel, ...offset(sel)); pulled(sel); chosen = performance.now(); } keys.add(q);
   });
   addEventListener('keyup', e => { const q = KEYS[e.code]; if (keys.delete(q) && !keys.size) release(sel); });
   addEventListener('blur', letGo); let chosen = -1e9;
-  function readKeys(dt) { if (keys.size && pulls[sel]) hold(sel, pulls[sel][1] + (keys.has('r') - keys.has('l')) * 230 * dt, pulls[sel][2] + (keys.has('d') - keys.has('u')) * 230 * dt); const mine = myLimbs(); for (const l in pulls) if (!mine.includes(+l)) delete pulls[l]; for (const [id, f] of fingers) if (!mine.includes(f.l)) fingers.delete(id); }
+  function readKeys(dt) { for (const f of fingers.values()) follow(f); if (keys.size && pulls[sel]) hold(sel, pulls[sel][1] + (keys.has('r') - keys.has('l')) * 230 * dt, pulls[sel][2] + (keys.has('d') - keys.has('u')) * 230 * dt); const mine = myLimbs(); for (const l in pulls) if (!mine.includes(+l)) delete pulls[l]; for (const [id, f] of fingers) if (!mine.includes(f.l)) fingers.delete(id); }
   let told = '', toldAt = 0;
   function tellHost(now) { // guests: at once when something changes, and ten times a second regardless
     if (!guest || !port) return; const s = JSON.stringify(pulls), gap = now - toldAt; if (gap < (s === told ? 100 : 28)) return;
@@ -168,6 +176,8 @@
 
   const FAULT = { air: 'Both feet in the air', tip: 'Lost the balance', hit: 'Too slow for the traffic', grip: 'One limb is not enough', hands: 'Nobody had a hand on the wall', spill: 'Spilled a chai' };
   const faultText = (why, job) => why === 'pet' ? FI.JOBS[job]?.id === 'chai' ? 'Stepped on the dog' : 'Stepped on the cat' : FAULT[why] || '';
+  // What to do differently, said right after it went wrong.
+  const LESSON = { air: 'One foot down before the other goes up.', tip: 'Tipping over? Stretch an arm out to the other side.', hands: 'One hand holds the wall while the other reaches.', grip: 'On the wall, move one limb at a time.', pet: 'Lift the foot over it and land on the other side.' };
   // The one word everybody waits for.
   function blame(l, why) {
     const s = $('stamp'), names = (info?.own[l] || []).map(id => player(id)?.name || '?'), alone = info?.players.filter(p => p.on).length < 2; s.classList.remove('on'); void s.offsetWidth; s.style.background = LIMBS[l].c; s.style.color = l === 1 ? '#1b1842' : '#fff';
@@ -200,7 +210,7 @@
     overlays();
   }
   function overlays() {
-    const ph = shown === 'game' ? info?.ph : '', c = $('card'); $('job').classList.toggle('on', ph === 'play' || ph === 'done'); $('result').classList.toggle('on', ph === 'done'); $('shouts').classList.toggle('on', !solo && (shown === 'game' && ph !== 'done' || shown === 'lobby') && info?.players.filter(p => p.on).length > 1);
+    const ph = shown === 'game' ? info?.ph : '', c = $('card'); $('job').classList.toggle('on', ph === 'play' || ph === 'done'); $('result').classList.toggle('on', ph === 'done'); app.classList.toggle('talk', !solo && info?.players.filter(p => p.on).length > 1); $('shouts').classList.toggle('on', !solo && (shown === 'game' && ph !== 'done' || shown === 'lobby') && info?.players.filter(p => p.on).length > 1);
     if (ph !== 'intro') { c.replaceChildren(); return; } const job = FI.JOBS[info.job], mine = myLimbs(), you = el('p', { className: 'you', style: mine.length === 1 ? `background:${LIMBS[mine[0]].c};color:${mine[0] === 1 ? '#1b1842' : '#fff'}` : '' }, mine.length > 3 ? 'You are all four limbs' : `You are the ${list(mine.map(l => LIMBS[l].name))}`);
     c.replaceChildren(el('h2', {}, job.name), you, el('p', {}, job.tip)); const mates = mine.length === 1 ? info.own[mine[0]].filter(id => id !== me).map(nameOf) : []; if (mates.length) you.append(`, with ${list(mates)}`);
   }
@@ -208,15 +218,20 @@
 
   // ---------------- what you see and hear when things happen ----------------
   
+  let cups = 5; view.broke = () => { if (me) sound.play('smash'); };
   function events(w, evs) {
     const at = l => [w.b[(l + 3) * 4], w.b[(l + 3) * 4 + 1]], loud = !!me, play = (k, p) => loud && sound.play(k, p), chest = [w.b[4], w.b[5]];
-    for (const [n, kind, a, b] of evs) {
+    for (const [n, kind, a, b, c] of evs) {
       if (n <= seenEv) continue; seenEv = n;
       if (kind === 'step') { play('step', a); view.burst(...at(a), 3, ['#ffffff'], 2, 4); } if (kind === 'lift') play('lift', a);
       if (kind === 'grab') { play('grab'); view.burst(...at(a), 3, ['#fffaf0'], 2, 3); }
-      if (kind === 'fall') { play('fall'); if (b === 'pet') play(w.job === 'chai' ? 'woof' : 'meow'); view.word(b === 'hit' ? 'Dhadaam!' : b === 'pet' ? w.job === 'chai' ? 'Woof!' : 'Meow!' : 'Arre!', chest[0], chest[1] - 80, '#fffaf0', 62); view.burst(...chest, 14, ['#fffaf0', '#ffb81c', '#ee4433'], 8, 7); view.shake = b === 'hit' ? 22 : 12; if (loud) { if (w.ph === 'play') blame(a, b); if (b === 'tip') flash('Tipping over? Stretch an arm out to the other side.'); try { navigator.vibrate?.(60); } catch { /* not allowed */ } } }
-      if (kind === 'smash') { play('smash'); view.burst(chest[0] + (a % 2 ? 70 : -70), chest[1] + 50, b * 4 + 6, ['#b4622a', '#ffffff', '#d98d52'], 6, 6); if (b !== 9 && loud && w.ph === 'play') blame(a, 'spill'); }
-      if (kind === 'tray') { view.word('Fresh tray', chest[0], chest[1] - 90, '#fffaf0', 40); if (loud) flash(`The chaiwala gives you ${a === 1 ? 'one glass' : a + ' glasses'}.`); }
+      if (kind === 'fall') { play('fall'); if (b === 'pet') { play(w.job === 'chai' ? 'woof' : 'meow'); view.pet = view.time; } view.word(b === 'hit' ? ['', 'Dhishoom!', 'Peee!', 'Dhadaam!', 'Dhadaam!', 'Moooo!'][c] || 'Dhadaam!' : b === 'pet' ? w.job === 'chai' ? 'Woof!' : 'Meow!' : 'Arre!', chest[0], chest[1] - 80, '#fffaf0', 62); if (b === 'hit') { view.burst(...chest, 16, ['#fffaf0', '#ffb81c', '#ee4433'], 9, 8); view.shake = 24; view.punch = .16; } if (loud) { if (w.ph === 'play') blame(a, b); const tell = b === 'hit' ? c > 3 ? 'Buses and cows never stop. Wait until they have passed.' : 'Raise a hand above his head and the cars will stop.' : LESSON[b]; if (tell) flash(tell, 3800); try { navigator.vibrate?.(60); } catch { /* not allowed */ } } }
+      if (kind === 'thud') { play('thud'); view.shake = Math.max(view.shake, 14); view.burst(w.b[0], FI.ground(w, w.b[0]) - 6, 12, ['#fffaf0', '#ffffff'], 6, 7); }
+      if (kind === 'smash') { // the whole tray, or one glass over the edge
+        const side = a % 2 ? 1 : -1, hx = (w.b[12] + w.b[16]) / 2, hy = (w.b[13] + w.b[17]) / 2; if (b === 9) { view.toss('tray', hx, hy, 3, -11); for (let k = 0; k < Math.max(1, cups); k++) view.toss('glass', hx + (k - 2) * 24, hy - 10, (k - 2) * 2.2 + Math.random() * 2 - 1, -8 - Math.random() * 6); }
+        else { view.toss('glass', hx + side * 84, hy, side * 2.4, -4); const who = (info?.own[a] || []).map(id => player(id)?.name); if (loud && w.ph === 'play') view.word(solo || who.length !== 1 ? 'Oops!' : `Oy, ${who[0]}!`, hx + side * 60, hy - 76, LIMBS[a].c, 40); }
+      }
+      if (kind === 'tray') { if (loud) flash(`The chaiwala gives you ${a === 1 ? 'one glass' : a + ' glasses'}.`); }
       if (kind === 'slap') { play('slap'); view.shake = 8; view.word(['Dhishoom!', 'Slap!', 'Quiet.'][b - 1] || '', ...FI.CLOCKS[b - 1], '#fffaf0', 54); view.burst(...FI.CLOCKS[b - 1], 12, ['#ffb81c', '#fffaf0'], 7, 6); }
       if (kind === 'horn') play('horn', b % 10); if (kind === 'brake') play('brake');
       if (kind === 'crack') { play('crack'); view.burst(...at(a), 9, ['#fbe3d8', '#c97f7c'], 4, 6); if (loud) flash('That brick was loose. The cracked ones only hold for three seconds.'); }
@@ -226,12 +241,23 @@
       if (kind === 'say' && a >= 0) { view.says = view.says.filter(q => q.i !== a); view.says.push({ i: a, k: b, t: view.time }); play('say', a); }
     }
   }
+  // In the lobby and the first job, a finger shows how to pull your limb, until you have done it.
+  function coach(w, mine, now) {
+    if (!mine.length || w.limp || w.ph === 'done' || w.no > 0 || w.ph === 'over' || fingers.size || keys.size || now - pulledAt < 700) return null; const x = l => FI.at(w, l + 3).x, side = l => l % 2 ? 1 : -1;
+    if (w.ph === 'lobby') return didPull ? null : [mine[0], side(mine[0]) * 46, FI.isLeg(mine[0]) ? 0 : -80];
+    const [cx, cy] = FI.CLOCKS[Math.min(2, w.s.hit || 0)], arm = mine.filter(l => !FI.isLeg(l)).sort((a, b) => b - a)[0];
+    if (arm !== undefined && w.s.hit < 1 && Math.abs(cx - w.b[4]) < 120) { const h = FI.at(w, arm + 3); return [arm, cx - h.x, cy - h.y]; }
+    const turn = x(3) - x(2) < 62 ? 3 : 2; if (mine.includes(turn) && tried[turn] < 2 && w.lim[2].at && w.lim[3].at) { let far = 66; while (far < 150 && [-8, 0, 8].some(d => FI.petAt(w, x(turn) + far + d))) far += 8; return [turn, far, 0]; } // over the cat, not onto it
+    return arm !== undefined && mine.length < 3 && !tried[arm] && !mine.some(FI.isLeg) ? [arm, side(arm) * 50, -90] : null;
+  }
   let beatWas = -1, secWas = -1, hinted = 0;
   function narrate(w) {
     if (w.job === 'dance' && ['intro', 'play'].includes(w.ph)) { const n = Math.floor(w.t / FI.BEAT); if (n !== beatWas) { beatWas = n; sound.play('dhol', n); } }
     if (w.job === 'alarm' && w.ph !== 'done' && w.s.hit < 3 && w.t % 40 < 2) sound.play('ring');
     const c = $('clock'); let t = ''; if (w.ph === 'play') { if (w.job === 'dance') t = `${Math.min(w.s.i + 1, w.s.order.length)}/${w.s.order.length}`; else { const s = Math.max(0, Math.ceil(FI.JOBS[w.no].secs - (w.t - w.t0) / 60)); t = String(s); c.classList.toggle('late', s <= 10); if (s <= 5 && s !== secWas) sound.play('count'); secWas = s; } } if (c.textContent !== t) c.textContent = t;
-    if (w.ph === 'play' && w.no === 0 && !didPull && hinted !== w.t0 && w.t - w.t0 > 60) { hinted = w.t0; flash(touch ? myLimbs().length > 1 ? 'Drag near a hand or foot to pull it.' : 'Drag anywhere to pull your limb. Let go to put it down.' : myLimbs().length > 1 ? 'Drag a hand or foot with the mouse. Or use the arrow keys, and Space for the next limb.' : 'Drag with the mouse, or use the arrow keys. Let go to put it down.', 7000); }
+    if (w.ph === 'play' && w.no === 0 && hinted !== w.t0 && tried.every(n => n < 2) && w.t - w.t0 > 20) {
+      hinted = w.t0; const mine = myLimbs(), legs = mine.filter(FI.isLeg).length; flash((legs > 1 ? 'Drag a foot forward and let go. Then the other foot.' : legs ? 'Drag your foot forward and let go. Then let the other leg step.' : 'Drag to reach. Slap the clock when the legs get you there.') + (touch ? '' : mine.length > 1 ? ' Arrow keys work too, and Space changes the limb.' : ' Arrow keys work too.'), 6500);
+    }
   }
 
   // ---------------- the frame loop ----------------
@@ -240,7 +266,7 @@
     requestAnimationFrame(frame); const now = performance.now(), dt = Math.min(.05, (now - lastT) / 1000); lastT = now; readKeys(dt); let w, a = 1, before, evs;
     if (game) { runWorld(); if (!game) return; w = game.w; a = Math.min(1, carry); before = prev; evs = w.ev; } else if (guest) { guest.pulls = pulls; guest.shared = info?.own.map(o => o.length > 1); tellHost(now); guest.advance(now); guest.ease(dt); w = guest.w; a = guest.a; before = guest.prev; evs = guest.ev; }
     if (!w) return; const mine = myLimbs(), pulling = mine.filter(l => pulls[l]?.[0]); if (!pulling.length && now - chosen < 1200 && mine.length > 1) pulling.push(sel);
-    view.draw(w, before, a, guest?.err, { hole: findHole(), mine, pulling, names: me && info?.players.length > 1 ? info.own.map(o => o.map(nameOf).join(' + ')) : null }, dt); if (seenEv >= 0) events(w, evs); if (me) narrate(w);
+    view.draw(w, before, a, guest?.err, { hole: findHole(), mine, pulling, hover: pulling.length ? -1 : hover, coach: coach(w, mine, now), names: me && info?.players.length > 1 ? info.own.map(o => o.map(nameOf).join(' + ')) : null }, dt); if (seenEv >= 0) events(w, evs); if (w.job === 'chai' && !w.limp) cups = w.s.cups.filter(c => c.on).length; if (me) narrate(w);
   }
 
   // ---------------- home ----------------

@@ -20,7 +20,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
     tap: () => note(420, 0, .07, 'sine', .14, 700),
     step: i => { note(i === 2 ? 150 : 185, 0, .09, 'triangle', .3, 70); noise(700, 300, .04, .12); }, lift: i => note([520, 620, 300, 360][i], 0, .08, 'sine', .07, [780, 930, 450, 540][i]),
     grab: () => { note(260, 0, .05, 'square', .06, 180); noise(2400, 1200, .04, .15); },
-    fall: () => { note(500, 0, .4, 'sawtooth', .07, 90); noise(300, 80, .3, .7, .38, .6); note(95, .38, .22, 'triangle', .5, 42); },
+    fall: () => { note(500, 0, .4, 'sawtooth', .07, 90); }, thud: () => { noise(300, 80, .3, .7, 0, .6); note(95, 0, .22, 'triangle', .5, 42); },
     smash: () => { for (let i = 0; i < 4; i++) { noise(4200 - i * 500, 2600, .09, .3, i * .045, 3); note(1900 + Math.random() * 1500, i * .04, .1, 'triangle', .05); } },
     meow: () => { note(620, 0, .16, 'sawtooth', .08, 980); note(980, .15, .3, 'sawtooth', .08, 430); }, woof: () => { note(260, 0, .1, 'sawtooth', .16, 120); note(280, .16, .12, 'sawtooth', .16, 110); },
     horn: k => ({ 1: () => horn(620, 660, .14), 2: () => { horn(392, 494, .12); note(494, .16, .14, 'square', .05); }, 3: () => horn(440, 554, .24), 4: () => horn(175, 220, .5), 5: () => { note(150, 0, .6, 'sawtooth', .13, 205); note(205, .5, .35, 'sawtooth', .1, 140); } })[k]?.(),

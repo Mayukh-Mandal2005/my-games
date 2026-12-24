@@ -12,6 +12,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
   const PELVIS = 0, CHEST = 1, HEAD = 2;           // points
   const LEFT_ARM = 0, RIGHT_ARM = 1, LEFT_LEG = 2; // limbs; limb i moves point i + 3
   const TORSO = 80, NECK = 46, ARM = 96, LEG = 122, SHOULDER = 27, HIP = 15, FOOT_LIFT = 16;
+  const SAVE = 34, HANG = 52; // steps you get to put a foot down or grab the wall again before he falls
   const isLeg = i => i >= LEFT_LEG, side = i => i % 2 ? 1 : -1;
   const REST = [[-20, 84], [20, 84], [-9, 114], [9, 114]]; // where each limb hangs, measured from its shoulder or hip
 
@@ -24,8 +25,8 @@ var FI = globalThis.FI || (globalThis.FI = {});
     { id: 'dance', name: 'Survive the wedding dance', tip: 'Put your hand or foot on its ring before it closes.', secs: 999 },
   ];
   const ROAD = { from: 130, lane: 190, lanes: 4, end: 130 + 190 * 4 + 90 };
-  // One person has one mouse, so alone the hand must come down before a foot can move: drivers wait longer and come less often.
-  const patience = w => w.n === 1 ? 480 : 210;
+  // With one mouse the hand must come down before a foot can move: for one or two people, drivers wait longer and come less often.
+  const patience = w => w.n === 1 ? 480 : w.n === 2 ? 420 : 260;
   const CLOCKS = [[640, -262], [560, -150], [700, -296]], CLIMB_TOP = 860, LEDGE = 430;
   const CHAI_END = 1060, TRAY = 74;
   // Things on the floor that a foot must not land on: [middle, half width, height].
@@ -61,7 +62,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
   };
 
   // ---- the world: plain numbers and lists, so that it can be copied and sent as it is ----
-  const newWorld = () => ({ t: 0, ph: 'lobby', job: 'lobby', no: -1, end: 0, t0: 0, n: 1, ev: [], evn: 1, seed: 1, b: Array(28).fill(0), lim: [0, 1, 2, 3].map(i => ({ on: 0, x: REST[i][0], y: REST[i][1], at: 0, up: 0 })), ln: 0, lv: 0, air: 0, one: 0, limp: 0, safe: 0, s: {} });
+  const newWorld = () => ({ t: 0, ph: 'lobby', job: 'lobby', no: -1, end: 0, t0: 0, n: 1, ev: [], evn: 1, seed: 1, b: Array(28).fill(0), lim: [0, 1, 2, 3].map(i => ({ on: 0, x: REST[i][0], y: REST[i][1], at: 0, up: 0 })), ln: 0, lv: 0, air: 0, one: 0, limp: 0, down: 0, safe: 0, s: {} });
   const event = (w, ...e) => { w.ev.push([w.evn++, ...e]); if (w.ev.length > 14) w.ev.shift(); };
   const X = i => i * 4, Y = i => i * 4 + 1, VX = i => i * 4 + 2, VY = i => i * 4 + 3;
   const at = (w, i) => ({ x: w.b[X(i)], y: w.b[Y(i)] });
@@ -106,10 +107,10 @@ var FI = globalThis.FI || (globalThis.FI = {});
   const pour = w => { w.s.cups = Array.from({ length: w.s.max }, (_, i) => ({ x: (i - (w.s.max - 1) / 2) * 25, v: 0, on: 1 })); };
 
   // Muscles off. `limb` gets the blame, `why` picks the words.
-  function fall(w, limb, why, vx = 0, vy = 0) {
-    if (w.limp || w.safe && why !== 'hit') return; w.limp = 120; w.lim.forEach(l => { l.at = 0; }); w.air = w.one = 0;
-    for (let p = 0; p < 7; p++) { w.b[VX(p)] += vx * (p === 0 ? 1 : .8 + p * .06) + w.ln * (p < 3 ? 3 + p * 1.4 : 0); w.b[VY(p)] += vy; }
-    event(w, 'fall', limb, why);
+  function fall(w, limb, why, vx = 0, vy = 0, by = 0) {
+    if (w.limp || w.safe && why !== 'hit') return; w.limp = 110; w.down = 0; w.lim.forEach(l => { l.at = 0; }); w.air = w.one = 0;
+    for (let p = 0; p < 7; p++) { w.b[VX(p)] += vx * (p === 0 ? 1 : .8 + p * .06) + w.ln * (p < 3 ? 3 + p * 1.4 : 0); w.b[VY(p)] += vy; if (why === 'hit') w.b[VX(p)] += p < 3 ? p * 3.4 : p > 4 ? -5 : 4; } // a car takes his feet from under him
+    event(w, 'fall', limb, why, by);
     if (w.job === 'chai' && w.s.cups.some(c => c.on)) { w.s.cups.forEach(c => { c.on = 0; }); event(w, 'smash', limb, 9); }
   }
 
@@ -171,8 +172,8 @@ var FI = globalThis.FI || (globalThis.FI = {});
       w.lv = (w.lv + off * .0000625 * (1 + tired) + (one ? sin(w.t * .13) * .00045 * (1 + tired * 3) : 0) - w.ln * stiff) * .94; w.ln += w.lv;
       if (abs(w.ln) > .78) return fall(w, abs(hands) > 45 && sign(hands) === sign(w.ln) ? (w.ln > 0 ? 1 : 0) : other, 'tip');
     } else {
-      w.air++; b[VY(PELVIS)] = b[VY(PELVIS)] * .97 + .38; b[VX(PELVIS)] *= .97; b[X(PELVIS)] += b[VX(PELVIS)]; b[Y(PELVIS)] += b[VY(PELVIS)];
-      if (w.air > 20) return fall(w, legs[2].up > legs[3].up ? 2 : 3, 'air');
+      w.air++; b[VY(PELVIS)] = b[VY(PELVIS)] * .97 + .15; b[VX(PELVIS)] *= .97; b[X(PELVIS)] += b[VX(PELVIS)]; b[Y(PELVIS)] += b[VY(PELVIS)];
+      if (w.air > SAVE) return fall(w, legs[2].up > legs[3].up ? 2 : 3, 'air');
     }
     upper(w); arms(w);
     // Walls at both ends of the stage.
@@ -187,7 +188,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       const L = w.lim[i], p = i + 3, leg = isLeg(i);
       if (L.on && L.at) { L.at = 0; L.up = w.t; event(w, 'lift', i); }
       if (!L.on && !L.at) { // let go of the screen near a hold and the limb grabs it
-        let best = -1, d = 34; hs.forEach((h, k) => { const e = hypot(h.x - b[X(p)], h.y - b[Y(p)]); if (e < d && !(w.s.cr[k] > 190) && !w.lim.some(o => o.at === k + 1)) { d = e; best = k; } });
+        let best = -1, d = w.air ? 56 : 34; hs.forEach((h, k) => { const e = hypot(h.x - b[X(p)], h.y - b[Y(p)]); if (e < d && !(w.s.cr[k] > 190) && !w.lim.some(o => o.at === k + 1)) { d = e; best = k; } });
         if (best >= 0) { L.at = best + 1; event(w, 'grab', i); }
         else { L.x += (REST[i][0] * 2 - L.x) * .04; L.y += (REST[i][1] - L.y) * .04; }
       }
@@ -196,7 +197,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
     }
     const held = hands >= 1 && on >= 2;
     if (held) { w.air = 0; spring(w, PELVIS, sx / sum, min(sy / sum, ground(w, 0) - 60), .035, .82); }
-    else { w.air++; b[VY(PELVIS)] += .3; b[Y(PELVIS)] += b[VY(PELVIS)]; b[X(PELVIS)] += b[VX(PELVIS)]; if (w.air > 24) { const last = [0, 1, 2, 3].reduce((a, i) => w.lim[i].up > w.lim[a].up ? i : a, 0); return fall(w, last, hands ? 'grip' : 'hands'); } }
+    else { w.air++; b[VY(PELVIS)] += .07; b[Y(PELVIS)] += b[VY(PELVIS)]; b[X(PELVIS)] += b[VX(PELVIS)]; if (w.air > HANG) { const last = [0, 1, 2, 3].reduce((a, i) => w.lim[i].up > w.lim[a].up ? i : a, 0); return fall(w, last, hands ? 'grip' : 'hands'); } }
     w.ln += (clamp((b[X(3)] + b[X(4)]) / 2 - b[X(PELVIS)], -60, 60) * .004 - w.ln) * .08; upper(w);
     // Limbs that hold on drag the body back when it would stretch them too far.
     for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) if (w.lim[i].at) { const j = joint(w, i), dx = b[X(i + 3)] - j.x, dy = b[Y(i + 3)] - j.y, d = hypot(dx, dy), R = reach(i); if (d > R) { const f = (d - R) / d * .7; for (const p of [PELVIS, CHEST, HEAD]) { b[X(p)] += dx * f; b[Y(p)] += dy * f; } } }
@@ -213,10 +214,12 @@ var FI = globalThis.FI || (globalThis.FI = {});
       for (let p = 0; p < 7; p++) { const g = ground(w, b[X(p)]) - [16, 18, 24, 5, 5, 3, 3][p]; if (b[Y(p)] > g) { b[Y(p)] = g; if (b[VY(p)] > 0) b[VY(p)] *= -.28; b[VX(p)] *= .86; } }
     }
     w.ln = Math.atan2(b[X(1)] - b[X(0)], b[Y(0)] - b[Y(1)]);
+    if (!w.down && max(b[Y(PELVIS)], b[Y(CHEST)]) > ground(w, b[X(PELVIS)]) - 26) { w.down = 1; event(w, 'thud'); }
     if (!w.limp) getUp(w);
   }
   function getUp(w) {
     const x = clamp(w.b[X(PELVIS)], -150, 2000), keep = w.b.slice(); let sx = w.job === 'climb' || w.job === 'dance' ? 0 : x;
+    if (w.job === 'road') { const n = Math.round((sx - ROAD.from) / ROAD.lane); if (n >= 0 && n <= ROAD.lanes) sx = ROAD.from + n * ROAD.lane - (n ? 0 : 30); } // up again on the line between two lanes, not in front of the next bus
     while (petAt(w, sx - 24) || petAt(w, sx + 24) || petAt(w, sx)) sx -= 6;
     stand(w, sx); if (w.job !== 'climb') for (let k = 0; k < 20; k++) w.b[k] = k % 4 < 2 ? keep[k] : 0; // rise from the floor instead of popping up
     w.safe = 60; event(w, 'up'); if (w.job === 'chai' && w.ph === 'play') refill(w);
@@ -226,8 +229,8 @@ var FI = globalThis.FI || (globalThis.FI = {});
   // ---- what each job checks ----
   const tilt = w => Math.atan2(w.b[Y(4)] - w.b[Y(3)], w.b[X(4)] - w.b[X(3)]);
   function cups(w, playing) {
-    if (w.limp) return; const a = tilt(w), hold = abs(a) < .1;
-    for (const c of w.s.cups) { if (!c.on) continue; c.v = (c.v + sin(a) * .3) * (hold ? .7 : .965); c.x += c.v; if (!playing) c.x = clamp(c.x, -60, 60); else if (abs(c.x) > 70) { c.on = 0; event(w, 'smash', c.x > 0 ? 1 : 0, 1); } }
+    if (w.limp) return; const a = tilt(w), hold = abs(a) < (w.n < 3 ? .2 : .15); // fewer people, stickier tray
+    for (const c of w.s.cups) { if (!c.on) continue; c.v = (c.v + sin(a) * (w.n < 3 ? .13 : .19)) * (hold ? .7 : .965); c.x += c.v; if (!playing) c.x = clamp(c.x, -60, 60); else if (abs(c.x) > 70) { c.on = 0; event(w, 'smash', c.x > 0 ? 1 : 0, 1); } }
     const on = w.s.cups.filter(c => c.on).sort((p, q) => p.x - q.x); // glasses push each other along
     for (let k = 0; k < 2; k++) for (let i = 1; i < on.length; i++) { const d = 19 - (on[i].x - on[i - 1].x); if (d > 0) { on[i].x += d / 2; on[i - 1].x -= d / 2; const v = (on[i].v + on[i - 1].v) / 2; on[i].v = on[i - 1].v = v; } }
   }
@@ -245,17 +248,17 @@ var FI = globalThis.FI || (globalThis.FI = {});
           const stops = c.k < 4;
           if (stops && up && !c.stop && c.z > .12 && c.z < .62) { c.stop = 1; event(w, 'brake', i); }
           if (c.stop && c.z < .3) { if (++c.stop > patience(w)) { c.stop = 0; c.k += 10; event(w, 'horn', i, c.k % 10); } }
-          else { const was = c.z; c.z -= (c.k % 10 === 5 ? .0052 : c.k % 10 === 4 ? .0085 : .0075) * (c.stop ? .6 : 1); if (was > 0 && c.z <= 0 && inside && !w.limp) { w.safe = 0; fall(w, slowLeg(w), 'hit', px < x ? -9 : -6, -12); } }
+          else { const was = c.z; c.z -= (c.k % 10 === 5 ? .0052 : c.k % 10 === 4 ? .0085 : .0075) * (c.stop ? .6 : 1); if (was > 0 && c.z <= 0 && inside && !w.limp && !w.safe) { fall(w, slowLeg(w), 'hit', px < x ? -9 : -6, -14, c.k % 10); } }
           if (c.z < -.35) { c.k = 0; c.stop = 0; c.wait = 0; }
-        } else if (real && --c.wait <= 0) { c.k = 1 + Math.floor(Math.random() * (w.n === 1 && Math.random() < .7 ? 3 : 5)); c.z = 1; c.wait = 0; c.stop = 0; c.gap = 0; event(w, 'horn', i, c.k); }
-        if (!c.k && c.wait <= 0 && real) c.wait = (50 + Math.random() * 130) * (w.n === 1 ? 2 : 1);
+        } else if (real && --c.wait <= 0) { c.k = 1 + Math.floor(Math.random() * (w.n < 3 && Math.random() < (w.n === 1 ? .7 : .45) ? 3 : 5)); c.z = 1; c.wait = 0; c.stop = 0; c.gap = 0; event(w, 'horn', i, c.k); }
+        if (!c.k && c.wait <= 0 && real) c.wait = (50 + Math.random() * 130) * (w.n === 1 ? 2 : w.n === 2 ? 1.6 : 1);
       });
       if (real && !w.limp && px > ROAD.end - 60 && w.lim[2].at && w.lim[3].at && min(w.b[X(5)], w.b[X(6)]) > ROAD.from + ROAD.lane * ROAD.lanes) finish(w, speedStars(w));
     },
     chai(w, real) {
       cups(w, true); const left = w.s.cups.filter(c => c.on).length;
       if (!left && !w.limp && real) { if (!w.s.gone) w.s.gone = w.t; else if (w.t - w.s.gone > 70) { w.s.gone = 0; refill(w); } } else if (real) w.s.gone = 0;
-      if (real && left && !w.limp && w.b[X(PELVIS)] > CHAI_END - 60) { w.s.left = left; finish(w, left > 4 ? 3 : left > 2 ? 2 : 1); }
+      if (real && left && !w.limp && w.b[X(PELVIS)] > CHAI_END - 60) { w.s.left = left; finish(w, left > 3 ? 3 : left > 1 ? 2 : 1); }
     },
     climb(w, real) {
       const s = w.s, hs = holds(w.seed); if (w.limp) return;
