@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Owner: Peak Games</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../home/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../home/style.css">
+<style>
+  [hidden] { display: none !important; }
+  .own { max-width: 46rem; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom)); line-height: 1.5; }
+  .own h1 { margin: 28px 0 12px; font-size: 32px; }
+  .own h2 { margin: 36px 0 10px; font-size: 22px; }
+  .own input[type=password] { box-sizing: border-box; width: 100%; min-height: 48px; margin: 8px 0; padding: 8px 12px; border: 2px solid var(--soft); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 16px; }
+  .own button { min-height: 44px; padding: 6px 16px; border: 2px solid var(--soft); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .own button[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: Canvas; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid rgba(128,128,128,.3); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  #days td:last-child { width: 60%; text-align: left; }
+  #days i { display: inline-block; height: 12px; margin-right: 8px; border-radius: 6px; background: #5a6cff; }
+  #notes { padding: 0; list-style: none; }
+  #notes li { padding: 12px 0; border-bottom: 1px solid rgba(128,128,128,.3); }
+  #notes p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #notes small { color: var(--soft); margin-right: 12px; }
+  @media (max-width: 480px) { table { font-size: 14px; } th, td { padding: 8px 3px; white-space: normal; } th { vertical-align: bottom; font-size: 13px; } #days td { white-space: nowrap; } }
+  .own label { display: flex; gap: 10px; align-items: center; margin-top: 16px; min-height: 44px; }
+  .own label input { width: 22px; height: 22px; flex: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <main class="own">
+    <a class="brand" href="../"><img src="../home/mark.svg" width="32" height="32" alt="">Peak Games</a>
+    <h1>Owner’s page</h1>
+    <p id="status" role="status"></p>
+
+    <form id="signin" hidden>
+      <label for="key" style="display:block">Your owner key</label>
+      <input id="key" type="password" autocomplete="current-password" required>
+      <button type="submit">Open</button>
+    </form>
+
+    <div id="board" hidden>
+      <div class="row" id="ranges" role="group" aria-label="Period">
+        <button type="button" data-r="today">Today</button>
+        <button type="button" data-r="week">7 days</button>
+        <button type="button" data-r="month">30 days</button>
+        <button type="button" id="again">Refresh</button>
+      </div>
+
+      <h2>Games</h2>
+      <p id="home"></p>
+      <div class="scroll"><table><thead><tr><th>Game</th><th>Opened</th><th>Played</th><th>Rooms</th><th>Joined</th></tr></thead><tbody id="games"></tbody></table></div>
+      <p><small>Opened: the page loaded. Played: a minute on screen after a tap or key. Joined: friends who came into a room. These count visits, not different people.</small></p>
+
+      <h2>Last 14 days</h2>
+      <table><tbody id="days"></tbody></table>
+
+      <h2>Feedback</h2>
+      <ul id="notes"></ul>
+
+      <label><input type="checkbox" id="mine"> Don’t count plays from this device</label>
+      <p><button type="button" id="out">Forget my key on this device</button></p>
+    </div>
+  </main>
+</div>
+<script>
+{
+  const $ = id => document.getElementById(id), KEY = 'peak.ownerKey';
+  const store = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch {} return null; };
+  let key = store(KEY) ?? '', data = null, range = 'week';
+  const el = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
+  const name = g => g.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+  const ask = (path, method = 'GET') => fetch(`/api/owner${path}`, { method, headers: { Authorization: `Bearer ${key}` } });
+  const signIn = why => { $('board').hidden = true; $('signin').hidden = false; $('status').textContent = why; };
+
+  async function load() {
+    if (!key) return signIn('');
+    $('status').textContent = 'Loading…';
+    let r, body;
+    try { r = await ask(''); body = await r.json().catch(() => null); } catch { return signIn('Could not reach the site. Check the key has only ordinary letters, numbers and symbols, and that you are online.'); }
+    if (r.status === 401) { store(KEY, null); key = ''; return signIn('That key is not right.'); }
+    if (r.status === 503) return signIn(body?.error === 'short' ? 'The OWNER_KEY in Cloudflare is too short. Use at least 12 characters.' : 'Not set up yet. In Cloudflare, add a secret called OWNER_KEY to the peakgames Worker.');
+    if (!r.ok || !body) return signIn('Something went wrong. Please try again.');
+    data = body; store(KEY, key);
+    if (store('peak.mine') === null) store('peak.mine', '1');   // the owner's own visits would flatter the numbers
+    $('mine').checked = store('peak.mine') === '1';
+    $('status').textContent = ''; $('signin').hidden = true; $('board').hidden = false; $('key').value = '';
+    draw();
+  }
+
+  function draw() {
+    for (const b of $('ranges').querySelectorAll('[data-r]')) b.setAttribute('aria-pressed', b.dataset.r === range);
+    const from = data[range], total = new Map(), byDay = new Map();
+    for (const c of data.counts) {
+      if (c.what === 'open' && c.game !== 'home') byDay.set(c.day, (byDay.get(c.day) ?? 0) + c.n);
+      if (c.day < from) continue;
+      const g = total.get(c.game) ?? { open: 0, play: 0, room: 0, join: 0 }; g[c.what] += c.n; total.set(c.game, g);
+    }
+    $('home').textContent = `Home page visits: ${total.get('home')?.open ?? 0}`;
+    const rows = [...total].filter(([g]) => g !== 'home').sort((a, b) => b[1].play - a[1].play || b[1].open - a[1].open);
+    $('games').replaceChildren(...rows.map(([g, n]) => { const tr = el('tr'); tr.append(el('td', name(g)), ...['open', 'play', 'room', 'join'].map(w => el('td', n[w]))); return tr; }));
+    if (!rows.length) { const tr = el('tr'), td = el('td', 'Nothing counted in this period yet.'); td.colSpan = 5; tr.append(td); $('games').append(tr); }
+
+    const days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(data.today) - i * 86400000).toISOString().slice(0, 10)), most = Math.max(1, ...days.map(d => byDay.get(d) ?? 0));
+    $('days').replaceChildren(...days.map(d => {
+      const tr = el('tr'), td = el('td'), bar = el('i'), n = byDay.get(d) ?? 0;
+      bar.style.width = `${(n / most) * 55}%`; td.append(bar, `${n} opened`);
+      tr.append(el('td', new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })), td); return tr;
+    }));
+
+    $('notes').replaceChildren(...data.notes.map(n => {
+      const li = el('li'), bin = el('button', 'Delete');
+      bin.type = 'button';
+      bin.onclick = async () => { if (!confirm('Delete this message?')) return; if ((await ask(`/note/${n.id}`, 'DELETE')).ok) { data.notes = data.notes.filter(x => x.id !== n.id); draw(); } };
+      li.append(el('p', n.words), el('small', `${n.game === 'home' ? 'Home page' : name(n.game)}, ${n.device}, ${new Date(n.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`), bin);
+      return li;
+    }));
+    if (!data.notes.length) $('notes').append(el('li', 'No messages yet.'));
+  }
+
+  $('signin').onsubmit = e => { e.preventDefault(); key = $('key').value.trim(); load(); };
+  $('ranges').onclick = e => { const r = e.target.dataset.r; if (r) { range = r; draw(); } };
+  $('again').onclick = load;
+  $('mine').onchange = () => store('peak.mine', $('mine').checked ? '1' : '0');
+  $('out').onclick = () => { store(KEY, null); key = ''; data = null; signIn('Key forgotten on this device.'); };
+  load();
+}
+</script>
+</body>
+</html>

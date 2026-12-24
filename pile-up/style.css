@@ -84,3 +84,6 @@ h2 { font: 400 38px/1.05 var(--big); }
 /* Short screens: let the home page scroll. */
 #home { justify-content: safe center; overflow-y: auto; pointer-events: auto; scrollbar-width: none; }
 #home h1 { padding-top: .14em; } /* room for the outline, which a scrolling box would cut off */
+
+/* The feedback link, on a card so the spikes don't run through it. */
+#home .fb-link.fb-link { flex: none; background: #fff; color: #1b1530; border-radius: 12px; opacity: 1; padding: 0 16px; }
