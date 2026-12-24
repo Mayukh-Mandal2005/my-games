@@ -3,6 +3,6 @@ var PU = globalThis.PU || (globalThis.PU = {});
 PU.config = {
   // Leave empty when the whole site runs on Cloudflare: the game finds the shared pile by itself.
   // If the page is hosted somewhere else (GitHub Pages, say), put the Cloudflare address here,
-  // e.g. 'wss://my-games.your-name.workers.dev/pile-up/live'.
+  // e.g. 'wss://peakgames.mandalbuilds.workers.dev/pile-up/live'.
   server: '',
 };

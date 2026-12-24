@@ -13,11 +13,11 @@ One brutal tower a day, the same for everyone. When you die, your body stays whe
 
 The whole site runs on Cloudflare's free plan from the `wrangler.jsonc` file at the top of the repository:
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open Workers & Pages, choose Create application, then GitHub, and pick the `my-games` repository. Make it a Worker, not a Pages project, and keep the name `my-games`: it has to match `wrangler.jsonc`.
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open Workers & Pages, choose Create application, then GitHub, and pick the `my-games` repository. Make it a Worker, not a Pages project, and name it `peakgames`: it has to match the name in `wrangler.jsonc`.
 2. Leave the build command empty. The deploy command is `npx wrangler deploy`.
 3. In Settings, Build, Branch control, choose the branch to publish. It is `dev` for now. The first build runs on `main`, which has no games yet, so it fails.
 
-Every push to that branch then publishes the site at `https://my-games.<your-name>.workers.dev`.
+Every push to that branch then publishes the site at `https://peakgames.mandalbuilds.workers.dev`.
 
 On your own computer: `npx wrangler dev` at the top of the repository.
 
