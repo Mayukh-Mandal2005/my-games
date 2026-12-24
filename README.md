@@ -1,4 +1,4 @@
-# My Games
+# Peak Games
 
 Free browser games. There is nothing to build: every folder is a static site. Pile Up also has a small server for its shared tower, in `pile-up/server/`.
 
