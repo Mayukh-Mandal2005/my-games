@@ -18,7 +18,7 @@ const change = (text) => {
   return address ? text.replaceAll(oldAddress, () => new URL(address).origin) : text;
 };
 
-for (const file of ['index.html', '404.html', 'privacy.html', 'site.webmanifest', 'README.md', 'pile-up/config.js', 'pile-up/README.md']) {
+for (const file of ['index.html', '404.html', 'privacy.html', 'site.webmanifest', 'README.md', 'pile-up/README.md', 'owner/index.html']) {
   writeFileSync(file, change(readFileSync(file, 'utf8')));
 }
 // In a game's page only the link preview names the site, so only those lines are touched.
