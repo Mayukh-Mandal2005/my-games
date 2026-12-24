@@ -1,0 +1,40 @@
+// Every sound is made in code, so there is nothing to download.
+var FI = globalThis.FI || (globalThis.FI = {});
+{
+  let ctx, out, hiss, off = false, last = {};
+  const note = (f, t = 0, len = .12, type = 'triangle', vol = .18, to = f) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), s = ctx.currentTime + t;
+    o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(to, s + len);
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + .006); g.gain.exponentialRampToValueAtTime(.001, s + len);
+    o.connect(g).connect(out); o.start(s); o.stop(s + len + .02);
+  };
+  const noise = (from, to, len, vol, t = 0, q = 1) => {
+    if (!hiss) { hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), s = ctx.currentTime + t; n.buffer = hiss; f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(from, s); f.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(.001, s + len);
+    n.connect(f).connect(g).connect(out); n.start(s, Math.random() * .4, len);
+  };
+  const horn = (a, b, len) => { note(a, 0, len, 'square', .05); note(b, 0, len, 'square', .05); };
+  const tune = [440, 440, 523, 440, 392, 440, 349, 392]; // the wedding band knows one tune
+  const SOUNDS = {
+    tap: () => note(420, 0, .07, 'sine', .14, 700),
+    step: i => { note(i === 2 ? 150 : 185, 0, .09, 'triangle', .3, 70); noise(700, 300, .04, .12); }, lift: i => note([520, 620, 300, 360][i], 0, .08, 'sine', .07, [780, 930, 450, 540][i]),
+    grab: () => { note(260, 0, .05, 'square', .06, 180); noise(2400, 1200, .04, .15); },
+    fall: () => { note(500, 0, .4, 'sawtooth', .07, 90); noise(300, 80, .3, .7, .38, .6); note(95, .38, .22, 'triangle', .5, 42); },
+    smash: () => { for (let i = 0; i < 4; i++) { noise(4200 - i * 500, 2600, .09, .3, i * .045, 3); note(1900 + Math.random() * 1500, i * .04, .1, 'triangle', .05); } },
+    meow: () => { note(620, 0, .16, 'sawtooth', .08, 980); note(980, .15, .3, 'sawtooth', .08, 430); }, woof: () => { note(260, 0, .1, 'sawtooth', .16, 120); note(280, .16, .12, 'sawtooth', .16, 110); },
+    horn: k => ({ 1: () => horn(620, 660, .14), 2: () => { horn(392, 494, .12); note(494, .16, .14, 'square', .05); }, 3: () => horn(440, 554, .24), 4: () => horn(175, 220, .5), 5: () => { note(150, 0, .6, 'sawtooth', .13, 205); note(205, .5, .35, 'sawtooth', .1, 140); } })[k]?.(),
+    brake: () => note(1500, 0, .3, 'sawtooth', .03, 900), slap: () => { noise(1600, 500, .08, .6); note(1250, 0, .3, 'triangle', .14, 1200); }, ring: () => { for (let i = 0; i < 6; i++) note(i % 2 ? 1500 : 1750, i * .045, .04, 'square', .018); },
+    crack: () => { noise(900, 200, .2, .5); note(130, 0, .15, 'square', .08, 60); }, pose: n => { const f = 330 + n * 55; note(f, 0, .12, 'triangle', .16); note(f * 1.5, .07, .18, 'triangle', .16); },
+    dhol: n => { note(n % 4 === 0 ? 88 : 120, 0, .17, 'sine', .55, 48); if (n % 2) noise(2600, 1700, .05, .2); noise(1900, 1500, .03, .12, .25); note(tune[n % 8], 0, .2, 'sawtooth', .035); note(tune[(n * 3 + 1) % 8] * 1.5, .25, .14, 'sawtooth', .022); },
+    count: () => note(440, 0, .1, 'square', .06), go: () => note(880, 0, .3, 'square', .07), say: i => { note(300 + i * 70, 0, .08, 'triangle', .14, 420 + i * 70); note(380 + i * 70, .09, .1, 'triangle', .14, 300 + i * 70); },
+    win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => note(f, i * .1, i === 5 ? .45 : .13, 'triangle', .2)), lose: () => [392, 349, 311, 262].forEach((f, i) => note(f, i * .16, i === 3 ? .5 : .16, 'triangle', .16)),
+  };
+  try { off = localStorage.getItem('fi-mute') === '1'; } catch { /* storage blocked */ }
+  FI.sound = {
+    get off() { return off; },
+    toggle() { off = !off; try { localStorage.setItem('fi-mute', off ? '1' : '0'); } catch { /* storage blocked */ } this.play('tap'); return off; },
+    unlock() { try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (!out) { out = ctx.createGain(); out.gain.value = .8; out.connect(ctx.destination); } if (ctx.state === 'suspended') ctx.resume(); } catch { /* no audio here */ } },
+    play(k, p) { const t = performance.now(); if (off || !ctx || !out || t - (last[k] || 0) < 45) return; last[k] = t; try { SOUNDS[k](p); } catch { /* never let a sound stop the game */ } },
+  };
+}

@@ -5,6 +5,7 @@ Free browser games. There is nothing to build: every folder is a static site.
 | Folder | Game |
 | --- | --- |
 | `new-rule/` | Arena fight where losers add the rules |
+| `four-idiots/` | Co-op: each friend moves one limb of the same man |
 | `doodlejack/` | Draw and guess, with sabotage |
 | `paper-knuckles/` | Draw a fighter and battle |
 | `humbug/` | Bluff trivia |
