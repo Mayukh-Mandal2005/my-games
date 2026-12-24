@@ -1,11 +1,12 @@
 # Game Over Bhai
 
-Free browser games. There is nothing to build: the games are plain files, and a small Cloudflare server in `server/` runs the live parts.
+Free browser games. The games are plain files, and a small Cloudflare server in `server/` runs the live parts. There is no framework, and nothing to build by hand.
 
 | Folder | What it does for every game |
 | --- | --- |
 | `server/` | The live parts: `worker.js` answers the live addresses, `rooms.js` is one multiplayer room |
-| `shared/` | `net.js` connects the players of a room; also the fonts, and PeerJS as a backup. |
+| `pack.mjs` | Runs by itself on every push: puts each page's scripts and styles inside the page |
+| `shared/` | `net.js` connects the players of a room; `version.js` notices when two friends have different versions of a game; also the fonts, and PeerJS as a backup. |
 | `_headers` | Security rules and caching, sent with every file |
 
 | Folder | Game |
@@ -32,6 +33,14 @@ To run on your computer: `npx wrangler dev`, then open the address it prints. Th
 To check the rules of a game: `node test.js` in its folder.
 
 To put the whole site on Cloudflare, with the shared tower: `wrangler.jsonc` has the settings, and `pile-up/README.md` the steps.
+
+## What happens when an update goes out
+
+Cloudflare takes about a minute to bring an update everywhere, and for that minute it hands out old and new files at the same time. So `pack.mjs` puts every page in one piece, in `dist/`: a player gets either the old game or the new one, never half of each.
+
+- **In the middle of a game:** nothing changes. The page already has all its code, and rooms reconnect by themselves.
+- **Two friends with different versions in one room:** a guest with the old page is refreshed once, back into the same seat. If the host has the old page, the guest sees a short note about it.
+- **Big files** (`*.min.js`, fonts, `doodlejack/eye.bin`) stay outside the page. If you ever change one, give it a new name.
 
 ## Branches
 

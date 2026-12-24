@@ -5,7 +5,9 @@
   "name": "gameoverbhai",
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/pile-up/live", "/rooms/*", "/api/*"], "not_found_handling": "404-page" },
+  // pack.mjs copies the site into dist/ with each page's code inside the page. It runs by itself.
+  "build": { "command": "node pack.mjs", "watch_dir": ["shared", "home", "owner", "server", "doodlejack", "drowned-bells", "dunkem", "four-idiots", "humbug", "me-again", "new-rule", "paper-knuckles", "pile-up", "ring-and-run", "rotten-egg", "who-invited-you"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/pile-up/live", "/rooms/*", "/api/*"], "not_found_handling": "404-page" },
   "durable_objects": { "bindings": [{ "name": "TOWER", "class_name": "Tower" }, { "name": "ROOMS", "class_name": "Room" }, { "name": "STATS", "class_name": "Stats" }] },
   "migrations": [{ "tag": "pile-up-1", "new_sqlite_classes": ["Tower"] }, { "tag": "rooms-1", "new_sqlite_classes": ["Room"] }, { "tag": "stats-1", "new_sqlite_classes": ["Stats"] }]
 }

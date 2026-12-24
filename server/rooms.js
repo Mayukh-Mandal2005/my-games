@@ -2,7 +2,8 @@
 // the game, and passes messages along for anyone who can't get a direct line (see shared/net.js).
 // It never looks inside the messages and saves nothing about the players.
 //
-// What it sends:  {"e":"ok","l":[ids]}  you are in; the host also gets the guests already here
+// What it sends:  {"e":"ok","l":[ids]}  you are in; the host also gets the guests already here,
+//                                       and a guest gets "v", the version of the game the host runs
 //                 {"e":"join","c":id}, {"e":"left","c":id}   to the host
 //                 {"c":id,"d":text}     to the host: what a guest said
 //                 text                  to a guest: what the host said
@@ -28,7 +29,7 @@ export class Room extends DurableObject {
   tellHost(m) { const h = this.host(); if (h) h.send(JSON.stringify(m)); }
 
   async fetch(request) {
-    const q = new URL(request.url).searchParams, role = q.get('role') === 'host' ? 'host' : 'guest', key = (q.get('key') ?? '').slice(0, 40);
+    const q = new URL(request.url).searchParams, role = q.get('role') === 'host' ? 'host' : 'guest', key = (q.get('key') ?? '').slice(0, 40), v = (q.get('v') ?? '').slice(0, 20);
     const host = this.host(), found = (role === 'host' || !host) && await this.ctx.storage.get('held');
     const held = found && Date.now() - found.at < GRACE && found;   // a host who dropped out a moment ago
     const guests = this.open('guest');
@@ -39,8 +40,8 @@ export class Room extends DurableObject {
     if (role === 'host') for (const old of this.ctx.getWebSockets('host')) old.close(NO.taken);   // a line that went dead
     this.ctx.acceptWebSocket(ws, [role]);
     const c = role === 'host' ? undefined : crypto.randomUUID().slice(0, 8);
-    ws.serializeAttachment({ role, key, c, at: Date.now() });
-    ws.send(JSON.stringify({ e: 'ok', l: c ? undefined : guests.map(g => g.deserializeAttachment().c) }));
+    ws.serializeAttachment({ role, key, c, v, at: Date.now() });
+    ws.send(JSON.stringify({ e: 'ok', l: c ? undefined : guests.map(g => g.deserializeAttachment().c), v: c && host.deserializeAttachment().v || undefined }));
     if (c) this.tellHost({ e: 'join', c });
     return answer;
   }

@@ -58,7 +58,7 @@
     if (!location.protocol.startsWith('http')) return Promise.reject(fail('offline'));
     const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/rooms/${game}/${code}?${query}`);
     return within(new Promise((ok, no) => {
-      ws.onmessage = e => { const m = JSON.parse(e.data); if (m.e === 'ok') ok({ ws, here: m.l }); };
+      ws.onmessage = e => { const m = JSON.parse(e.data); if (m.e === 'ok') ok({ ws, here: m.l, v: m.v }); };
       ws.onclose = e => no(fail(REASON[e.code] || 'offline')); ws.onerror = () => {};
     }), 8000, 'offline').catch(e => { ws.onclose = null; ws.close(); throw e; });
   };
@@ -143,10 +143,10 @@
         for (let i = 0; !closed; i++) {
           await new Promise(r => setTimeout(r, Math.min(5000, 300 * 2 ** i)));
           if (closed) return;
-          try { const line = await socket(game, code, `role=host&key=${key}`); if (closed) return line.ws.close(4000); return attach(line); } catch (e) { if (e.code === 'taken') return lost(); }
+          try { const line = await socket(game, code, `role=host&key=${key}&v=${globalThis.VERSION?.mine ?? ''}`); if (closed) return line.ws.close(4000); return attach(line); } catch (e) { if (e.code === 'taken') return lost(); }
         }
       };
-      attach(await socket(game, code, `role=host&key=${key}`));
+      attach(await socket(game, code, `role=host&key=${key}&v=${globalThis.VERSION?.mine ?? ''}`));
       const stop = every(4000, () => { if (ws?.readyState === 1) ws.send('ping'); });
       port.send = (to, m) => { const slow = []; for (const link of [].concat(to)) if (link.direct) link.send(m); else if (links.has(link.id)) slow.push(link.id); if (slow.length) post(slow, m); };
       // Skip anyone whose line is backed up, so they catch up instead of falling further behind.
@@ -162,7 +162,7 @@
       catch (e) { if (e.code !== 'away') throw e; if (performance.now() - from > 13000) throw fail('noroom'); }
     },
     async enter(code) {
-      const { ws } = await socket(game, code, 'role=guest'), port = {}; let out = [], timer = null, closed = false;
+      const { ws, v } = await socket(game, code, 'role=guest'), port = {}; let out = [], timer = null, closed = false;
       const flush = () => { clearTimeout(timer); timer = null; const list = out; out = []; if (list.length && ws.readyState === 1) ws.send(`[${list.join()}]`); };
       const post = m => { for (const s of split(m, PIECE)) { out.push(s); if (out.length > 1 && out.reduce((n, x) => n + x.length, 0) > 30000) flush(); } flush(); };
       const end = () => { if (closed) return; closed = true; link.hangUp(); ws.close(4000); port.onclose?.(); };
@@ -174,13 +174,14 @@
       port.fast = m => { if (closed) return; if (link.direct) return link.send(m); out.push(JSON.stringify(m)); timer ??= setTimeout(flush, 40); };
       port.close = () => { port.onclose = null; if (!closed) { flush(); end(); } };
       await within(new Promise(ok => { link.met = ok; post({ '~': 'hi' }); }), 4000, 'away').catch(e => { port.close(); throw e; });   // is anybody home?
+      setTimeout(() => globalThis.VERSION?.meet(v), 1500);   // once we have a seat to come back to
       return port;
     },
   });
 
   // ---- the backup: PeerJS ----
   let library;
-  const here = globalThis.document?.currentScript?.src;
+  const tag = globalThis.document?.currentScript, here = tag && new URL(tag.dataset.src ?? tag.src, location.href);   // data-src: see pack.mjs
   const load = () => library ??= new Promise((ok, no) => {
     const s = document.createElement('script'); s.src = new URL('peerjs.min.js', here); s.onload = ok; s.onerror = () => { library = null; s.remove(); no(fail('offline')); }; document.head.append(s);
   });

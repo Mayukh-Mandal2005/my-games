@@ -12,7 +12,10 @@
 
   // ---------- Computer turns run in a worker so the sea keeps moving ----------
   let worker = null, jobs = {}, jn = 0;
-  try { worker = new Worker('engine.js'); worker.onmessage = e => { const j = jobs[e.data.id]; delete jobs[e.data.id]; if (j) j(e.data.plan); }; worker.onerror = e => { if (e.preventDefault) e.preventDefault(); worker = null; for (const k in jobs) { jobs[k](null); delete jobs[k]; } }; } catch (e) { worker = null; }
+  try {
+    // A published page carries engine.js inside it (see pack.mjs), so the worker always matches the page.
+    const inside = document.querySelector('script[data-src="engine.js"]');
+    worker = new Worker(inside ? URL.createObjectURL(new Blob([inside.textContent], { type: 'text/javascript' })) : 'engine.js'); worker.onmessage = e => { const j = jobs[e.data.id]; delete jobs[e.data.id]; if (j) j(e.data.plan); }; worker.onerror = e => { if (e.preventDefault) e.preventDefault(); worker = null; for (const k in jobs) { jobs[k](null); delete jobs[k]; } }; } catch (e) { worker = null; }
   const think = state => state.P[state.cur].ai === 'sleep' ? Promise.resolve([]) : ask(state, state.P[state.cur].ai, 1500);
   async function ask(state, level, budget) {
     if (worker) { const plan = await new Promise(ok => { const id = ++jn; jobs[id] = ok; setTimeout(() => { if (jobs[id]) { delete jobs[id]; worker = null; ok(null); } }, 15000); worker.postMessage({ id, S: state, level, budget }); }); if (plan) return plan; }
