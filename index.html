@@ -47,22 +47,23 @@
 <main>
   <section id="today" class="today" aria-labelledby="daily">
     <h2 id="daily">Today’s challenge</h2>
-    <p class="how">Do either one to keep your streak. <span id="new-in"></span></p>
-    <div class="streak">
-      <span id="week" role="img" aria-label=""></span>
-      <b id="streak">No streak yet</b>
-      <button id="copy-result" class="button" type="button" hidden>Copy result</button>
+    <div class="pet">
+      <p id="streak">Psst. Beat either one and I hatch.</p>
+      <canvas id="caterpillar" aria-hidden="true"></canvas>
     </div>
-    <ul>
-      <li><a href="me-again/?today" data-task="me" style="--c: #00b8a0">
-        <img src="thumbs/me-again.webp" width="56" height="56" alt="">
-        <b>Last 3 rounds against yourself</b> <span>Me Again</span>
-      </a></li>
-      <li><a href="pile-up/" data-task="pile" style="--c: #7a4dff">
-        <img src="thumbs/pile-up.webp" width="56" height="56" alt="">
-        <b>Climb past one room</b> <span>Pile Up</span>
-      </a></li>
-    </ul>
+    <div class="arenas">
+      <a href="me-again/?today" data-task="me" style="--c: #00b8a0">
+        <canvas aria-hidden="true"></canvas>
+        <b>Last 3 rounds against yourself</b>
+        <span>Me Again</span>
+      </a>
+      <a href="pile-up/" data-task="pile" style="--c: #7a4dff">
+        <canvas aria-hidden="true"></canvas>
+        <b>Climb past one room</b>
+        <span>Pile Up</span>
+      </a>
+    </div>
+    <p class="after"><button id="copy-result" class="button" type="button" hidden>Copy result</button> <span id="new-in"></span></p>
     <p id="not-kept" hidden>This browser is set to forget everything, so your streak ends when you close it.</p>
   </section>
   <section id="recent" aria-labelledby="again" hidden>
