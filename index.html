@@ -12,17 +12,23 @@
 <link rel="canonical" href="https://peakgames.mandalbuilds.workers.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Peak Games">
-<meta property="og:title" content="Send a link, start a fight.">
-<meta property="og:description" content="Free browser games to play with friends. No sign-up, nothing to install.">
+<meta property="og:title" content="Peak Games: free games to play with friends">
+<meta property="og:description" content="Pick a game, send the link, and play together in the browser. No sign-up, nothing to install.">
 <meta property="og:url" content="https://peakgames.mandalbuilds.workers.dev/">
-<meta property="og:image" content="https://peakgames.mandalbuilds.workers.dev/home/share.jpg">
+<meta property="og:image" content="https://peakgames.mandalbuilds.workers.dev/share/home.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Send a link, start a fight.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="home/mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="home/icon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="home/parkinsans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="home/style.css">
+<link rel="stylesheet" href="home/daily.css">
+<script src="shared/daily.js" defer></script>
 <script type="module" src="home/main.js"></script>
+<script type="module" src="home/daily.js"></script>
 </head>
 <body>
 <canvas id="ripples" aria-hidden="true"></canvas>
@@ -39,6 +45,26 @@
   </div>
 </header>
 <main>
+  <section id="today" class="today" aria-labelledby="daily">
+    <h2 id="daily">Today’s challenge</h2>
+    <p class="how">Do either one to keep your streak. <span id="new-in"></span></p>
+    <div class="streak">
+      <span id="week" role="img" aria-label=""></span>
+      <b id="streak">No streak yet</b>
+      <button id="copy-result" class="button" type="button" hidden>Copy result</button>
+    </div>
+    <ul>
+      <li><a href="me-again/?today" data-task="me" style="--c: #00b8a0">
+        <img src="thumbs/me-again.webp" width="56" height="56" alt="">
+        <b>Last 3 rounds against yourself</b> <span>Me Again</span>
+      </a></li>
+      <li><a href="pile-up/" data-task="pile" style="--c: #7a4dff">
+        <img src="thumbs/pile-up.webp" width="56" height="56" alt="">
+        <b>Climb past one room</b> <span>Pile Up</span>
+      </a></li>
+    </ul>
+    <p id="not-kept" hidden>This browser is set to forget everything, so your streak ends when you close it.</p>
+  </section>
   <section id="recent" aria-labelledby="again" hidden>
     <h2 id="again">Play again</h2>
     <ul></ul>
@@ -132,8 +158,11 @@
   </section>
   <footer>
     <a href="privacy.html">Privacy</a>
+    <button class="fb-open" type="button">Send feedback</button>
     <button id="motion" type="button" hidden>Pause the animation</button>
   </footer>
 </main>
+<script src="shared/count.js"></script>
+<script src="shared/feedback.js"></script>
 </body>
 </html>

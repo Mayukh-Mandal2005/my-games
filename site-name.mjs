@@ -2,7 +2,7 @@
 // Run it from the repository folder:
 //   node site-name.mjs "New Name"
 //   node site-name.mjs "New Name" https://new-address.com
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const [name, address] = process.argv.slice(2);
 if (!name || /[<>"&]/.test(name)) {
@@ -13,9 +13,18 @@ if (!name || /[<>"&]/.test(name)) {
 const oldName = JSON.parse(readFileSync('site.webmanifest', 'utf8')).name;
 const oldAddress = readFileSync('index.html', 'utf8').match(/rel="canonical" href="(.*?)\/"/)[1];
 
-for (const file of ['index.html', '404.html', 'privacy.html', 'site.webmanifest', 'README.md']) {
-  let text = readFileSync(file, 'utf8').replaceAll(oldName, () => name);
-  if (address) text = text.replaceAll(oldAddress, () => new URL(address).origin);
-  writeFileSync(file, text);
+const change = (text) => {
+  text = text.replaceAll(oldName, () => name);
+  return address ? text.replaceAll(oldAddress, () => new URL(address).origin) : text;
+};
+
+for (const file of ['index.html', '404.html', 'privacy.html', 'site.webmanifest', 'README.md', 'pile-up/README.md', 'owner/index.html']) {
+  writeFileSync(file, change(readFileSync(file, 'utf8')));
+}
+// In a game's page only the link preview names the site, so only those lines are touched.
+// The pictures in share/ don't show the name, so they stay as they are.
+for (const folder of readdirSync('.')) {
+  const file = `${folder}/index.html`;
+  if (existsSync(file)) writeFileSync(file, readFileSync(file, 'utf8').replace(/<meta property="og:.*/g, change));
 }
 console.log(`"${oldName}" is now "${name}"${address ? `, at ${new URL(address).origin}` : ''}.`);

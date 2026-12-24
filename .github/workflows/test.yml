@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [doodlejack, dunkem, four-idiots, humbug, me-again, new-rule, paper-knuckles, pile-up, ring-and-run, rotten-egg, who-invited-you]
+        game: [doodlejack, dunkem, four-idiots, humbug, me-again, new-rule, paper-knuckles, pile-up, ring-and-run, rotten-egg, shared, who-invited-you]
     steps:
       - uses: actions/checkout@v4
       - run: node test.js

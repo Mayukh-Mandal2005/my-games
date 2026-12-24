@@ -16,7 +16,7 @@
   const press = (b, on) => (b.setAttribute('aria-pressed', on), b);
 
   let face = keep.get('face') || DJ.newFace(), view = null, me = null, code = null, endAt = 0, prankEnd = 0, coolEnd = 0;
-  let game = null, bots = null, port = null, conns = null, solo = false, stopLoop = null, missed = 0, joinTok = null, hopping = false;
+  let game = null, bots = null, port = null, conns = null, solo = false, stopLoop = null, missed = 0, eyeOpen = false, joinTok = null, hopping = false;
   const arch = new Map();       // drawings kept for the gallery, by number
   const ink = new DJ.Ink($('ink')); let did = 0;
 
@@ -37,6 +37,8 @@
     port = p; conns = new Map(); const seen = new Map(), banned = new Set();
     game = new DJ.Game({ max: DJ.config.maxPlayers, send: (id, m) => { if (id === me) { const c = clone(m); queueMicrotask(() => onMessage(c)); } else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } } });
     bots = new DJ.Bots(game);
+    // Words this browser has already hosted come up again only when the rest run out.
+    game.used = new Set(keep.get('used') || []); game.onword = used => keep.set('used', [...used].slice(-700));
     if (from) game.adopt(from, me, token()); else me = game.add({ name: myName(), av: face, tok: token() }).id;
     const who = c => { for (const [id, x] of conns || []) if (x === c) return id; };
     game.onkick = q => { if (q.tok) banned.add(q.tok); const c = conns.get(q.id); if (c !== undefined) p?.send(c, { t: 'no', why: 'removed' }); conns.delete(q.id); };
@@ -60,6 +62,9 @@
       p.onlost = () => stepDown();
     }
     stopLoop = every(100, () => {
+      if (!eyeOpen && game.players.some(p => p.bot)) { // only rooms with computer players need their eye
+        eyeOpen = true; fetch('eye.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(DJ.openEye).catch(() => {}); // without it they go by the letters alone
+      }
       bots.tick(); game.tick();
       for (const [id, c] of conns) if (Date.now() - (seen.get(c) || 0) > 75000) { conns.delete(id); game.leave(id); }
     });
@@ -224,8 +229,9 @@
       const m = el('span', { className: 'mask', 'aria-label': `${s.mask.length} characters` });
       for (const ch of s.mask) m.append(ch === ' ' ? el('i', { className: 'gap' }) : el('i', { className: /\p{L}|\p{N}|_/u.test(ch) ? '' : 'gap' }, ch === '_' ? '' : ch)); w.append(m);
     }
-    const sub = s.ph === 'draw' ? (mine ? 'Draw this' : s.word ? 'You got it' : s.cat) : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
-    if (sub) w.append(el('small', {}, sub));
+    const sub = s.ph === 'draw' ? (mine ? 'Draw this' : s.word ? 'You got it' : '') : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
+    if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
+    worth();
 
     const c = $('ink'), pk = s.prank?.k;
     c.className = [canDraw() && 'mine', s.ph === 'draw' && mine && ['flip', 'ghost', 'quake'].includes(pk) && pk].filter(Boolean).join(' ');
@@ -234,11 +240,18 @@
     $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
   }
 
+  const LEVELS = ['', 'Easy', 'Medium, points ×1.5', 'Hard, points ×2'];
+  // What a right guess would earn at this moment.
+  function worth() {
+    const e = $('worth'); if (!e || view.ph !== 'draw') return;
+    const text = `${['A right guess', 'Easy word', 'Medium word', 'Hard word'][view.lv || 0]}: ${DJ.worth((endAt - performance.now()) / view.span, view.lv)} points now`;
+    if (e.textContent !== text) e.textContent = text;
+  }
   function cover(mine, art) {
     const s = view, o = $('over'), fk = s.fk; o.className = ''; o.replaceChildren();
     const h = t => el('h2', {}, t), p = t => el('p', {}, t);
     if (s.ph === 'choose') {
-      if (mine) o.append(h('Your turn. Pick a word to draw'), el('div', { className: 'cards' }, ...s.choices.map((t, i) => el('button', { type: 'button', onclick: () => toHost({ t: 'pick', i }) }, t))));
+      if (mine) o.append(h('Your turn. Pick a word to draw'), el('div', { className: 'cards' }, ...s.choices.map((t, i) => el('button', { type: 'button', onclick: () => toHost({ t: 'pick', i }) }, t, s.levels?.[i] ? el('small', {}, LEVELS[s.levels[i]]) : null))));
       else o.append(pic(art), h(`${art.name} is picking a word`));
     } else if (s.ph === 'brief') {
       o.className = 'role' + (fk.faker ? ' faker' : '');
@@ -374,7 +387,7 @@
   setInterval(() => {
     if (!view || shown !== 'game') return;
     const t = performance.now(), s = Math.max(0, Math.ceil((endAt - t) / 1000)), low = s <= 10 && ['draw', 'stroke', 'vote', 'steal'].includes(view.ph);
-    if (s !== lastSec) { lastSec = s; $('clock').textContent = s; $('clock').classList.toggle('low', low); if (low && s <= 5 && s > 0) DJ.sound.play('tick'); }
+    if (s !== lastSec) { lastSec = s; worth(); $('clock').textContent = s; $('clock').classList.toggle('low', low); if (low && s <= 5 && s > 0) DJ.sound.play('tick'); }
     if (coolEnd && t > coolEnd) { coolEnd = 0; view.cool = 0; deck(view.turn === me, player(view.turn)); }
   }, 100);
 

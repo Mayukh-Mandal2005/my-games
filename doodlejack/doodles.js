@@ -39,5 +39,21 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     'rainbow': [oval(RED, 50, 800, 900, 560, 560, 0.5, 1), oval(OR, 50, 800, 900, 510, 510, 0.5, 1), oval(YE, 50, 800, 900, 460, 460, 0.5, 1), oval(GR, 50, 800, 900, 410, 410, 0.5, 1), oval(BL, 50, 800, 900, 360, 360, 0.5, 1), oval(PU, 50, 800, 900, 310, 310, 0.5, 1), oval(GREY, 14, 300, 940, 180, 80), oval(GREY, 14, 1300, 940, 180, 80)],
     'dice': [line(K, 16, 480, 480, 480, 960, 940, 960, 940, 480, 480, 480), line(K, 16, 480, 480, 660, 300, 1120, 300, 940, 480), line(K, 16, 1120, 300, 1120, 780, 940, 960), dot(RED, 70, 600, 600), dot(RED, 70, 820, 600), dot(RED, 70, 710, 720), dot(RED, 70, 600, 840), dot(RED, 70, 820, 840), dot(K, 60, 800, 390), dot(K, 50, 1030, 560), dot(K, 50, 1030, 720)],
   };
+
+  // Sketches by real people, from sketches.js. Each point is two characters: x, then y.
+  const unpack = text => {
+    const lines = text.split(' ').map(s => [...s].map(c => c.charCodeAt(0) - 33));
+    let w = 0, h = 0; for (const p of lines) p.forEach((v, i) => { if (i % 2) h = Math.max(h, v); else w = Math.max(w, v); });
+    const k = 960 / Math.max(w, h, 1);
+    return lines.map(p => line(K, 14, ...p.map((v, i) => i % 2 ? 600 + (v - h / 2) * k : 800 + (v - w / 2) * k)));
+  };
+  DJ.canDraw = word => Object.hasOwn(DJ.doodles, word) || Object.hasOwn(DJ.sketches, word);
+  // One way of drawing a word, picked at random from all the ways the computer players know.
+  DJ.art = word => {
+    const ways = [...(DJ.doodles[word] ? [DJ.doodles[word]] : []), ...(DJ.sketches[word] || [])];
+    if (!ways.length) return null;
+    const way = ways[Math.floor(Math.random() * ways.length)];
+    return typeof way === 'string' ? unpack(way) : way;
+  };
 }
 if (typeof module !== 'undefined') module.exports = DJ;
