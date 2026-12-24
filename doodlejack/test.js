@@ -1,7 +1,8 @@
 // Plays whole games without a browser: node test.js
 const assert = require('assert');
-for (const f of ['words', 'doodles', 'engine', 'bots', 'ink', '../shared/net']) require('./' + f + '.js');
-const DJ = globalThis.DJ;
+for (const f of ['words', 'sketches', 'doodles', 'eye', 'engine', 'bots', 'ink', '../shared/net']) require('./' + f + '.js');
+const DJ = globalThis.DJ, file = require('fs').readFileSync(__dirname + '/eye.bin');
+DJ.openEye(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 let clock = 0; const box = {};
 const make = () => { clock = 0; for (const k in box) delete box[k]; return new DJ.Game({ now: () => clock, send: (id, m) => (box[id] ??= []).push(JSON.parse(JSON.stringify(m))) }); };
 const last = id => box[id].filter(m => m.t === 'v').at(-1).s;
@@ -10,16 +11,17 @@ const until = (g, ok, bots, max = 900000) => { for (let t = 0; t < max && !ok();
 let n = 0; const test = (name, fn) => { fn(); n++; console.log('ok   ' + name); };
 
 test('words: no repeats, every computer drawing has a word', () => {
-  const w = DJ.words.map(w => w.word); assert.equal(new Set(w).size, w.length); assert(w.length > 300);
-  for (const d of Object.keys(DJ.doodles).filter(d => d !== 'balloon')) assert(w.includes(d), d);
+  const w = DJ.words.map(w => w.word); assert.equal(new Set(w).size, w.length); assert(w.length > 900);
+  for (const lv of [1, 2, 3]) assert(DJ.words.filter(x => x.lv === lv).length > 200);
+  for (const d of [...Object.keys(DJ.doodles), ...Object.keys(DJ.sketches)]) { assert(w.includes(d), d); assert(DJ.art(d).every(s => s.p.every(Number.isFinite)), d); }
 });
 test('draw and guess: hidden word, scoring, close guesses, private chat', () => {
   const g = make(), [a, b, c] = ['Ann', 'Bo', 'Cy'].map(name => g.add({ name }));
   g.handle(b.id, { t: 'start' }); assert.equal(g.phase, 'lobby', 'only the host can start');
   g.handle(a.id, { t: 'start' }); assert.equal(g.phase, 'choose');
   assert(last(a.id).choices && !last(b.id).choices);
-  g.choices[0] = { word: 'ice cream', cat: 'Food and drink' }; g.handle(a.id, { t: 'pick', i: 0 });
-  assert.equal(last(b.id).mask, '___ _____'); assert(!JSON.stringify(box[b.id]).includes('ice cream')); assert.equal(last(a.id).word, 'ice cream');
+  g.choices[0] = { word: 'ice cream', cat: 'Food and drink', lv: 1 }; g.handle(a.id, { t: 'pick', i: 0 });
+  assert.equal(last(b.id).mask, '___ _____'); assert(!JSON.stringify(last(b.id)).includes('Food'), 'no category'); assert(!JSON.stringify(box[b.id]).includes('ice cream')); assert.equal(last(a.id).word, 'ice cream');
   g.handle(b.id, { t: 'op', d: g.did, n: 0, o: { k: 'b', c: 1, w: 9, p: [1, 1] } }); assert.equal(g.log.length, 0, 'only the artist draws');
   g.handle(a.id, { t: 'op', d: g.did, n: 0, o: { k: 'b', c: 1, w: 9, p: [1, 1] } }); assert.equal(g.log.length, 1);
   assert(box[b.id].some(m => m.t === 'op') && !box[a.id].some(m => m.t === 'op'));
@@ -28,6 +30,34 @@ test('draw and guess: hidden word, scoring, close guesses, private chat', () => 
   g.handle(b.id, { t: 'say', text: 'it was ice cream lol' }); assert(!JSON.stringify(box[c.id]).includes('ice cream'));
   run(g, 45000); assert(last(c.id).mask.replace(/[_ ]/g, '').length >= 1, 'a letter is shown');
   g.handle(c.id, { t: 'say', text: 'ICE CREAM' }); assert.equal(g.phase, 'reveal'); assert(b.score > c.score && a.score > 0);
+});
+test('scoring: sooner is worth more, harder is worth more', () => {
+  assert(DJ.worth(1, 1) > DJ.worth(.5, 1) && DJ.worth(.5, 1) > DJ.worth(0, 1) && DJ.worth(0, 1) > 0);
+  assert.equal(DJ.worth(1, 3), 2 * DJ.worth(1, 1)); assert.equal(DJ.worth(1, 0), DJ.worth(1, 1), 'your own words score like easy ones');
+});
+test('words get harder from round to round, and letters appear with time but never all of them', () => {
+  const g = make(); ['A', 'B'].forEach(name => g.add({ name })); g.cfg.rounds = 3; const seen = {};
+  g.start(); until(g, () => {
+    if (g.phase === 'choose') (seen[g.round] ??= new Set()).add(g.choices.map(w => w.lv).join());
+    if (g.phase === 'reveal' && !g.fake) { const left = g.mask.split('_').length - 1, all = g.word.word.replace(/[^\p{L}\p{N}]/gu, '').length; assert(all < 3 || (left < all && left >= all / 2), g.word.word + ' ' + g.mask); }
+    return g.phase === 'over';
+  });
+  assert.deepEqual([1, 2, 3].map(r => [...seen[r]].join()), ['1,1,2', '1,2,3', '2,2,3']);
+});
+test('computer players watch the drawing: no repeats, and a good drawing beats a scribble', () => {
+  const words = Object.keys(DJ.sketches).filter((_, i) => i % 9 === 0), got = { true: 0, false: 0 }; let turns = 0;
+  for (const good of [true, false]) for (const word of words) {
+    const g = make(), me = g.add({ name: 'Me' }), bots = new DJ.Bots(g), said = [], guess = g.guess;
+    g.guess = function (p, text) { if (p.bot && !p.got && DJ.words.some(w => w.word === text)) said.push(text); guess.call(this, p, text); };
+    for (let k = 0; k < 3; k++) DJ.addBot(g); g.start(); g.choices = [DJ.words.find(w => w.word === word)]; g.pick(0); bots.tick();
+    const art = good ? DJ.art(word) : [{ k: 'l', c: 0, w: 14, p: [400, 400, 900, 500, 420, 640, 880, 720] }];
+    for (const s of art) { if (g.phase !== 'draw') break; bots.draw(me.id, [s], 1500); run(g, 1700, bots); }
+    until(g, () => g.phase === 'reveal', bots);
+    const wrong = said.filter(w => w !== word); assert.equal(new Set(wrong).size, wrong.length, 'a wrong word was said twice');
+    if (good) turns++; got[good] += g.players.filter(p => p.bot && p.got).length / 3;
+  }
+  console.log(`     computer players solved ${Math.round(got.true / turns * 100)}% of good drawings, ${Math.round(got.false / turns * 100)}% of scribbles`);
+  assert(got.true > got.false * 1.5 && got.true < turns * .97);
 });
 test('pranks: cost ink, one at a time, never on your own drawing', () => {
   const g = make(), [a, b, c] = ['A', 'B', 'C'].map(name => g.add({ name }));

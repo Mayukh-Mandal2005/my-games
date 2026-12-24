@@ -2,7 +2,13 @@
 var DJ = globalThis.DJ || (globalThis.DJ = {});
 {
   const NAMES = ['Biscuit', 'Pickle', 'Noodle', 'Waffle', 'Turnip', 'Crumpet', 'Mango', 'Sprocket'];
-  const CHAT = ['hmm', 'is it alive?', 'what IS that', 'ooh', 'i know this one', 'wait', 'more detail!', 'art!'];
+  // Small talk that fits the moment. Nobody says the same thing twice in one turn.
+  const TALK = {
+    early: ['ooh, a line', 'go on...', 'could be anything', 'keep going', 'so far, so mysterious', 'i trust you'],
+    unsure: ['hmm', 'more detail!', 'add something else', 'what IS that', 'turn your head sideways', 'no idea yet', 'is it alive?'],
+    close: ['i nearly have it', 'wait wait wait', 'tip of my tongue', 'oh i know this', 'don’t tell me'],
+    letters: ['a letter, finally', 'that letter helps', 'ok now i’m thinking', 'letters! my favourite'],
+  };
   const any = a => a[Math.floor(Math.random() * a.length)];
 
   DJ.addBot = game => {
@@ -22,7 +28,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
   };
 
   DJ.Bots = class {
-    constructor(game) { this.g = game; this.key = ''; this.plan = []; }
+    constructor(game) { this.g = game; this.key = ''; this.plan = []; game.onheard = text => this.hear(text); }
     at(ms, fn) { this.plan.push({ t: this.g.now() + ms, fn }); }
     op(id, o) { this.g.handle(id, { t: 'op', d: this.g.did, n: this.g.log.length, o }); }
 
@@ -52,30 +58,17 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       const g = this.g, bots = g.players.filter(p => p.bot && p.on);
       if (!bots.length) return;
       if (g.phase === 'draw') {
-        const artist = g.get(g.turn), art = DJ.doodles[g.word.word];
-        if (artist.bot && art) {
+        const artist = g.get(g.turn), art = artist.bot && DJ.art(g.word.word);
+        if (art) {
           // Spread the drawing out, so there is something left to guess.
           let wait = 800; const each = Math.min(3200, g.span * 0.6 / art.length);
           for (const s of art) { this.draw(artist.id, [s], each * 0.8, wait); wait += each; }
         }
-        const same = DJ.words.filter(w => w.cat === g.word.cat && w.word !== g.word.word);
-        for (const b of bots) {
-          if (b === artist) continue;
-          const solve = g.span * (0.35 + Math.random() * 0.95);
-          for (let t = 7000 + Math.random() * 9000; t < Math.min(solve, g.span) - 1500; t += 9000 + Math.random() * 14000)
-            this.at(t, () => g.log.length && g.handle(b.id, { t: 'say', text: Math.random() < 0.3 ? any(CHAT) : any(same)?.word || any(CHAT) }));
-          this.at(solve, () => {
-            if (g.log.length < 4) return;
-            g.handle(b.id, { t: 'say', text: g.word.word });
-            if (Math.random() < 0.6) this.at(1200 + Math.random() * 3000, () => {
-              const can = Object.keys(DJ.PRANKS).filter(k => DJ.PRANKS[k].cost <= b.ink);
-              if (can.length) g.handle(b.id, { t: 'prank', k: any(can) });
-            });
-          });
-        }
+        this.heard = new Set(); this.talked = new Set(); this.seen = null;
+        for (const b of bots) if (b !== artist) this.watch(b);
       }
       if (g.phase === 'stroke' && g.get(g.turn)?.bot) {
-        const f = g.fake, id = g.turn, art = (DJ.doodles[g.word.word] || []).filter(s => s.k === 'l');
+        const f = g.fake, id = g.turn, art = f.art ??= (DJ.art(g.word.word) || []).filter(s => s.k === 'l');
         const s = id === f.id || f.step >= art.length ? this.bluff() : art[f.step];
         const t = this.draw(id, [s], 1800, 900);
         this.at(t + 400, () => g.handle(id, { t: 'done', d: g.did, s: f.step }));
@@ -84,9 +77,60 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const others = g.fake.order.filter(id => id !== b.id);
         this.at(3000 + Math.random() * 7000, () => g.handle(b.id, { t: 'vote', who: b.id !== g.fake.id && Math.random() < 0.45 ? g.fake.id : any(others) }));
       }
-      if (g.phase === 'steal' && g.get(g.fake.id)?.bot) this.at(3500, () => g.handle(g.fake.id, { t: 'steal', word: any(g.fake.options) }));
+      if (g.phase === 'steal' && g.get(g.fake.id)?.bot) this.at(3500, () => {
+        const eye = this.look(); // the caught faker names the option that looks most like the drawing
+        g.handle(g.fake.id, { t: 'steal', word: eye ? g.fake.options.reduce((a, b) => (eye.get(b) || 0) > (eye.get(a) || 0) ? b : a) : any(g.fake.options) });
+      });
       if (g.phase === 'reveal') for (const b of bots) if (Math.random() < 0.6) this.at(1000 + Math.random() * 3000, () => g.handle(b.id, { t: 'react', k: any(['love', 'lol']) }));
     }
+    // ---- guessing ----
+    // The drawing as plain lines, seen through the eye. Looked at again only when it has changed.
+    look() {
+      const n = this.g.log.length;
+      if (this.seen?.n !== n || this.seen.did !== this.g.did) this.seen = { n, did: this.g.did, eye: DJ.look(DJ.compile(this.g.log).filter(o => o.k === 'b').map(o => o.p)) };
+      return this.seen.eye;
+    }
+    // Called with everything anyone says, so wrong words are never tried twice.
+    hear(text) { this.heard?.add(DJ.plain(text)); }
+
+    // Everything a guesser may know: the drawing, the blanks and letters, and what was already said.
+    // Returns the words it could be, each with how likely it looks. The answer itself is never used.
+    ideas(mind) {
+      const g = this.g, eye = this.look(), mask = g.mask;
+      const fits = w => w.length === mask.length && [...mask].every((c, i) => c === '_' ? /[\p{L}\p{N}]/u.test(w[i]) : c === w[i]);
+      const list = g.pool().filter(w => fits(w.word) && mind.has(w.word) && !this.heard.has(DJ.plain(w.word)));
+      const blind = list.filter(w => !eye?.has(w.word)).length;
+      return list.map(w => ({ word: w.word, p: eye?.has(w.word) ? eye.get(w.word) : 0.12 / blind })).sort((a, b) => b.p - a.p);
+    }
+    watch(b) {
+      const g = this.g, wit = 0.6 + Math.random() * 0.8; // some are quicker than others today
+      const chat = kind => {
+        const t = any(TALK[kind].filter(t => !this.talked.has(t))); if (t) { this.talked.add(t); g.handle(b.id, { t: 'say', text: t }); }
+      };
+      // Nobody thinks of every word. Things they have often seen drawn come to mind easily, clever phrases less so.
+      const mind = new Set(g.pool().filter(w => Math.random() < (Object.hasOwn(DJ.sketches, w.word) ? 0.88 : [0.5, 0.6, 0.45, 0.3][w.lv])).map(w => w.word));
+      let mask = g.mask;
+      const think = () => {
+        if (b.got) return;
+        const gone = 1 - (g.end - g.now()) / g.span, letter = mask !== g.mask; mask = g.mask;
+        this.at((4500 + Math.random() * 6500) / wit, think);
+        if (g.log.length < 4) return;
+        const list = this.ideas(mind), best = list[0]; if (!best) return;
+        const sure = best.p / (list.reduce((s, w) => s + w.p, 0) + 0.08); // it could always be something else
+        // Early on it takes a clear drawing to speak up; near the end anything plausible will do.
+        if (sure < 0.75 - gone * 0.75 * wit) { if (Math.random() < 0.3) chat(gone < 0.25 ? 'early' : letter ? 'letters' : sure > 0.3 ? 'close' : 'unsure'); return; }
+        // Mostly the best idea, sometimes the next one: a player second-guessing.
+        const sharp = 1 + gone * wit; let r = Math.random() * list.reduce((s, w) => s + w.p ** sharp, 0), pick = best;
+        for (const w of list) { r -= w.p ** sharp; if (r <= 0) { pick = w; break; } }
+        g.handle(b.id, { t: 'say', text: pick.word });
+        if (b.got && Math.random() < 0.6) this.at(1200 + Math.random() * 3000, () => {
+          const can = Object.keys(DJ.PRANKS).filter(k => DJ.PRANKS[k].cost <= b.ink);
+          if (can.length) g.handle(b.id, { t: 'prank', k: any(can) });
+        });
+      };
+      this.at(g.span * (0.12 + Math.random() * 0.13) / wit, think);
+    }
+
     // A vague curve near the middle: what a faker with no idea would draw.
     bluff() {
       const x = 550 + Math.random() * 500, y = 400 + Math.random() * 400, r = 60 + Math.random() * 130, a = Math.random() * 6, p = [];
