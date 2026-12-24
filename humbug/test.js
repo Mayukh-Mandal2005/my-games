@@ -1,6 +1,6 @@
 // Plays whole games without a browser: node test.js
 const assert = require('assert');
-for (const f of ['questions', 'engine', 'bots', 'net']) require('./' + f + '.js');
+for (const f of ['questions', 'engine', 'bots', '../shared/net']) require('./' + f + '.js');
 const HB = globalThis.HB;
 let clock = 0; const box = {};
 const make = () => { clock = 0; for (const k in box) delete box[k]; return new HB.Game({ now: () => clock, send: (id, m) => (box[id] ??= []).push(JSON.parse(JSON.stringify(m))) }); };
@@ -72,7 +72,7 @@ test('300 full games with people and computer players', () => {
   console.log(`     computer players found the truth ${Math.round(right / votes * 100)}% of the time`);
 });
 test('long messages survive being split up, in any order', () => {
-  let got; const read = HB.joiner(m => { got = m; }), m = { t: 'v', log: Array(4000).fill({ a: 'é“' }) };
-  HB.split(m, 2600).reverse().forEach(read); assert.deepEqual(got, m); read('not json'); read('null');
+  let got; const read = ROOMS.joiner(m => { got = m; }), m = { t: 'v', log: Array(4000).fill({ a: 'é“' }) };
+  ROOMS.split(m, 2600).reverse().forEach(read); assert.deepEqual(got, m); read('not json'); read('null');
 });
 console.log(n + ' tests passed');

@@ -1,6 +1,6 @@
 // Plays whole games without a browser: node test.js
 const assert = require('assert');
-for (const f of ['words', 'doodles', 'engine', 'bots', 'ink', 'net']) require('./' + f + '.js');
+for (const f of ['words', 'doodles', 'engine', 'bots', 'ink', '../shared/net']) require('./' + f + '.js');
 const DJ = globalThis.DJ;
 let clock = 0; const box = {};
 const make = () => { clock = 0; for (const k in box) delete box[k]; return new DJ.Game({ now: () => clock, send: (id, m) => (box[id] ??= []).push(JSON.parse(JSON.stringify(m))) }); };
@@ -69,8 +69,8 @@ test('bad drawing steps are refused', () => {
   assert.deepEqual(DJ.cleanOp({ k: 'b', c: 'x', w: 1e9, p: [NaN, 1e9] }), { k: 'b', c: 0, w: 140, p: [-100, 1300] });
 });
 test('long messages survive being split up, in any order', () => {
-  let got; const read = DJ.joiner(m => { got = m; }), m = { t: 'ops', log: Array(4000).fill({ a: 'é“' }) };
-  DJ.split(m, 2600).reverse().forEach(read); assert.deepEqual(got, m); read('not json'); read('null');
+  let got; const read = ROOMS.joiner(m => { got = m; }), m = { t: 'ops', log: Array(4000).fill({ a: 'é“' }) };
+  ROOMS.split(m, 2600).reverse().forEach(read); assert.deepEqual(got, m); read('not json'); read('null');
 });
 test('200 full games with computer players', () => {
   const ends = {};

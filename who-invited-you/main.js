@@ -36,7 +36,7 @@
 
   function runHost(p, from) {
     port = p; conns = new Map(); const seen = new Map(), banned = new Set();
-    game = new WY.Game({ max: WY.config.maxPlayers, rate: WY.inClaude() ? 150 : 100, cast: m => { onMessage(m); if (p && conns.size) p.cast([...conns.values()], m); }, send: (id, m) => { if (id === me) { const c = clone(m); queueMicrotask(() => onMessage(c)); } else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } } });
+    game = new WY.Game({ max: WY.config.maxPlayers, rate: WY.inClaude() ? 150 : 100, cast: m => { onMessage(m); if (p && conns.size) p.send([...conns.values()], m); }, send: (id, m) => { if (id === me) { const c = clone(m); queueMicrotask(() => onMessage(c)); } else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } } });
     bots = new WY.Bots(game);
     if (from) game.adopt(from, me, token()); else me = game.add({ name: myName(), av: face, tok: token() }).id;
     const who = c => { for (const [id, x] of conns || []) if (x === c) return id; };

@@ -58,14 +58,3 @@ export class Tower extends DurableObject {
   webSocketError(ws) { this.gone(ws); }
   gone(ws) { const c = this.link(ws); if (!c.left) { c.left = true; this.host.leave(c); } this.links.delete(ws); }
 }
-
-export default {
-  fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname === '/pile-up/live') {
-      if (request.headers.get('Upgrade') !== 'websocket') return new Response('This address is for the game.', { status: 426 });
-      return env.TOWER.get(env.TOWER.idFromName('main')).fetch(request);
-    }
-    return env.ASSETS.fetch(request);
-  },
-};

@@ -1,6 +1,6 @@
 // Plays whole matches without a browser: node test.js [matches]
 const assert = require('assert');
-for (const f of ['sim', 'drawings', 'engine', 'net']) require('./' + f + '.js');
+for (const f of ['sim', 'drawings', 'engine', '../shared/net']) require('./' + f + '.js');
 const PK = globalThis.PK; let clock = 0; const box = {};
 const make = () => { clock = 0; for (const k in box) delete box[k]; return new PK.Game({ now: () => clock, send: (id, m) => { const b = box[id] ??= []; b.push(JSON.parse(JSON.stringify(m))); if (b.length > 400) b.splice(0, 200); } }); };
 const last = id => box[id].filter(m => m.t === 'v').at(-1).s;
@@ -41,7 +41,7 @@ test('leaving, and handing over a room in the middle of a fight', () => {
   const h = make(); h.adopt(v, d, ps[1].id, 't'); assert.equal(h.phase, 'pause'); h.back(ps[2].id); until(h, () => h.phase === 'fight'); assert.equal(h.sim.f.length, 2); assert.equal(h.get(ps[1].id).score, 4); assert.equal(h.round, 1); assert.equal(h.arena, v.arena);
   h.leave(ps[2].id); h.tick(); assert.equal(h.phase, 'lobby');
 });
-test('long messages survive being split up, in any order', () => { let got; const read = PK.joiner(m => { got = m; }), m = { t: 'd', x: Array(4000).fill('é“') }; PK.split(m, 2600).reverse().forEach(read); assert.deepEqual(got, m); read('not json'); read('null'); });
+test('long messages survive being split up, in any order', () => { let got; const read = ROOMS.joiner(m => { got = m; }), m = { t: 'd', x: Array(4000).fill('é“') }; ROOMS.split(m, 2600).reverse().forEach(read); assert.deepEqual(got, m); read('not json'); read('null'); });
 const N = +process.argv[2] || 12;
 test(N + ' full matches with computer players', () => {
   for (let i = 0; i < N; i++) {

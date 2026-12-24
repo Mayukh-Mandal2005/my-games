@@ -34,7 +34,7 @@
     game = new PK.Game({
       max: PK.config.maxPlayers, rate: PK.inClaude() ? 100 : 50,
       send: (id, m) => { if (id === me) local(m); else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } },
-      cast: m => { local(m); if (!p || !conns.size) return; if (p.all) p.all(m); else for (const c of conns.values()) p.send(c, m); },
+      cast: m => { local(m); if (!p || !conns.size) return; p.send([...conns.values()], m); },
     });
     bots = new PK.Bots(game);
     if (from) game.adopt(from, designs, me, token()); else me = game.add({ name: myName(), tok: token() }).id;

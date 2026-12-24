@@ -1,6 +1,6 @@
 // Plays whole matches without a browser: node test.js
 const assert = require('assert');
-for (const f of ['games', 'engine', 'bots', 'net']) require('./' + f + '.js');
+for (const f of ['games', 'engine', 'bots', '../shared/net']) require('./' + f + '.js');
 const EGG = globalThis.EGG; let clock = 0, box = {};
 const make = (seed = 7) => { clock = 1; box = {}; return new EGG.Game({ now: () => clock, rnd: EGG.luck(seed), send: (id, m) => (box[id] ??= []).push(JSON.parse(JSON.stringify(m))) }); };
 const run = (g, ms, bots) => { for (let t = 0; t < ms; t += 100) { clock += 100; bots?.tick(); g.tick(); } };

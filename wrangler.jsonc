@@ -1,10 +1,11 @@
-// Puts the whole site on Cloudflare: every game as plain files, plus the shared pile for Pile Up.
+// Puts the whole site on Cloudflare: every game as plain files, plus server/ for the two live
+// parts (rooms for the multiplayer games, and the shared pile for Pile Up).
 {
   "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
   "name": "peakgames",
-  "main": "pile-up/server/worker.js",
+  "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/pile-up/live"] },
-  "durable_objects": { "bindings": [{ "name": "TOWER", "class_name": "Tower" }] },
-  "migrations": [{ "tag": "pile-up-1", "new_sqlite_classes": ["Tower"] }]
+  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/pile-up/live", "/rooms/*"], "not_found_handling": "404-page" },
+  "durable_objects": { "bindings": [{ "name": "TOWER", "class_name": "Tower" }, { "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "pile-up-1", "new_sqlite_classes": ["Tower"] }, { "tag": "rooms-1", "new_sqlite_classes": ["Room"] }]
 }
