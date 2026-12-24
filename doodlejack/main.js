@@ -187,8 +187,7 @@
   function lobby() {
     const s = view, boss = s.host === me, people = s.players;
     document.querySelector('.invite').hidden = solo; $('codeBig').textContent = code || '';
-    if (DJ.inClaude()) $('inviteText').textContent = 'Open this same page on another device and type the code. Friends need access to this page and a Claude account.';
-    $('share').hidden = !navigator.share || DJ.inClaude();
+    $('share').hidden = !navigator.share;
     $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
     $('crowd').replaceChildren(...people.map(p => el('li', {}, pic(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''),
       boss && p.id !== me ? el('button', { type: 'button', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
@@ -307,7 +306,7 @@
     toHost({ t: 'op', d: did, n, o });
   }
   const flushPen = () => { if (buffer.length) { mark({ k: 'a', p: buffer }, true); buffer = []; } };
-  setInterval(flushPen, DJ.inClaude() ? 110 : 50);
+  setInterval(flushPen, 50);
   cv.addEventListener('pointerdown', e => {
     if (!canDraw() || pen || e.button) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); DJ.sound.unlock();
     const p = spot(e), pk = view.ph === 'draw' && view.prank?.k, c = view.ph === 'stroke' ? myPen() : pk === 'colour' ? Math.floor(Math.random() * 14) : color;
@@ -369,13 +368,11 @@
     $('showWord').textContent = g.word; $('showBy').textContent = credit(g); $('gifNote').textContent = 'Making the GIF…'; $('gifSave').hidden = $('gifShare').hidden = true; $('show').showModal();
     const blob = await DJ.gif(log, g.word, credit(g)), file = new File([blob], `doodlejack-${g.word.replace(/[^\p{L}\p{N}]+/gu, '-')}.gif`, { type: 'image/gif' });
     if ($('showWord').textContent !== g.word || !$('show').open) return;
-    gifFile = file; const inside = DJ.inClaude() ? await saver : true;
-    $('gifNote').textContent = inside ? '' : 'Saving isn’t available in this view.'; $('gifSave').hidden = !inside; $('gifShare').hidden = DJ.inClaude() || !navigator.canShare?.({ files: [file] });
+    gifFile = file;
+    $('gifNote').textContent = ''; $('gifSave').hidden = false; $('gifShare').hidden = !navigator.canShare?.({ files: [file] });
   }
-  const saver = DJ.inClaude() ? globalThis.claude.use('downloads').catch(() => null) : null;
   $('gifSave').onclick = async () => {
     if (!gifFile) return;
-    if (DJ.inClaude()) { try { await (await saver).save({ filename: gifFile.name, data: gifFile }); $('gifNote').textContent = 'Saved.'; } catch { $('gifNote').textContent = 'The GIF was not saved.'; } return; }
     const url = URL.createObjectURL(gifFile); el('a', { href: url, download: gifFile.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 9000); $('gifNote').textContent = 'Saved to your downloads.';
   };
   $('gifShare').onclick = () => navigator.share({ files: [gifFile], title: 'Doodlejack' }).catch(() => {});

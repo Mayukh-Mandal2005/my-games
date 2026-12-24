@@ -213,7 +213,7 @@
       : before ? 'And the rotten egg is…' : !hit.length ? 'A dead heat. Nobody cracks!' : out.length ? `${list(out)} ${verb(out, 'is', 'are')} fried. ${left} left` : `${list(hit)} cracked!`;
     $('side').hidden = !['lobby', 'over'].includes(ph); $('invite').hidden = ph !== 'lobby' || solo; $('setup').hidden = ph !== 'lobby'; $('ending').hidden = ph !== 'over';
     if (ph === 'lobby') {
-      $('codeBig').textContent = code || ''; $('share').hidden = !navigator.share || EGG.inClaude(); if (EGG.inClaude()) $('inviteText').textContent = 'Open this same page on another device and type the code. Friends need access to this page and a Claude account.';
+      $('codeBig').textContent = code || ''; $('share').hidden = !navigator.share;
       $('lives').disabled = !boss; for (const b of $('lives').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.value === s.cfg.lives);
       $('addBot').hidden = !boss || n >= EGG.config.maxPlayers; $('start').hidden = !boss; $('start').disabled = n < 2; $('startNote').textContent = !boss ? 'The host starts the game.' : n < 2 ? 'Add a computer player or invite somebody.' : '';
     }

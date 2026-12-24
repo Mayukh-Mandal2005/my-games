@@ -3,5 +3,4 @@ var PK = globalThis.PK || (globalThis.PK = {});
 {
   const net = ROOMS('paper-knuckles', { ordered: true });
   PK.net = () => net;
-  PK.inClaude = () => false;   // the copy of this game that runs inside Claude has its own net.js
 }

@@ -1,5 +1,5 @@
 // Names are the only thing strangers can write in this game, so they are checked here, on the
-// server. Real names come first: Akshit, Harshit, Nazia and Claude must all get through.
+// server. Real names come first: Akshit, Harshit and Nazia must all get through.
 var PU = globalThis.PU || (globalThis.PU = {});
 {
   // Anywhere in a name.

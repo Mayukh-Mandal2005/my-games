@@ -371,7 +371,6 @@
     drawTitle(); if (d && d.S) begin(d.S); else title(); window.__ready = true;
   }
   // A new version of the page reloads it: hand the running game across.
-  const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ S: !school && S && S.winner == null ? store.get('save') || (busy ? null : S) : null }));
-  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+  boot({});
   window.__bells = { get S() { return S; }, get busy() { return busy; }, begin, tapHex, act, endTurn, setView, get hero() { return hero; }, doTip, settle, tapFoot, lesson: (i, tricks) => startSchool(tricks ? School.TRICKS : School.LESSONS, i) };
 }

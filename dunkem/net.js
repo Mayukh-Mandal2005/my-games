@@ -4,5 +4,4 @@ var DK = globalThis.DK || (globalThis.DK = {});
 {
   const net = ROOMS('dunkem', { ordered: false });
   DK.net = () => net;
-  DK.inClaude = () => false;   // the copy of this game that runs inside Claude has its own net.js
 }

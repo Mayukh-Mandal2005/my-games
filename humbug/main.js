@@ -171,8 +171,7 @@
   function lobby() {
     const s = view, boss = s.host === me, people = s.players, humans = people.filter(p => !p.bot).length;
     document.querySelector('.invite').hidden = solo; $('codeBig').textContent = code || '';
-    if (HB.inClaude()) $('inviteText').textContent = 'Open this same page on another device and type the code. Friends need access to this page and a Claude account.';
-    $('share').hidden = !navigator.share || HB.inClaude();
+    $('share').hidden = !navigator.share;
     $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
     $('crowd').replaceChildren(...people.map(p => el('li', {}, pic(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''),
       boss && p.id !== me ? el('button', { type: 'button', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
@@ -303,7 +302,6 @@
   const credit = b => `By ${b.by}. ${b.fooled ? `Fooled ${b.fooled}` : 'Fooled nobody'}${b.hearts ? `, ${b.hearts} laugh${b.hearts > 1 ? 's' : ''}` : ''}.`;
   $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => toHost({ t: 'lobby' });
 
-  const saver = HB.inClaude() ? globalThis.claude.use('downloads').catch(() => null) : null;
   async function picture(b) { // one lie as a square picture for sharing
     const c = el('canvas', { width: 1080, height: 1080 }), g = c.getContext('2d'), W = 1080;
     g.fillStyle = '#ff8dbd'; g.fillRect(0, 0, W, W);
@@ -316,7 +314,6 @@
     lines.forEach((l, i) => { const y = 280 + i * size * 1.25; for (const [, lie, x, w] of l) if (lie) { g.fillStyle = '#fff'; g.fillRect(64 + x, y - size * .84, w + 10, size * 1.12); } g.fillStyle = '#2b0b1e'; for (const [t, , x] of l) g.fillText(t, 70 + x, y); });
     g.font = '700 38px "Baloo 2"'; g.fillText(`A lie by ${b.by}. ${b.fooled ? `It fooled ${b.fooled}.` : ''}`, 70, 880, 940);
     const file = new File([await new Promise(r => c.toBlob(r, 'image/png'))], 'humbug.png', { type: 'image/png' });
-    if (HB.inClaude()) { try { await (await saver).save({ filename: file.name, data: file }); $('saved').textContent = 'Picture saved.'; } catch { $('saved').textContent = 'The picture was not saved.'; } return; }
     if (touch && navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title: 'Humbug' }).catch(() => {});
     const url = URL.createObjectURL(file); el('a', { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 9000); $('saved').textContent = 'Picture saved to your downloads.';
   }

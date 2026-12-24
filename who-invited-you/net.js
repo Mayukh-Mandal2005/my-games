@@ -3,5 +3,4 @@ var WY = globalThis.WY || (globalThis.WY = {});
 {
   const net = ROOMS('who-invited-you', { ordered: true });
   WY.net = () => net;
-  WY.inClaude = () => false;   // the copy of this game that runs inside Claude has its own net.js
 }

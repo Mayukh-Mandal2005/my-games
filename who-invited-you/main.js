@@ -36,7 +36,7 @@
 
   function runHost(p, from) {
     port = p; conns = new Map(); const seen = new Map(), banned = new Set();
-    game = new WY.Game({ max: WY.config.maxPlayers, rate: WY.inClaude() ? 150 : 100, cast: m => { onMessage(m); if (p && conns.size) p.send([...conns.values()], m); }, send: (id, m) => { if (id === me) { const c = clone(m); queueMicrotask(() => onMessage(c)); } else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } } });
+    game = new WY.Game({ max: WY.config.maxPlayers, rate: 100, cast: m => { onMessage(m); if (p && conns.size) p.send([...conns.values()], m); }, send: (id, m) => { if (id === me) { const c = clone(m); queueMicrotask(() => onMessage(c)); } else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } } });
     bots = new WY.Bots(game);
     if (from) game.adopt(from, me, token()); else me = game.add({ name: myName(), av: face, tok: token() }).id;
     const who = c => { for (const [id, x] of conns || []) if (x === c) return id; };
@@ -190,8 +190,7 @@
   function lobby() {
     const s = view, boss = s.host === me, people = s.players;
     document.querySelector('.invite').hidden = solo; $('codeBig').textContent = code || '';
-    if (WY.inClaude()) $('inviteText').textContent = 'Open this same page on another device and type the code. Friends need access to this page and a Claude account.';
-    $('share').hidden = !navigator.share || WY.inClaude();
+    $('share').hidden = !navigator.share;
     $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
     $('crowd').replaceChildren(...people.map(p => el('li', {}, pic(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''),
       boss && p.id !== me ? el('button', { type: 'button', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
@@ -327,7 +326,7 @@
       const wide = innerWidth > 760, a = +Object.keys(demo.g.sp)[0] || 0, q = scene.cs[a]; scene.shift = shown === 'home' ? wide ? [Math.min(260, innerWidth * .17), 0] : [0, -innerHeight * .24] : [0, 0]; scene.marks = []; scene.aim = -1; scene.reach = 0; scene.ring = 0; scene.goal = null; scene.delay = 170;
       if (q) scene.follow(q.x, q.y, dt * .3);
     } else if (view) {
-      control(t, dt); const c = own || scene.cs[scene.me], s = view, on = s.ph === 'play'; scene.shift = [0, s.ph === 'reveal' ? -innerHeight * .2 : 0]; scene.delay = WY.inClaude() ? 260 : 170;
+      control(t, dt); const c = own || scene.cs[scene.me], s = view, on = s.ph === 'play'; scene.shift = [0, s.ph === 'reveal' ? -innerHeight * .2 : 0]; scene.delay = 170;
       const f = s.ph === 'reveal' && showing >= 0 ? scene.cs[showing] : c; if (f) scene.follow(f.x, f.y, dt, scene.fresh !== s.round + s.ph.slice(0, 1) && s.ph === 'ready'); scene.fresh = s.round + s.ph.slice(0, 1);
       scene.goal = on ? moveTo : null; scene.reach = on && s.role === 'aunty' ? REACH : 0; scene.padTop = innerWidth <= 760 ? 190 : 120; scene.padBottom = 130; news = news.filter(n => n.till > t);
       scene.marks = !on ? [] : s.role === 'crasher' ? (s.tasks.every(x => x.done) ? [{ x: GATE.x, y: GATE.y - 20, lift: 40, f: '#0c8f86', text: 'Way out' }] : s.tasks.filter(x => !x.done).map(({ s: i }) => ({ x: SPOTS[i].x, y: SPOTS[i].y - 10, lift: 50, f: '#3d0a2b', text: SPOTS[i].name }))) : news.map(({ s: i }) => ({ x: SPOTS[i].x, y: SPOTS[i].y - 10, lift: 50, f: '#3d0a2b', text: SPOTS[i].name }));

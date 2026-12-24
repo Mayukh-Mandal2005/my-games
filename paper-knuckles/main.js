@@ -32,7 +32,7 @@
     port = p; conns = new Map(); const seen = new Map(), banned = new Set();
     const local = m => { const c = clone(m); queueMicrotask(() => { if (game) onMessage(c); }); };
     game = new PK.Game({
-      max: PK.config.maxPlayers, rate: PK.inClaude() ? 100 : 50,
+      max: PK.config.maxPlayers, rate: 50,
       send: (id, m) => { if (id === me) local(m); else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } },
       cast: m => { local(m); if (!p || !conns.size) return; p.send([...conns.values()], m); },
     });
@@ -154,7 +154,7 @@
   function setup() {
     if (dKey !== view.key || loaded === view.key || !['intro', 'fight'].includes(view.ph)) return; loaded = view.key;
     stage.load(view.order.filter(id => designs[id]).map(id => ({ id, name: player(id)?.name || '', tint: PK.TINTS[player(id)?.tint || 0], design: designs[id] })), view.arena, me);
-    stage.delay = PK.inClaude() ? 240 : 115; stage.live = game ? () => game?.sim?.snap() : null; held = null; queued = null;
+    stage.delay = 115; stage.live = game ? () => game?.sim?.snap() : null; held = null; queued = null;
   }
   let shown = 'home';
   function screen(s) {
@@ -166,8 +166,7 @@
   const link = () => (PK.config.shareBase || location.href.split('#')[0]) + '#' + code;
   function lobby() {
     const s = view, boss = s.host === me, people = s.players; document.querySelector('.invite').hidden = solo; $('codeBig').textContent = code || '';
-    if (PK.inClaude()) $('inviteText').textContent = 'Open this same page on another device and type the code. Friends need access to this page and a Claude account.';
-    $('share').hidden = !navigator.share || PK.inClaude(); $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
+    $('share').hidden = !navigator.share; $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
     $('crowd').replaceChildren(...people.map(p => el('li', {}, blob(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''), boss && p.id !== me ? el('button', { type: 'button', className: 'quiet', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
     $('addBot').hidden = !boss || people.length >= PK.config.maxPlayers;
     const opt = (title, k, list) => el('fieldset', { disabled: !boss }, el('legend', {}, title), el('div', { className: 'set' }, ...list.map(([v, t]) => press(el('button', { type: 'button', onclick: () => toHost({ t: 'cfg', c: { ...s.cfg, [k]: v } }) }, t), s.cfg[k] === v))));
@@ -261,11 +260,9 @@
     $('again').hidden = !boss; $('toLobby').hidden = !boss; $('toLobby').textContent = solo ? 'Change the settings' : 'Back to the room'; $('saveNote').textContent = boss ? '' : 'The host can start another game.';
   }
   $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => toHost({ t: 'lobby' });
-  const saver = PK.inClaude() ? globalThis.claude.use('downloads').catch(() => null) : null; saver?.then(s => { $('save').hidden = !s; });
   $('save').onclick = async () => {
     await document.fonts?.ready; const list = view.order.filter(id => designs[id] && player(id)).map(id => ({ by: player(id).name, tint: PK.TINTS[player(id).tint], design: designs[id], fighter: PK.fighterName(designs[id]) }));
     const data = await new Promise(r => PK.poster(list).toBlob(r, 'image/png')), filename = 'paper-knuckles-poster.png', file = new File([data], filename, { type: 'image/png' });
-    if (PK.inClaude()) { try { await (await saver).save({ filename, data: file }); $('saveNote').textContent = 'Saved.'; } catch { $('saveNote').textContent = 'The poster was not saved.'; } return; }
     if (touch && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(file); el('a', { href: url, download: filename }).click(); setTimeout(() => URL.revokeObjectURL(url), 9000); $('saveNote').textContent = 'Saved to your downloads.';
   };

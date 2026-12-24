@@ -48,7 +48,7 @@
   }
   let told = '', toldAt = 0;
   function tellHost(now) { // guests: at once when something changes, and ten times a second regardless
-    if (!guest || !port) return; const s = `${ctl.x},${ctl.y},${ctl.r}`, gap = now - toldAt; if (gap < (s === told ? 100 : DK.inClaude() ? 45 : 28)) return;
+    if (!guest || !port) return; const s = `${ctl.x},${ctl.y},${ctl.r}`, gap = now - toldAt; if (gap < (s === told ? 100 : 28)) return;
     told = s; toldAt = now; port.fast({ t: 'i', n: Math.round(now), x: ctl.x, y: ctl.y, r: ctl.r });
   }
 
@@ -68,7 +68,7 @@
   function runWorld() {
     if (!game) return; const now = performance.now(); carry += Math.min(250, now - clock) * .06; clock = now;
     if (me) game.input(me, ctl);
-    while (carry >= 1) { carry--; for (const c of game.w.cars) { c.px = c.x; c.py = c.y; c.pa = c.a; } game.tick(); if (!game) return; if (port && conns?.size && game.w.t % (DK.inClaude() ? 4 : 3) === 0) port.cast({ t: 's', s: DK.pack(game.w) }); }
+    while (carry >= 1) { carry--; for (const c of game.w.cars) { c.px = c.x; c.py = c.y; c.pa = c.a; } game.tick(); if (!game) return; if (port && conns?.size && game.w.t % 3 === 0) port.cast({ t: 's', s: DK.pack(game.w) }); }
   }
   function boot(g) { game = g; guest = null; clock = performance.now(); carry = 0; g.stepOn = fx; }
 
@@ -179,8 +179,8 @@
       $('round').textContent = `Round ${s.round} of ${s.cfg.rounds}`;
       if (s.ph === 'done' && old?.ph !== 'done') { const w = player(s.win); if (w) sound.play(s.win === me ? 'win' : 'lose'); say(!w ? 'Everybody sank' : s.win === me ? 'You win!' : `${w.name} wins!`, w ? '3 points for staying dry' : 'No points for anyone'); }
     } else if (shown === 'lobby') {
-      $('codeBig').textContent = code || ''; if (DK.inClaude()) $('inviteText').textContent = 'Friends open this same page and type the code. They need access to this page and a Claude account.';
-      $('roomTitle').hidden = $('codeBig').hidden = $('inviteText').hidden = $('inviteRow').hidden = solo; $('share').hidden = !navigator.share || DK.inClaude();
+      $('codeBig').textContent = code || '';
+      $('roomTitle').hidden = $('codeBig').hidden = $('inviteText').hidden = $('inviteRow').hidden = solo; $('share').hidden = !navigator.share;
       $('crowd').replaceChildren(...on.map(p => el('li', { className: mark(p) }, DK.face(p.k, 34), p.id === me ? `${p.name} (you)` : p.name, p.id === s.host && p.id !== me ? el('small', {}, 'host') : null, boss && p.id !== me ? el('button', { type: 'button', 'aria-label': `Remove ${p.name}`, onclick: () => toHost({ t: 'kick', id: p.id }) }, 'Remove') : null)));
       $('addBot').hidden = !boss || on.length >= DK.config.maxPlayers; $('start').hidden = $('rounds').hidden = !boss; $('start').disabled = on.length < 2;
       $('rounds').replaceChildren('Rounds', ...[3, 5, 10].map(n => el('button', { type: 'button', className: 'chip', 'aria-pressed': n === s.cfg.rounds, onclick: () => toHost({ t: 'rounds', n }) }, String(n))));
