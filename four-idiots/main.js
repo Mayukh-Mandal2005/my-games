@@ -143,7 +143,7 @@
     code = want || newCode(); busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();
-      else for (let i = 0; ; i++) try { runHost(await FI.net().host(code)); break; } catch (e) { if (e.code !== 'taken' || i > 3) throw e; code = newCode(); }
+      else for (let i = 0; ; i++) try { runHost(await FI.net().host(code)); break; } catch (e) { if (e.code !== 'taken' || i > 3) throw e; if (want) { await connect(); break; } code = newCode(); }
       $('note').textContent = ''; setHash(code); navigator.wakeLock?.request('screen').catch(() => {});
     } catch (e) { port?.close(); port = null; code = null; me = null; $('note').textContent = WHY[e.code] || WHY.offline; if (!game) startDemo(); }
     busy(false);
@@ -247,9 +247,12 @@
   function startDemo() { const g = new FI.Game(() => {}); for (let i = 0; i < 4; i++) g.add({ bot: true }); boot(g); conns = null; g.start(); seenEv = g.w.evn - 1; const tick = g.tick; g.tick = () => { tick.call(g); if (g.w.ph === 'over') g.start(); }; }
   $('name').value = keep.get('name') || '';
   const tidy = s => String(s).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+  // A friend may tap the link while whoever sent it is still in another app and their room has gone quiet.
+  // Then we open the room, and they join us when they are back.
+  const joinLink = async c => { await open('join', c); if (!code && $('note').textContent === WHY.noroom) await open('host', c); };
   let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; document.querySelector('.or').hidden = $('open').hidden = !!asked; hole = null; }
-  $('enter').onsubmit = e => { e.preventDefault(); if (asked) open('join', asked); else if (tidy($('code').value).length === 5) open('join', tidy($('code').value)); else open('host'); };
-  $('solo').onclick = e => { e.preventDefault(); open('solo'); }; $('open').onclick = () => open('host'); $('join').onclick = () => open('join', asked);
+  $('enter').onsubmit = e => { e.preventDefault(); if (asked) joinLink(asked); else if (tidy($('code').value).length === 5) open('join', tidy($('code').value)); else open('host'); };
+  $('solo').onclick = e => { e.preventDefault(); open('solo'); }; $('open').onclick = () => open('host'); $('join').onclick = () => joinLink(asked);
   $('go').onclick = () => { const c = tidy($('code').value); if (c.length === 5) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
   for (const id of ['name', 'code']) $(id).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (id === 'code') $('go').click(); else $('enter').onsubmit(e); } };
   addEventListener('hashchange', () => { const c = tidy(location.hash.slice(1)); if (c.length === 5 && c !== code) { if (me) quit(); invited(c); } });

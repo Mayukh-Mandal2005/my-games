@@ -123,11 +123,13 @@ var NR = globalThis.NR || (globalThis.NR = {});
     reset() { this.info = this.me = this.code = null; this.guest = null; this.solo = false; }
     playAlone(bots) { this.reset(); this.stopHost(); this.solo = true; this.host(null); for (let i = 0; i < bots; i++) this.game.add({ bot: true }); this.game.start(); }
     // Opens a new room, or joins one. Returns '' when it worked, otherwise what went wrong, in words for the player.
-    async enter(code) {
+    // link: they came by an invite link. If its room has gone quiet (whoever sent it is still in another app),
+    // we open it ourselves, and they join us when they are back.
+    async enter(code, link = false) {
       this.reset(); this.code = code || newCode();
       try {
-        if (code) await this.connect();
-        else for (let i = 0; ; i++) try { const p = await NR.net().host(this.code); this.stopHost(); this.host(p); this.game.add({ bot: true }); this.game.add({ bot: true }); break; } catch (e) { if (e.code !== 'taken' || i > 3) throw e; this.code = newCode(); }
+        let open = !code; if (code) try { await this.connect(); } catch (e) { if (!link || e.code !== 'noroom') throw e; open = true; }
+        if (open) for (let i = 0; ; i++) try { const p = await NR.net().host(this.code); this.stopHost(); this.host(p); this.game.add({ bot: true }); this.game.add({ bot: true }); break; } catch (e) { if (e.code !== 'taken' || i > 3) throw e; if (link) { await this.connect(); break; } this.code = newCode(); }
         return '';
       } catch (e) { this.port?.close(); this.port = null; this.reset(); return WHY[e.code] || WHY.offline; }
     }

@@ -144,7 +144,7 @@
   const alone = () => { ready(); room.playAlone(5); };
   async function together(code) {
     ready(); const buttons = $('enter').querySelectorAll('button'); for (const b of buttons) b.disabled = true; $('note').textContent = code ? 'Joining…' : 'Opening your room…';
-    const why = await room.enter(code); for (const b of buttons) b.disabled = false; $('note').textContent = why; if (why) { if (!room.game) startDemo(); return; }
+    const why = await room.enter(code, code && code === asked); for (const b of buttons) b.disabled = false; $('note').textContent = why; if (why) { if (!room.game) startDemo(); return; }
     setHash(room.code); navigator.wakeLock?.request('screen').catch(() => {});
   }
   $('enter').onsubmit = e => { e.preventDefault(); if (asked) together(asked); else alone(); };

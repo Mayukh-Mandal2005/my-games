@@ -155,6 +155,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
   // ---- the frame loop ----
   let then = performance.now(), spare = 0;
   function frame(now) {
+    requestAnimationFrame(frame);   // first, so one drawing mistake can't stop the game
     const dt = Math.min(.1, (now - then) / 1000); then = now;
     if (tower) {
       for (spare += dt; spare >= sim.STEP; spare -= sim.STEP) tick();
@@ -163,7 +164,6 @@ var PU = globalThis.PU || (globalThis.PU = {});
       const focus = home ? 6 + (calm.matches ? 0 : (.5 - .5 * Math.cos(now / 9000)) * Math.max(0, span - 8)) : me.y;
       view.draw({ tower, piles, camps, tops, open: open(), me, look, others: [...others.values()].filter(o => o.x > 0), time: clock(), focus, home, touch: coarse.matches, fresh: me?.dead ? fresh : null, calm: calm.matches }, dt);
     }
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   PU.debug = { get me() { return me; }, set me(v) { me = v; }, get tower() { return tower; }, get piles() { return piles; }, get camps() { return camps; }, get mode() { return mode; }, get tops() { return tops; }, die, keys, input };

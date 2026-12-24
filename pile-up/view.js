@@ -138,7 +138,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
       }
       if (s.fresh) this.tag('Your body', X(s.fresh.x), Y(s.fresh.y + 1), k * .42);
 
-      for (const b of this.bits) { b.t -= dt; b.vy -= 22 * dt; b.x += b.vx * dt; b.y += b.vy * dt; g.fillStyle = LOOKS[b.look]; g.beginPath(); g.arc(X(b.x), Y(b.y), b.r * k * Math.min(1, b.t * 3 + .2), 0, 7); g.fill(); }
+      for (const b of this.bits) { b.t -= dt; b.vy -= 22 * dt; b.x += b.vx * dt; b.y += b.vy * dt; g.fillStyle = LOOKS[b.look]; g.beginPath(); g.arc(X(b.x), Y(b.y), b.r * k * Math.max(0, Math.min(1, b.t * 3 + .2)), 0, 7); g.fill(); }
       this.bits = this.bits.filter(b => b.t > 0);
       this.map(s, vw, vh, d);
     }

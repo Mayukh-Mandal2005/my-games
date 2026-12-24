@@ -53,7 +53,7 @@
   };
 
   // ---- the line to our server ----
-  const REASON = { 4009: 'taken', 4004: 'noroom', 4029: 'full' };
+  const REASON = { 4009: 'taken', 4004: 'noroom', 4005: 'away', 4029: 'full' };
   const socket = (game, code, query) => {
     if (!location.protocol.startsWith('http')) return Promise.reject(fail('offline'));
     const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/rooms/${game}/${code}?${query}`);
@@ -91,6 +91,7 @@
     }
     arrange(m) {
       if (m['~'] === 'moved') { this.guestMoved = true; this.hearMove(); this.maybeFollow(); }
+      else if (m['~'] === 'hi') { if (this.guest) this.met?.(); else this.viaServer({ '~': 'hi' }); }
       else if (m['~'] === 'ice') this.then(pc => pc.addIceCandidate(m.v).catch(() => {}));
       else if (m['~'] === 'answer' && this.guest) this.then(pc => pc.setRemoteDescription(m.v));
       else if (m['~'] === 'offer' && !this.guest && !this.pc && globalThis.RTCPeerConnection) {
@@ -154,7 +155,13 @@
       return port;
     },
 
+    // The host may just be sending the link in another app, which stops their browser for a moment.
+    // So give them a little time before saying that the room isn't there.
     async join(code) {
+      for (const from = performance.now(); ; await new Promise(r => setTimeout(r, 800))) try { return await this.enter(code); }
+      catch (e) { if (e.code !== 'away') throw e; if (performance.now() - from > 13000) throw fail('noroom'); }
+    },
+    async enter(code) {
       const { ws } = await socket(game, code, 'role=guest'), port = {}; let out = [], timer = null, closed = false;
       const flush = () => { clearTimeout(timer); timer = null; const list = out; out = []; if (list.length && ws.readyState === 1) ws.send(`[${list.join()}]`); };
       const post = m => { for (const s of split(m, PIECE)) { out.push(s); if (out.length > 1 && out.reduce((n, x) => n + x.length, 0) > 30000) flush(); } flush(); };
@@ -166,6 +173,7 @@
       // On the server's line, small updates share a message 25 times a second.
       port.fast = m => { if (closed) return; if (link.direct) return link.send(m); out.push(JSON.stringify(m)); timer ??= setTimeout(flush, 40); };
       port.close = () => { port.onclose = null; if (!closed) { flush(); end(); } };
+      await within(new Promise(ok => { link.met = ok; post({ '~': 'hi' }); }), 4000, 'away').catch(e => { port.close(); throw e; });   // is anybody home?
       return port;
     },
   });
@@ -212,11 +220,18 @@
     },
   });
 
+  // A phone that dims its screen drops out of the game, so keep it awake while a room is open.
+  // The browser lets go of this whenever you look at another app, so ask again when you return.
+  let rooms = 0;
+  const stayAwake = () => { if (rooms && document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); };
+  globalThis.document?.addEventListener('visibilitychange', stayAwake);
+  const counted = port => { rooms++; const close = port.close; port.close = () => { if (port.close !== close) { rooms--; port.close = close; } close(); }; return port; };
+
   // ordered: false lets a late message be overtaken, so one lost packet never holds up a fast game.
   // peer: options for PeerJS, only used by the backup.
   globalThis.ROOMS = (game, { ordered = true, peer = {} } = {}) => {
     const first = ours(game, ordered), second = backup(game, ordered, peer);
-    const either = what => code => first[what](code).catch(e => { if (e.code !== 'offline') throw e; return second[what](code); });
+    const either = what => code => first[what](code).catch(e => { if (e.code !== 'offline') throw e; return second[what](code); }).then(counted);
     return { host: either('host'), join: either('join') };
   };
   Object.assign(globalThis.ROOMS, { split, joiner });

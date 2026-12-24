@@ -291,9 +291,12 @@
   $('umbrellas').onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); pick((k + d + 8) % 8); $('umbrellas').children[k].focus(); } };
   $('name').value = keep.get('name') || '';
   const tidy = s => String(s).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+  // A friend may tap the link while whoever sent it is still in another app and their room has gone quiet.
+  // Then we open the room, and they join us when they are back.
+  const joinLink = async c => { await open('join', c); if (!code && $('note').textContent === WHY.noroom) await open('host', c); };
   let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('now').classList.toggle('hot', !asked); document.querySelector('.or').hidden = $('open').hidden = !!asked; hole = null; }
-  $('enter').onsubmit = e => { e.preventDefault(); if (asked) open('join', asked); else if (tidy($('code').value).length === 5 && document.activeElement === $('code')) open('join', tidy($('code').value)); else open('now'); };
-  $('now').onclick = e => { e.preventDefault(); open('now'); }; $('alone').onclick = () => open('alone'); $('open').onclick = () => open('host'); $('join').onclick = () => open('join', asked);
+  $('enter').onsubmit = e => { e.preventDefault(); if (asked) joinLink(asked); else if (tidy($('code').value).length === 5 && document.activeElement === $('code')) open('join', tidy($('code').value)); else open('now'); };
+  $('now').onclick = e => { e.preventDefault(); open('now'); }; $('alone').onclick = () => open('alone'); $('open').onclick = () => open('host'); $('join').onclick = () => joinLink(asked);
   $('go').onclick = () => { const c = tidy($('code').value); if (c.length === 5) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
   $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('go').click(); } };
   addEventListener('hashchange', () => { const c = tidy(location.hash.slice(1)); if (c.length === 5 && c !== code) { if (me) quit(); invited(c); } });

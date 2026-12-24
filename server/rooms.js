@@ -10,10 +10,10 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const MAX_GUESTS = 24, MAX_TEXT = 90000;
-const QUIET = 12000;   // the host says "ping" every 4 seconds; after this long without one it is gone
+const QUIET = 9000;    // the host says "ping" every 4 seconds; after this long without one it is gone
 const GRACE = 10000;   // how long a room is kept for a host whose internet dropped
 const PACE = { guest: 80, host: 200 };   // messages a second, averaged over five seconds. The games stay far below.
-const NO = { taken: 4009, noroom: 4004, full: 4029, fast: 4008 };
+const NO = { taken: 4009, noroom: 4004, away: 4005, full: 4029, fast: 4008 };
 
 export class Room extends DurableObject {
   constructor(ctx, env) {
@@ -29,11 +29,12 @@ export class Room extends DurableObject {
 
   async fetch(request) {
     const q = new URL(request.url).searchParams, role = q.get('role') === 'host' ? 'host' : 'guest', key = (q.get('key') ?? '').slice(0, 40);
-    const held = role === 'host' && await this.ctx.storage.get('held');   // a host who dropped out a moment ago
-    const host = this.host(), guests = this.open('guest');
+    const host = this.host(), found = (role === 'host' || !host) && await this.ctx.storage.get('held');
+    const held = found && Date.now() - found.at < GRACE && found;   // a host who dropped out a moment ago
+    const guests = this.open('guest');
     const [client, ws] = Object.values(new WebSocketPair()), answer = new Response(null, { status: 101, webSocket: client });
-    const no = role === 'host' ? (host && host.deserializeAttachment().key !== key || held && held.key !== key && Date.now() - held.at < GRACE) && NO.taken
-      : !host ? NO.noroom : guests.length >= MAX_GUESTS && NO.full;
+    const no = role === 'host' ? (host && host.deserializeAttachment().key !== key || held && held.key !== key) && NO.taken
+      : !host ? held ? NO.away : NO.noroom : guests.length >= MAX_GUESTS && NO.full;
     if (no) { ws.accept(); ws.close(no); return answer; }
     if (role === 'host') for (const old of this.ctx.getWebSockets('host')) old.close(NO.taken);   // a line that went dead
     this.ctx.acceptWebSocket(ws, [role]);
