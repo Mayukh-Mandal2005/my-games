@@ -1,6 +1,12 @@
 # Peak Games
 
-Free browser games. There is nothing to build: every folder is a static site. Pile Up also has a small server for its shared tower, in `pile-up/server/`.
+Free browser games. There is nothing to build: the games are plain files, and a small Cloudflare server in `server/` runs the live parts.
+
+| Folder | What it does for every game |
+| --- | --- |
+| `server/` | The live parts: `worker.js` answers the live addresses, `rooms.js` is one multiplayer room |
+| `shared/` | `net.js` connects the players of a room; also the fonts, and PeerJS as a backup |
+| `_headers` | Security rules and caching, sent with every file |
 
 | Folder | Game |
 | --- | --- |
@@ -21,7 +27,9 @@ The home page is `index.html`, with its style, script and animated crew in `home
 
 To change the site's name everywhere: `node site-name.mjs "New Name"`. Add the new address at the end if that changes too.
 
-To run on your computer: `npx serve`, then open the address it prints.
+To run on your computer: `npx wrangler dev`, then open the address it prints. That runs the server too.
+
+To check the rules of a game: `node test.js` in its folder.
 
 To put the whole site on Cloudflare, with the shared tower: `wrangler.jsonc` has the settings, and `pile-up/README.md` the steps.
 

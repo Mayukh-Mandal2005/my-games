@@ -10,17 +10,17 @@ A co-op browser game for 1 to 8 friends. Each friend moves one arm or leg of the
 
 ## Put it online
 
-It is a static site with nothing to build. It works on Cloudflare Pages, GitHub Pages, Vercel and any other static host. On your own computer, run `npx serve` in the folder above and open `/four-idiots/`.
+This game is one folder of the whole site and shares its connection code (`../shared/net.js`) and fonts with the others, so it goes online with the site: see the [main README](../README.md). On your own computer, run `npx wrangler dev` at the top of the repository.
 
 ## How it works
 
-The person who starts a room is its host. Their browser runs the body 60 steps a second and sends it to everyone 20 times a second, straight over WebRTC. PeerJS's free public service only introduces the browsers to each other, so the host of the website never carries game traffic. If the host leaves, the next player takes over, keeps the stars and restarts the current job.
+The person who starts a room is its host. Their browser runs the body 60 steps a second and sends it to everyone 20 times a second, over a direct line (WebRTC) where there is one, so our server seldom carries game traffic.
 
 Players send only where their finger pulls: `[held, x, y]` per limb, measured from the shoulder or hip. Each guest's browser also runs the same body a moment ahead with its own finger, so your limb answers at once. When the host's version arrives it goes back, replays, and eases away any difference (`sync.js`).
 
 The body is seven moving points (hips, chest, head, two hands, two feet) joined by springs. Elbows and knees are worked out only for drawing. Standing on one foot turns him into an upside-down pendulum: weight away from the foot tips him, a stretched arm pulls him back, and it gets harder the longer you wait. When he falls, the springs go slack and gravity does the rest.
 
-Some strict networks block direct connections. The small relay in `../dunkem/server` works for this game too: deploy it and set `relay` in `config.js`.
+Players first meet on the site's own room server, which works on any network, and move to a direct line when their browsers find one. `../shared/net.js` explains how.
 
 The host's browser decides everything, so a technical host could cheat. That is fine among friends.
 
@@ -32,10 +32,9 @@ The host's browser decides everything, so a technical host could cheat. That is 
 | `game.js` | The rules: players, who moves what, stars, blame. |
 | `bots.js` | Computer players, one small brain per limb and job. |
 | `sync.js` | Hides network delay for guests. |
-| `net.js` | Connecting players: WebRTC, or your own relay (WebSocket). |
+| `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `view.js` | All the drawing, on one 2D canvas. |
 | `sound.js` | Sounds and the wedding band, made in code. |
 | `main.js` | Menus, pulling limbs, the frame loop, and running the room as host. |
-| `config.js` | Settings: relay address, player limit. |
+| `config.js` | Settings: player limit. |
 | `test.js` | Plays 16 whole days and simulates bad connections: `node test.js` |
-| `vendor/` | PeerJS 1.5.5 (MIT licence), the only library. |

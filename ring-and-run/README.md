@@ -4,13 +4,9 @@ A quick 3D running game for the browser. Ring the bells, outrun the sea.
 
 **Play:** steer with the arrow keys (or A and D) and jump with Space. On a phone, drag to steer and tap to jump.
 
-## Put it on GitHub Pages
+## Put it online
 
-1. Upload everything in this folder to a public GitHub repository.
-2. In the repository, open Settings, then Pages. Under "Branch" choose `main` and `/ (root)`, and save.
-3. After a minute or two the game is live at `https://<your-username>.github.io/<repository-name>/`.
-
-There is nothing to install or build. To try it on your own computer, open `index.html`.
+This game goes online with the rest of the site: see the [main README](../README.md).
 
 ## What each file does
 

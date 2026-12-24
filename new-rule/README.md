@@ -10,15 +10,15 @@ A colour fight on an Indian terrace for up to 8 friends. The first one out of ea
 
 ## Put it online
 
-It is a folder of plain files with nothing to build, so any static host works, including Cloudflare Pages and GitHub Pages. On your own computer, run `npx serve` in this folder.
+This game is one folder of the whole site and shares its connection code (`../shared/net.js`) and fonts with the others, so it goes online with the site: see the [main README](../README.md). On your own computer, run `npx wrangler dev` at the top of the repository.
 
 ## How players connect
 
-The person who starts a room is its host. Their browser runs the match and sends everyone the positions 20 times a second, straight over WebRTC. PeerJS's free public service only introduces the browsers to each other. If the host leaves, the next player takes over with the points and the rules intact.
+The person who starts a room is its host. Their browser runs the match and sends everyone the positions 20 times a second, straight over WebRTC. If the host leaves, the next player takes over with the points and the rules intact.
 
 Each guest's browser also runs the same physics a moment ahead with its own controls, so your person answers at once. When the host's version arrives, it rewinds, replays and eases away any difference (`sync.js`).
 
-Some strict networks block direct connections. The fix is the small relay in `server/` (it needs a service with WebSockets, such as Cloudflare Workers); set `relay` in `config.js` to use it.
+Players first meet on the site's own room server, which works on any network, and move to a direct line when their browsers find one. `../shared/net.js` explains how.
 
 The host's browser decides everything, so a technical host could cheat. That is fine among friends. Public rooms with strangers would need `sim.js` and `game.js` to run on a server; they have no browser code, so they can move there as they are.
 
@@ -34,16 +34,14 @@ Reading them in this order works well.
 | `game.js` | The match: players, rounds, points, who writes the next rule. |
 | `bots.js` | Computer players. |
 | `sync.js` | Hides network delay for guests. |
-| `net.js` | Connecting browsers: WebRTC, or your own relay (WebSocket). |
+| `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `room.js` | Hosting, joining, coming back after a refresh, taking over from a host who left. |
 | `input.js` | Keyboard, mouse and touch, turned into one small set of controls. |
 | `art.js` | All the drawing, on one 2D canvas. |
 | `sound.js` | Sounds made in code. |
 | `main.js` | Menus, signs, messages and the frame loop. |
-| `config.js` | Settings: relay address, player limit. |
+| `config.js` | Settings: player limit. |
 | `test.js` | Plays 40 matches, tries every rule, simulates bad connections: `node test.js` |
-| `vendor/` | PeerJS 1.5.5 (MIT licence), the only library. |
-| `server/` | The optional relay for Cloudflare Workers. |
 
 ## Add your own rule
 

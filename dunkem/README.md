@@ -9,21 +9,17 @@ A bumper car battle for up to 8 friends, on a giant biscuit floating in a cup of
 - **Dunked?** You float around the cup on a doughnut and flick sugar cubes at whoever is left.
 - **Computer players** fill empty seats, or play a whole match with you.
 
-## Put it online with GitHub Pages
+## Put it online
 
-1. Upload everything in this folder to a public GitHub repository.
-2. Open the repository's Settings, then Pages. Under "Branch" choose `main` and `/ (root)`, and save.
-3. After a minute or two the game is live at `https://<your-username>.github.io/<repository-name>/`.
-
-Any other static host works too. There is nothing to build. On your own computer, run `npx serve` in this folder.
+This game is one folder of the whole site and shares its connection code (`../shared/net.js`) and fonts with the others, so it goes online with the site: see the [main README](../README.md). On your own computer, run `npx wrangler dev` at the top of the repository.
 
 ## How players connect
 
-The person who starts a room is its host. Their browser runs the match and sends everyone the positions 20 times a second, straight over WebRTC. PeerJS's free public service only introduces the browsers to each other. If the host leaves, the next player takes over with the scores intact.
+The person who starts a room is its host. Their browser runs the match and sends everyone the positions 20 times a second, straight over WebRTC. If the host leaves, the next player takes over with the scores intact.
 
 Each guest's browser also runs the same physics a moment ahead with its own controls, so your car answers at once. When the host's version arrives, it rewinds, replays and eases away any difference (`sync.js`).
 
-Some strict networks block direct connections. The fix is the small relay in `server/`; set `relay` in `config.js` to use it. A fast game sends many more messages than a drawing game, so check your use against the limits of Cloudflare's free plan.
+Players first meet on the site's own room server, which works on any network, and move to a direct line when their browsers find one. `../shared/net.js` explains how.
 
 The host's browser decides everything, so a technical host could cheat. That is fine among friends. Public rooms with strangers would need `sim.js` and `game.js` to run on a server; they have no browser code, so they can move there as they are.
 
@@ -35,11 +31,9 @@ The host's browser decides everything, so a technical host could cheat. That is 
 | `game.js` | The rules: players, rounds, points, twists. |
 | `bots.js` | Computer players. |
 | `sync.js` | Hides network delay for guests. |
-| `net.js` | Connecting players: WebRTC, your own relay (WebSocket), or inside Claude. |
+| `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `art.js` | All the drawing, on one 2D canvas. |
 | `sound.js` | Sounds made in code. |
 | `main.js` | Menus, controls, the frame loop, and running the room as host. |
-| `config.js` | Settings: relay address, player limit. |
+| `config.js` | Settings: player limit. |
 | `test.js` | Plays 60 matches and simulates bad connections: `node test.js` |
-| `vendor/` | PeerJS 1.5.5 (MIT licence), the only library. |
-| `server/` | The optional relay for Cloudflare Workers. |

@@ -11,7 +11,7 @@ Ten-second fights in the neon rain for up to 6 friends. After every round time r
 
 ## Put it online
 
-There is nothing to build. Any static host works, such as Cloudflare Pages or GitHub Pages. On your own computer, run `npx serve` in this folder.
+This game is one folder of the whole site and shares its connection code (`../shared/net.js`) and fonts with the others, so it goes online with the site: see the [main README](../README.md). On your own computer, run `npx wrangler dev` at the top of the repository.
 
 ## How past selves work
 
@@ -21,11 +21,11 @@ A tape is about 1.5 KB, and everyone receives each one once. After that a past s
 
 ## How players connect
 
-The person who starts a room is its host. Their browser runs the match and sends everyone the positions 20 times a second, straight over WebRTC. PeerJS's free public service only introduces the browsers to each other. If the host leaves, the next player takes over with the scores and past selves intact.
+The person who starts a room is its host. Their browser runs the match and sends everyone the positions 20 times a second, straight over WebRTC. If the host leaves, the next player takes over with the scores and past selves intact.
 
 Each guest's browser also runs the same world a moment ahead with its own controls, so you move at once. When the host's version arrives, it rewinds, replays and eases away any difference (`sync.js`).
 
-Some strict networks block direct connections. The fix is the small relay in `server/`; set `relay` in `config.js` to use it.
+Players first meet on the site's own room server, which works on any network, and move to a direct line when their browsers find one. `../shared/net.js` explains how.
 
 The host's browser decides everything, so a technical host could cheat. That is fine among friends. Public rooms with strangers would need `sim.js` and `game.js` to run on a server; they have no browser code, so they can move there as they are.
 
@@ -37,13 +37,11 @@ The host's browser decides everything, so a technical host could cheat. That is 
 | `game.js` | The rules: players, rounds, points. `Game` is for everyone, `Alone` is fighting yourself. |
 | `bots.js` | Computer players, and the aiming help. |
 | `sync.js` | Hides network delay for guests. |
-| `net.js` | Connecting players: WebRTC, or your own relay (WebSocket). |
+| `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `umbrellas.js` | The eight umbrellas. |
 | `street.js` | The road, shops, signs and reflections, drawn once per street. |
 | `view.js` | Everything that moves, drawn on one 2D canvas. |
 | `sound.js` | Sounds and music made in code. Each round adds a part to the tune. |
 | `main.js` | Menus, controls, the frame loop, and running the room as host. |
-| `config.js` | Settings: relay address, player limit. |
+| `config.js` | Settings: player limit. |
 | `test.js` | Plays whole matches and simulates bad connections: `node test.js` |
-| `vendor/` | PeerJS 1.5.5 (MIT licence), the only library. |
-| `server/` | The optional relay for Cloudflare Workers. |
