@@ -1,3 +1,8 @@
+/* The fonts live on our own site, so no other company sees who is playing. */
+@font-face { font-family: 'Khand'; font-weight: 500; font-display: swap; src: url(../shared/fonts/khand-500.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Khand'; font-weight: 600; font-display: swap; src: url(../shared/fonts/khand-600.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Khand'; font-weight: 700; font-display: swap; src: url(../shared/fonts/khand-700.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Modak'; font-weight: 400; font-display: swap; src: url(../shared/fonts/modak.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root { color-scheme: light; --ink: #1c2350; --enamel: #123f9f; --stop: #cf1f2e; --hot: #ffd21f; --wall: #fbfaff; --pink: #ff2f8e; --type: Khand, "Arial Narrow", sans-serif; --title: Modak, "Arial Black", sans-serif; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }

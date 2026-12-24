@@ -6,8 +6,15 @@
 <meta name="claude:search" content="The Drowned Bells is a turn-based strategy game played in the browser against a computer opponent. Players command soldiers and boats on a 3D hex archipelago where the tide rises and falls every few rounds, flooding and exposing the ground, and race to claim sunken bells. It has a teal sea, chalk cliffs and small painted figures. Similar to a hex wargame, 4X-lite or tactics board game, with one or two computer rivals or two people sharing a screen. Each soldier is walked in third or first person, with a map view as an option. Short hands-on lessons and a practice match teach new players.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap">
+<link rel="preload" href="../shared/fonts/grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* The fonts live on our own site, so no other company sees who is playing. */
+@font-face { font-family: 'Alegreya Sans'; font-weight: 400; font-display: swap; src: url(../shared/fonts/alegreya-sans.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 500; font-display: swap; src: url(../shared/fonts/alegreya-sans-500.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700; font-display: swap; src: url(../shared/fonts/alegreya-sans-700.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 800; font-display: swap; src: url(../shared/fonts/alegreya-sans-800.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Grenze Gotisch'; font-weight: 500 700; font-display: swap; src: url(../shared/fonts/grenze-gotisch.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 :root{color-scheme:dark;--sea:#0a2c31;--sea2:#12434a;--line:#2b6067;--ink:#f4f8f1;--dim:#b4cfca;--me:#f2503b;--bell:#8fe0c4;--wet:#1746c4}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;background:#0f6f7d;color:var(--ink);font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif}

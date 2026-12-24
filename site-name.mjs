@@ -13,7 +13,7 @@ if (!name || /[<>"&]/.test(name)) {
 const oldName = JSON.parse(readFileSync('site.webmanifest', 'utf8')).name;
 const oldAddress = readFileSync('index.html', 'utf8').match(/rel="canonical" href="(.*?)\/"/)[1];
 
-for (const file of ['index.html', '404.html', 'site.webmanifest', 'README.md']) {
+for (const file of ['index.html', '404.html', 'privacy.html', 'site.webmanifest', 'README.md']) {
   let text = readFileSync(file, 'utf8').replaceAll(oldName, () => name);
   if (address) text = text.replaceAll(oldAddress, () => new URL(address).origin);
   writeFileSync(file, text);

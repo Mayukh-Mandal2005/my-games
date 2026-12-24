@@ -1,0 +1,15 @@
+# Sent by Cloudflare with every file.
+
+/*
+  # Only our own files may load or run here. wss: is for the live rooms, peerjs.com is their backup.
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' wss: https://0.peerjs.com; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+
+# These never change under the same name, so browsers may keep them.
+/shared/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/*/three.min.js
+  Cache-Control: public, max-age=604800

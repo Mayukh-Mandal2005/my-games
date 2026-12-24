@@ -19,7 +19,7 @@
 {
   const fail = code => Object.assign(new Error(code), { code });
   const within = (p, ms, code) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(fail(code)), ms))]);
-  const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];   // tells a browser its own public address
+  const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:53'] }];   // tells a browser its own public address
   const PIECE = 12000, DIRECT_TRY = 15000;
   let directFailed = -Infinity;   // when a direct line last broke; for a while after that we stay on the server
 
