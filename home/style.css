@@ -117,13 +117,6 @@ h2 { padding: 56px 0 20px; font-weight: 600; font-size: clamp(1.75rem, 4vw, 3rem
 .genres button[aria-pressed=true] { background: var(--ink); color: var(--button-text); }
 section:has(.games) { min-height: 100vh; min-height: 100svh; }
 
-/* What this browser played last */
-#recent ul { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin-bottom: 8px; }
-#recent a { display: grid; grid-template: auto auto / 56px auto; column-gap: 14px; align-items: center; min-height: 56px; }
-#recent img { grid-row: 1 / 3; width: 56px; height: 56px; border: 3px solid var(--c); border-radius: 50%; object-fit: cover; transition: border-radius .35s cubic-bezier(.3, 1.6, .5, 1); }
-#recent b { align-self: end; font-weight: 600; line-height: 1.25; }
-#recent span { align-self: start; font-size: .9375rem; line-height: 1.35; color: var(--soft); }
-
 .games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 52px 16px; }
 
 /* A card. --open goes from 0, a drop with eyes near the middle, to 1, the whole picture.
@@ -167,13 +160,11 @@ section:has(.games) { min-height: 100vh; min-height: 100svh; }
 .players { margin-top: 3px; font-size: .9375rem; line-height: 1.4; }
 .game:focus-visible { outline-offset: 8px; border-radius: 16px; }
 footer { display: flex; flex-wrap: wrap; gap: 4px 28px; max-width: 1680px; margin: 56px auto 0; }
-footer a, footer button, #forget { min-height: 44px; padding: 0; border: 0; line-height: 44px; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
+footer a, footer button { min-height: 44px; padding: 0; border: 0; line-height: 44px; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
 @media (hover: hover) {
   .game:hover .name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
   .genres button:hover { border-radius: 14px; }
-  #recent a:hover img { border-radius: 16px; }
-  #recent a:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-  footer a:hover, footer button:hover, #forget:hover { color: var(--ink); }
+  footer a:hover, footer button:hover { color: var(--ink); }
 }
 
 /* Opening a game */
@@ -184,7 +175,6 @@ footer a, footer button, #forget { min-height: 44px; padding: 0; border: 0; line
 }
 
 @media (min-width: 720px) {
-  #recent ul { display: flex; flex-wrap: wrap; gap: 12px 32px; }
   .games { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 28px; }
   .picture { --corner: 26px; }
   .name { font-size: 1.375rem; }
