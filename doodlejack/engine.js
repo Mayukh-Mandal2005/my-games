@@ -236,7 +236,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       if (knows(p)) return this.say(knows, { ...line, k: 'secret' });
       const a = plain(text), b = plain(this.word.word);
       if (a !== b) {
-        this.say(null, line); this.onheard?.(text);
+        this.say(null, line); this.onheard?.(text, p);
         if (b.length > 3 && a.length > 2 && distance(a, b) === 1) this.say(q => q === p, { k: 'close', text: `“${text}” is so close!` });
         return;
       }
@@ -275,7 +275,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       for (const p of this.players) { p.score += p.delta; if (!this.fake) p.ink = Math.min(9, p.ink + 1); }
       this.pranksHere = 0; this.prank = null; this.why = why; this.phase = 'reveal'; this.time(T.reveal);
       this.last = { did: this.did, word: this.word.word, by, byId: this.turn, fake: !!this.fake, got, log: this.log, react: {} };
-      if (this.log.length) this.gallery.push(this.last);
+      if (this.log.length) this.gallery.push(this.get(this.turn)?.bot && !this.fake ? { ...this.last, react: this.last.react, log: DJ.whole(this.log) } : this.last);
       this.change();
     }
 

@@ -17,6 +17,12 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     return out;
   };
 
+  // A computer player may be cut off just after starting its drawing again. Keeps the last one that was nearly whole.
+  DJ.whole = log => {
+    const parts = [[]]; for (const o of log) if (o.k === 'x') parts.push([]); else parts.at(-1).push(o);
+    const most = Math.max(...parts.map(p => p.length)); return parts.filter(p => p.length >= most * 0.7).at(-1);
+  };
+
   DJ.Ink = class {
     constructor(canvas) {
       canvas.width = W; canvas.height = H;

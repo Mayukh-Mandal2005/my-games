@@ -69,6 +69,28 @@ test('alone with computer players: one of them draws first, and the clock jumps 
   const h = make(), a = h.add({ name: 'A' }), b = h.add({ name: 'B' }); h.add({ name: 'C' }); h.start(); h.pick(0);
   assert.equal(h.turn, a.id); h.handle(b.id, { t: 'say', text: h.word.word }); assert(h.end - clock > 70000, 'people are never hurried');
 });
+// A computer artist draws `word` while two people guess wrong every `every` ms. `each` runs on every tick.
+const watchArtist = (word, every, each = () => {}) => {
+  const g = make(), [a, b] = ['A', 'B'].map(name => g.add({ name })); DJ.addBot(g); const bots = new DJ.Bots(g), bot = g.players[2];
+  g.cfg.rounds = 1; g.start(); g.turn = bot.id; g.choices = [DJ.words.find(w => w.word === word)]; g.pick(0); const start = clock, did = g.did; let steps = 0, last = clock, idle = 0;
+  while (g.phase === 'draw' && g.did === did) {
+    run(g, 100, bots); if (every && (clock - start) % every === 0) g.handle(a.id, { t: 'say', text: 'monster' }); each(g, a, clock - start);
+    if (g.log.length !== steps) { idle = Math.max(idle, clock - last); steps = g.log.length; last = clock; }
+  }
+  return { log: g.log, idle: Math.max(idle, clock - last), said: box[a.id].filter(m => m.t === 'chat' && m.by === bot.id).map(m => m.text), kept: g.gallery.at(-1).log };
+};
+test('a computer artist never just sits there: when nobody gets it, it draws the word another way', () => {
+  const words = [...Object.keys(DJ.sketches).filter((_, i) => i % 13 === 0), 'beard', 'rocket', 'dice', 'kite', 'ghost', 'balloon'];
+  for (const word of words) {
+    const r = watchArtist(word, 6000); assert(DJ.ways(word).length > 1, word); assert(r.log.some(o => o.k === 'x'), word + ' was never drawn again'); assert(r.idle < 12000, word + ' stopped for ' + r.idle);
+    assert(!r.said.some(t => ` ${t.replace(/[^\p{L}]+/gu, ' ')} `.includes(` ${word} `)), 'the artist gave the word away'); assert(r.said.length > 1); assert(r.kept.every(o => o.k !== 'x'));
+  }
+});
+test('pranks work on a computer artist, which then starts over', () => {
+  const pull = k => { let hit = 0; const r = watchArtist('beard', 0, (g, a, t) => { if (t === 3000) { a.ink = 9; g.handle(a.id, { t: 'prank', k }); hit = g.log.length; } }); return { ...r, after: r.log.slice(hit, r.log.findIndex(o => o.k === 'x')) }; };
+  assert(pull('marker').after.some(o => o.w === 120)); assert(pull('flip').log.some(o => o.k === 'x'));
+  assert(new Set(pull('colour').log.map(o => o.c)).size > 1);
+});
 test('pranks: cost ink, one at a time, never on your own drawing', () => {
   const g = make(), [a, b, c] = ['A', 'B', 'C'].map(name => g.add({ name }));
   g.start(); g.pick(0);
