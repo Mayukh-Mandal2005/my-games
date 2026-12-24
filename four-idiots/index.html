@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Some hosts (Vercel) open this folder without the last slash, which would break every link below. -->
+<script>if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Four Idiots, One Body</title>
+<meta name="description" content="Each friend moves one arm or leg of the same man. Try to get him through the day. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#cfc9f7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%231b1842' stroke-width='7' stroke-linejoin='round'%3E%3Cpath d='M50 50V6L94 50Z' fill='%23ffb81c'/%3E%3Cpath d='M50 50H94L50 94Z' fill='%233467ea'/%3E%3Cpath d='M50 50V94L6 50Z' fill='%2312a45c'/%3E%3Cpath d='M50 50H6L50 6Z' fill='%23ee4433'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Modak&family=Mukta:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The game: one man with four differently coloured limbs"></canvas>
+<div id="app" data-screen="home">
+
+  <header>
+    <button id="leave" class="chip" type="button">Leave</button>
+    <div id="job"><b id="jobName"></b><span id="clock"></span></div>
+    <button id="mute" class="chip" type="button" aria-pressed="false">Sound on</button>
+  </header>
+
+  <main id="home">
+    <h1>Four idiots, one body</h1>
+    <form id="enter" class="label">
+      <p>Each friend moves one arm or leg of the same man. Get him through the day.</p>
+      <label for="name" class="hide">Your name</label>
+      <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
+      <button id="join" class="big hot" type="button" hidden></button>
+      <button id="open" class="big hot" type="button">Play with friends</button>
+      <button id="solo" class="big" type="submit">Play alone, all four limbs</button>
+      <div class="or"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="go" class="big" type="button">Join</button></div>
+      <p id="note" role="status"></p>
+    </form>
+    <div class="hole"></div>
+  </main>
+
+  <main id="lobby">
+    <section class="label">
+      <h2>Room <span id="codeBig"></span></h2>
+      <p id="inviteText">Send the link. It opens straight into this room.</p>
+      <div class="row" id="inviteRow"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="big" type="button">Share</button></div>
+      <ul id="crowd"></ul>
+      <button id="addBot" class="chip" type="button">Add a computer idiot</button>
+      <button id="start" class="big hot" type="button">Start the day</button>
+      <p id="startNote"></p>
+    </section>
+    <div class="hole"></div>
+  </main>
+
+  <main id="game"><div class="hole"></div></main>
+
+  <main id="end">
+    <section class="label">
+      <h2 id="verdict"></h2>
+      <p id="sum"></p>
+      <ol id="day"></ol>
+      <ol id="table"></ol>
+      <div class="row"><button id="again" class="big hot" type="button">Another day</button><button id="toLobby" class="big" type="button">Back to the room</button></div>
+      <p id="endNote"></p>
+    </section>
+    <div class="hole"></div>
+  </main>
+
+  <div id="card" role="status"></div>
+  <div id="stamp" role="status"></div>
+  <div id="result" class="label"><h2 id="resTitle"></h2><div id="stars"></div><p id="resText"></p><button id="next" class="big hot" type="button">Next</button></div>
+  <p id="hint"></p>
+  <div id="shouts" role="group" aria-label="Shout to the others"></div>
+  <div id="lost" role="alert"><div class="label"><h2>Reconnecting</h2><p>Finding the room again. This can take a few seconds.</p></div></div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="sim.js"></script>
+<script src="bots.js"></script>
+<script src="game.js"></script>
+<script src="sync.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="view.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
