@@ -192,7 +192,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
 
     // The whole tower at the edge of the screen: every body is one coloured line.
     map(s, vw, vh, d) {
-      const { g } = this, small = this.w < 700, wide = (small ? 10 : 34) * d, tall = Math.min(vh * (small ? .42 : .62), s.tower.height * 5 * d);
+      const { g } = this, small = this.w < 700 || this.h < 480, wide = (small ? 10 : 34) * d, tall = Math.min(vh * (small ? .42 : .62), s.tower.height * 5 * d);
       const x = vw - wide - (small ? 5 : 26) * d, y1 = small ? 74 * d + tall : (vh + tall) / 2, unit = tall / s.tower.height;
       if (s.home && small) return;
       g.fillStyle = '#1b123038'; g.beginPath(); g.roundRect(x - 3 * d, y1 - tall - 3 * d, wide + 6 * d, tall + 6 * d, 6 * d); g.fill();

@@ -9,7 +9,8 @@ import '../trail.js';
 import '../host.js';
 import { DurableObject } from 'cloudflare:workers';
 
-const KEEP_DAYS = 14, PER_PERSON = 6;
+const KEEP_DAYS = 14;
+const PER_ADDRESS = 60;   // a whole college or mobile network can share one internet address, so this only stops floods
 const hash = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('');
 
 // A connection as host.js wants it. Who it is lives in the socket's attachment, because the
@@ -43,7 +44,7 @@ export class Tower extends DurableObject {
 
   fetch(request) {
     const from = request.headers.get('CF-Connecting-IP') ?? 'local';
-    if (this.ctx.getWebSockets(from).length >= PER_PERSON) return new Response('Too many tabs open', { status: 429 });
+    if (this.ctx.getWebSockets(from).length >= PER_ADDRESS) return new Response('Too many tabs open', { status: 429 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [from]);
     server.serializeAttachment({ key: crypto.randomUUID().slice(0, 8) });
