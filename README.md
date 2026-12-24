@@ -1,4 +1,4 @@
-# Peak Games
+# Game Over Bhai
 
 Free browser games. There is nothing to build: the games are plain files, and a small Cloudflare server in `server/` runs the live parts.
 
