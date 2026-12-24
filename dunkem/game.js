@@ -50,7 +50,8 @@ var DK = globalThis.DK || (globalThis.DK = {});
     freed() { for (const p of this.players) if (p.on && !this.car(p.id)) this.enter(p); for (const c of this.w.cars) if (c.out) DK.land(this.w, c); this.dirty = true; }
     tick() {
       const w = this.w;
-      for (const p of this.players) if (p.bot && p.on) { const c = this.car(p.id); if (c) DK.think(w, c, this.minds[p.id] ||= {}, this.round < 2); }
+      const spare = this.round === 1 && !DK.free(w) && w.age < 420 ? this.players.filter(p => !p.bot).map(p => p.id) : []; // the first seven seconds
+      for (const p of this.players) if (p.bot && p.on) { const c = this.car(p.id); if (c) DK.think(w, c, this.minds[p.id] ||= {}, this.round < 2, spare); }
       const from = w.n, was = w.ph; DK.step(w, true, this.stepOn);
       if (w.ph !== was) this.dirty = true;
       if (!DK.free(w)) for (const [n, k, a, b] of w.ev) if (n >= from && k === 'out' && b && this.get(b)) { this.get(b).pts++; this.get(b).dunks++; this.dirty = true; }

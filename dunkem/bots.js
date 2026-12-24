@@ -2,7 +2,8 @@
 var DK = globalThis.DK || (globalThis.DK = {});
 {
   const { hypot, atan2, cos, sin, random, abs } = Math;
-  DK.think = (w, c, mind, gentle) => {
+  // `spare`: people the computers leave alone for now, so a new player can find the controls.
+  DK.think = (w, c, mind, gentle, spare = []) => {
     if ((w.t + c.id * 3) % 7) return; // about nine decisions a second, like a person's reactions
     const go = (x, y, f = 1) => { const d = hypot(x, y) || 1; c.ix = x / d * f; c.iy = y / d * f; };
     c.rm = 0;
@@ -18,9 +19,11 @@ var DK = globalThis.DK || (globalThis.DK = {});
     }
     const near = w.items.map(q => [hypot(q.x - c.x, q.y - c.y), q]).filter(q => q[0] < 260 && DK.onBiscuit(w, q[1].x, q[1].y, 30, true)).sort((a, b) => a[0] - b[0])[0];
     if (near) return go(near[1].x - c.x, near[1].y - c.y);
+    const shy = spare.length && w.cars.find(q => spare.includes(q.id) && !q.out && hypot(q.x - c.x, q.y - c.y) < 190);
+    if (shy) { const s = shy.x * c.y - shy.y * c.x > 0 ? 1 : -1; return go((c.x - shy.x) * .6 - c.y * s, (c.y - shy.y) * .6 + c.x * s, .7); } // around them, not through them
     // Go for whoever is close, and rather someone who is near an edge.
-    let prey = w.cars.find(q => q.id === mind.prey && !q.out && !q.jm);
-    if (!prey || random() < .06) prey = w.cars.filter(q => q !== c && !q.out).sort((a, b) => score(a) - score(b))[0];
+    let prey = w.cars.find(q => q.id === mind.prey && !q.out && !q.jm && !spare.includes(q.id));
+    if (!prey || random() < .06) prey = w.cars.filter(q => q !== c && !q.out && !spare.includes(q.id)).sort((a, b) => score(a) - score(b))[0];
     function score(q) { return hypot(q.x - c.x, q.y - c.y) - hypot(q.x, q.y) * .5 + (q.big && !c.big ? 400 : 0) + random() * 160; }
     if (!prey) return go(-c.x, -c.y, .4);
     mind.prey = prey.id;

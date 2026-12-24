@@ -137,7 +137,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       g.fillStyle = f; g.fillRect(s.l, H, s.w, s.b - H + 20);
       const strip = (x1, x2, c, z1 = 6, z2 = -.6) => this.shape([at(x1, z1), at(x2, z1), at(x2, z2), at(x1, z2)].map(q => q.slice(0, 2)), c); const end = R.from + R.lane * R.lanes;
       strip(-900, R.from, '#ffdccf'); strip(end, end + 900, '#ffdccf'); strip(R.from - 12, R.from, d); strip(end, end + 12, d);
-      w.s.cars.forEach((c, i) => { if (c.k && c.z > 0 && c.z < .55 && !(c.stop && c.stop < 150)) { g.globalAlpha = .28; strip(R.from + R.lane * i + 6, R.from + R.lane * (i + 1) - 6, '#fff2c4', c.z); g.globalAlpha = 1; } });
+      w.s.cars.forEach((c, i) => { if (c.k && c.z > 0 && c.z < .55 && !(c.stop && c.stop < FI.patience(w) - 60)) { g.globalAlpha = .28; strip(R.from + R.lane * i + 6, R.from + R.lane * (i + 1) - 6, '#fff2c4', c.z); g.globalAlpha = 1; } });
       for (let i = 1; i < R.lanes; i++) for (let z = 5; z > -.5; z -= z > 1 ? .5 : .16) { const x = R.from + R.lane * i; strip(x - 4, x + 4, PAPER, z, z - (z > 1 ? .25 : .08)); }
       for (let k = 0; k < R.lanes * 4; k++) strip(R.from + k * 47.5 + 8, R.from + k * 47.5 + 38, 'rgba(255,250,240,.5)', .045, -.06); // the zebra crossing nobody respects
       const ride = (c, i) => { const [x, y, k] = at(R.from + R.lane * (i + .5), c.z); g.save(); g.translate(x, y); g.scale(k, k); g.globalAlpha = c.z < 0 ? max(0, 1 + c.z * 3) : 1; this.ride(c.k % 10, c); g.restore(); g.globalAlpha = 1; };
@@ -151,7 +151,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       if (k === 3) { for (const s of [-1, 1]) this.box(s * 62 - 12, -26, 24, 26, INK, null, 5); this.shape([[-58, -72], [-42, -124], [42, -124], [58, -72]], l, INK, 6); this.box(-80, -76, 160, 58, d, INK, 14, 6); lamp(-56, -50); lamp(56, -50); this.box(-30, -56, 60, 18, INK, null, 5); }
       if (k === 4) { for (const s of [-1, 1]) this.box(s * 64 - 13, -28, 26, 28, INK, null, 5); this.box(-86, -270, 172, 250, m, INK, 14, 6); this.box(-72, -224, 144, 88, l, INK, 8, 5); this.box(-60, -260, 120, 28, INK, null, 5); this.text('Not stopping', 0, -239, 19, '#fff3b8'); lamp(-60, -60, 12); lamp(60, -60, 12); this.box(-34, -76, 68, 32, d, INK, 5, 5); this.oval(-34, -164, 17, 18, SKIN, INK, 4); }
       if (k === 5) { for (const s of [-1, 1]) this.box(s * 26 - 8, -46, 16, 46, l, INK, 5, 5); this.oval(0, -84, 50, 48, PAPER, INK, 6); this.oval(-22, -106, 18, 14, d); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 18, -150); g.quadraticCurveTo(s * 46, -158, s * 38, -186); g.strokeStyle = INK; g.lineWidth = 10; g.stroke(); this.oval(s * 40, -134, 16, 8, m, INK, 4, s * .3); } this.box(-26, -158, 52, 78, PAPER, INK, 22, 5); this.oval(0, -92, 25, 16, m, INK, 5); for (const s of [-1, 1]) { this.oval(s * 9, -92, 3, 4, INK); this.oval(s * 13, -128, 4.5, 5.5, INK); } this.oval(0, -150, 5, 5, d); }
-      if (c.stop && c.stop < 211 && c.k < 10) { const z = sin(this.time * 9) * 4; this.text(c.stop > 130 ? 'Hurry up!' : 'Okay, okay', 0, [0, -210, -200, -146][k] + z, 27, PAPER, INK, 8); }
+      if (c.stop && c.stop <= FI.patience(this.w) && c.k < 10) { const z = sin(this.time * 9) * 4; this.text(c.stop > FI.patience(this.w) - 80 ? 'Hurry up!' : 'Okay, okay', 0, [0, -210, -200, -146][k] + z, 27, PAPER, INK, 8); }
     }
     chai(w, b, man) {
       const [, t, d, f] = PLACES.chai, s = this.see, g = this.g, T = this.time; this.halftone(t, s.l, -300, s.w, 300);

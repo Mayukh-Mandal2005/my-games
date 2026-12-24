@@ -193,6 +193,8 @@ var NR = globalThis.NR || (globalThis.NR = {});
         g.beginPath(); g.moveTo(left, low); for (let x = max(left, -900); x <= min(right, 2500) + 40; x += 40) g.lineTo(x, level + sin(x * .013 + t * 2.4) * 6 + sin(x * .031 - t * 1.7) * 4); g.lineTo(right, low); g.closePath(); g.fillStyle = '#ff4d9ccc'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffffffd0'; g.stroke();
       }
       if (dark) this.night(g, w, o, world); this.labels(g, w, o);
+      // Beside a menu the terrace slides along with you, so its wall is painted again where the menu ends.
+      const edge = o.hole.x - 12; if (edge > 60 && this.ox < edge) { g.setTransform(this.d, 0, 0, this.d, 0, 0); const tall = innerHeight; g.fillStyle = '#fbfaff'; g.fillRect(0, 0, edge, tall); g.fillStyle = SHADE; g.fillRect(edge - 5, 0, 5, tall); line(g, 3, INK, [edge, 0], [edge, tall]); }
     }
 
     person(g, { c, x, y }, w, o, dt) {

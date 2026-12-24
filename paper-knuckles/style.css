@@ -94,3 +94,7 @@ input { background: #fff; border: 3px solid var(--ink); border-radius: 5px; padd
   .line li, .line.many li { width: 14vw; } .line li.first { width: 20vw; } #card { padding-top: 48px; gap: 4px; } #home { grid-template-rows: auto; grid-template-columns: 1fr 1fr; } .ring { order: 0; } .front h1 { font-size: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+@media (max-width: 760px) and (max-height: 620px) { /* short phones: Ready stays on screen while drawing */
+  #draw { gap: 6px; padding-bottom: 8px; } .kit { gap: 5px; } #pens button { padding: 3px 1px; font-size: 13px; letter-spacing: -.02em; } #pens i { height: 14px; } .inkbar { height: 22px; } #inkText { line-height: 22px; } #ready { min-height: 44px; padding-block: 8px; }
+}

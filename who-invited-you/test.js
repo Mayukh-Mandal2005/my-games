@@ -37,10 +37,10 @@ for (const a of [...WY.SPOTS, WY.GATE, WY.FLOOR]) for (const b of [...WY.SPOTS, 
 // Whole games.
 const tot = { rounds: 0, crew: 0, caught: 0, away: 0, pranks: 0, wrong: 0, why: {} };
 for (let n = 0; n < 60; n++) {
-  const x = make(); for (let i = 0; i < 3 + n % 6; i++) WY.addBot(x.g); x.g.host = x.g.players[0].id; x.g.cfg.crowd = [30, 45, 60][n % 3]; x.g.start(); let last = 0;
-  run(x, 15e5, () => { if (x.g.phase === 'over') T += 1e7; if (x.g.phase === 'reveal' && last !== x.g.round) { last = x.g.round; tot.rounds++; tot.crew += x.g.crew; tot.why[x.g.why] = (tot.why[x.g.why] || 0) + 1; } });
+  const x = make(); for (let i = 0; i < 3 + n % 6; i++) WY.addBot(x.g); x.g.host = x.g.players[0].id; x.g.cfg.crowd = [30, 45, 60][n % 3]; x.g.start(); let last = 0, shown = 0;
+  run(x, 15e5, () => { if (x.g.phase === 'over') T += 1e7; if (x.g.phase === 'reveal' && last !== x.g.round) { last = x.g.round; tot.rounds++; tot.crew += x.g.crew; for (const p of x.g.view(x.g.host).players) shown += p.pranks; tot.why[x.g.why] = (tot.why[x.g.why] || 0) + 1; } });
   assert(x.g.phase === 'over', 'game never ended: ' + x.g.phase);
-  for (const p of x.g.players) { tot.caught += p.tally.caught; tot.away += p.tally.away; tot.pranks += p.tally.pranks; tot.wrong += p.tally.wrong; }
+  assert.equal(shown, x.g.players.reduce((n, p) => n + p.tally.pranks, 0), 'the results show every prank'); for (const p of x.g.players) { tot.caught += p.tally.caught; tot.away += p.tally.away; tot.pranks += p.tally.pranks; tot.wrong += p.tally.wrong; }
 }
 const pc = n => Math.round(n * 100 / tot.crew) + '%';
 console.log(`${tot.rounds} rounds played. Crashers caught ${pc(tot.caught)}, got away ${pc(tot.away)}, ${(tot.pranks / tot.crew).toFixed(1)} of 4 pranks each. Wrong accusations: ${(tot.wrong / tot.rounds).toFixed(1)} a round. Endings:`, tot.why);

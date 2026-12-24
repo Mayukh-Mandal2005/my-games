@@ -87,7 +87,7 @@ h1 { font-size: clamp(56px, 5.6vw, 74px); -webkit-text-stroke-width: 16px; text-
   #scores { order: 5; flex: 1 0 100%; gap: 4px; } #round { flex: 1; text-align: center; } #scores li { font-size: 16px; padding-right: 8px; } #scores .face { width: 26px !important; height: 26px !important; } #scores li:not(.me) { gap: 3px; }
   #scores:empty { display: none; } #game { padding-bottom: 150px; } #feed { top: auto; bottom: calc(24px + env(safe-area-inset-bottom)); left: 12px; } #big { top: 17%; }
   #table li { padding-block: 1px; margin-bottom: 4px; } #end .row .big { font-size: 16px; padding-inline: 8px; }
-  .touch[data-screen=lobby] #ram { display: none; } #codeBig { font-size: 38px; } .big { min-height: 52px; font-size: 18px; } #hint { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .touch[data-screen=lobby] #ram { display: none; } #codeBig { font-size: 38px; } .big { min-height: 52px; font-size: 18px; } #hint { bottom: calc(188px + env(safe-area-inset-bottom)); }
   [data-screen=home] header { justify-content: flex-end; } [data-screen=home] #round, [data-screen=lobby] #scores, [data-screen=end] #scores { display: none; }
 }
 @media (max-height: 480px) and (orientation: landscape) {

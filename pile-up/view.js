@@ -192,16 +192,16 @@ var PU = globalThis.PU || (globalThis.PU = {});
 
     // The whole tower at the edge of the screen: every body is one coloured line.
     map(s, vw, vh, d) {
-      const { g } = this, small = this.w < 700, wide = (small ? 16 : 34) * d, tall = Math.min(vh * (small ? .42 : .62), s.tower.height * 5 * d);
-      const x = vw - wide - (small ? 10 : 26) * d, y1 = small ? 74 * d + tall : (vh + tall) / 2, unit = tall / s.tower.height;
+      const { g } = this, small = this.w < 700, wide = (small ? 10 : 34) * d, tall = Math.min(vh * (small ? .42 : .62), s.tower.height * 5 * d);
+      const x = vw - wide - (small ? 5 : 26) * d, y1 = small ? 74 * d + tall : (vh + tall) / 2, unit = tall / s.tower.height;
       if (s.home && small) return;
       g.fillStyle = '#1b123038'; g.beginPath(); g.roundRect(x - 3 * d, y1 - tall - 3 * d, wide + 6 * d, tall + 6 * d, 6 * d); g.fill();
       s.piles.forEach((pile, r) => {
         const base = y1 - r * H * unit; g.fillStyle = r <= s.open ? '#ffffffb0' : '#ffffff40'; g.fillRect(x, base - H * unit + d, wide, H * unit - d);
-        for (const b of pile) { g.fillStyle = LOOKS[b.look]; g.fillRect(x + (b.x - .8) / W * wide, y1 - b.y * unit - 2 * d, wide * .12, 2 * d); }
+        for (const b of pile) { g.fillStyle = LOOKS[b.look]; g.fillRect(x + (b.x - .8) / W * wide, y1 - b.y * unit - 2 * d, Math.max(wide * .12, 2 * d), 2 * d); }
       });
       g.fillStyle = INK; const mark = (y, r) => { g.beginPath(); g.moveTo(x - 4 * d, y1 - y * unit); g.lineTo(x - 4 * d - r, y1 - y * unit - r * .7); g.lineTo(x - 4 * d - r, y1 - y * unit + r * .7); g.fill(); };
-      if (s.me) mark(s.me.y + .5, 9 * d);
+      if (s.me) mark(s.me.y + .5, (small ? 6 : 9) * d);
       const f = s.tops[0]; g.fillStyle = f ? LOOKS[f.look] : '#fff'; g.fillRect(x + wide / 2, y1 - tall - 17 * d, 2 * d, 14 * d); g.fillRect(x + wide / 2, y1 - tall - 17 * d, 10 * d, 7 * d);
     }
   }

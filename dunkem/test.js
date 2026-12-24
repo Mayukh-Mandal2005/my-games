@@ -44,4 +44,9 @@ for (const [lag, jitter] of [[25, 5], [60, 20], [120, 40]]) {
   console.log(`${lag} ms each way: own car ${(sum / n).toFixed(1)} units off on average (a car is 68 wide), ${jump} visible jumps in a minute`);
   assert(sum / n < 40); assert(jump < 12);
 }
+// ---- a new player reading the hint: left alone at the start of round 1 ----
+{
+  let early = 0; for (let m = 0; m < 60; m++) { const g = new DK.Game(() => {}), me = g.add({ name: 'New', k: 0 }).id; for (let i = 0; i < 4; i++) g.add({ bot: true }); g.start(); while (g.w.ph === 'ready' || g.w.ph === 'play' && g.w.age < 360) g.tick(); if (g.car(me).out) early++; }
+  console.log(`standing still, out in the first six seconds: ${early} of 60`); assert(early < 9);
+}
 console.log('all good');

@@ -335,6 +335,7 @@
   function finish() {
     const s = view, top = [...s.players].sort((a, b) => b.score - a.score), boss = s.host === me;
     $('podium').replaceChildren(...[1, 0, 2].filter(i => top[i]).map(i => el('div', { className: 'p' + (i + 1) }, pic(top[i]), top[i].name, el('div', { className: 'step' }, String(top[i].score)))));
+    $('rest').replaceChildren(...top.slice(3).map((p, i) => el('li', {}, `${i + 4}.`, pic(p), `${p.name}, ${p.score}`)));
     $('awards').hidden = !s.awards.length; $('awards').replaceChildren(...s.awards.map(a => el('div', {}, el('b', {}, a.name), `${a.who}, ${a.what}`)));
     gallery(); $('again').hidden = !boss || top.filter(p => p.on).length < 2; $('toLobby').hidden = !boss; $('toLobby').textContent = solo ? 'Change the settings' : 'Back to the room';
   }

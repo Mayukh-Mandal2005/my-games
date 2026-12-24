@@ -33,7 +33,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       const j = FI.joint(w, i); if (i === 1 && hypot(c[0] - j.x, c[1] - j.y) < 125) return pull(w, i, m, c[0], c[1], 6); return OFF;
     },
     road(w, i, m) {
-      const x = FI.at(w, 0).x, R = FI.ROAD, coming = k => { const c = w.s.cars[k]; return !!c && !!c.k && c.z > -.1 && !(c.stop && c.stop < 110); };
+      const x = FI.at(w, 0).x, R = FI.ROAD, coming = k => { const c = w.s.cars[k]; return !!c && !!c.k && c.z > -.1 && !(c.stop && c.stop < FI.patience(w) - 100); };
       if (FI.isLeg(i)) return walk(w, i, m, R.end, to => { const k = Math.floor((to + 60 - R.from) / R.lane), now = Math.floor((x + 40 - R.from) / R.lane); return k !== now && k >= 0 && coming(k); });
       const k = Math.floor((x + 100 - R.from) / R.lane), c = w.s.cars[k]; // whoever is nearer raises a hand
       if (i === 1 && c && c.k && c.k < 4 && c.z > .1) { const h = FI.at(w, 1); return pull(w, i, m, h.x + 40, h.y - 84, 7); } return m.on ? rest(m, w) : OFF;

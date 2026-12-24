@@ -24,6 +24,8 @@ var FI = globalThis.FI || (globalThis.FI = {});
     { id: 'dance', name: 'Survive the wedding dance', tip: 'Put your hand or foot on its ring before it closes.', secs: 999 },
   ];
   const ROAD = { from: 130, lane: 190, lanes: 4, end: 130 + 190 * 4 + 90 };
+  // One person has one mouse, so alone the hand must come down before a foot can move: drivers wait longer and come less often.
+  const patience = w => w.n === 1 ? 480 : 210;
   const CLOCKS = [[640, -262], [560, -150], [700, -296]], CLIMB_TOP = 860, LEDGE = 430;
   const CHAI_END = 1060, TRAY = 74;
   // Things on the floor that a foot must not land on: [middle, half width, height].
@@ -242,11 +244,11 @@ var FI = globalThis.FI || (globalThis.FI = {});
         if (c.k) {
           const stops = c.k < 4;
           if (stops && up && !c.stop && c.z > .12 && c.z < .62) { c.stop = 1; event(w, 'brake', i); }
-          if (c.stop && c.z < .3) { if (++c.stop > 210) { c.stop = 0; c.k += 10; event(w, 'horn', i, c.k % 10); } }
+          if (c.stop && c.z < .3) { if (++c.stop > patience(w)) { c.stop = 0; c.k += 10; event(w, 'horn', i, c.k % 10); } }
           else { const was = c.z; c.z -= (c.k % 10 === 5 ? .0052 : c.k % 10 === 4 ? .0085 : .0075) * (c.stop ? .6 : 1); if (was > 0 && c.z <= 0 && inside && !w.limp) { w.safe = 0; fall(w, slowLeg(w), 'hit', px < x ? -9 : -6, -12); } }
           if (c.z < -.35) { c.k = 0; c.stop = 0; c.wait = 0; }
-        } else if (real && --c.wait <= 0) { c.k = 1 + Math.floor(Math.random() * 5); c.z = 1; c.wait = 0; c.stop = 0; c.gap = 0; event(w, 'horn', i, c.k); }
-        if (!c.k && c.wait <= 0 && real) c.wait = 50 + Math.random() * 130;
+        } else if (real && --c.wait <= 0) { c.k = 1 + Math.floor(Math.random() * (w.n === 1 && Math.random() < .7 ? 3 : 5)); c.z = 1; c.wait = 0; c.stop = 0; c.gap = 0; event(w, 'horn', i, c.k); }
+        if (!c.k && c.wait <= 0 && real) c.wait = (50 + Math.random() * 130) * (w.n === 1 ? 2 : 1);
       });
       if (real && !w.limp && px > ROAD.end - 60 && w.lim[2].at && w.lim[3].at && min(w.b[X(5)], w.b[X(6)]) > ROAD.from + ROAD.lane * ROAD.lanes) finish(w, speedStars(w));
     },
@@ -276,6 +278,6 @@ var FI = globalThis.FI || (globalThis.FI = {});
   const pack = w => JSON.stringify(w, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * (abs(v) < 3 ? 1e4 : 100)) / (abs(v) < 3 ? 1e4 : 100) : v);
   const unpack = s => JSON.parse(s);
 
-  Object.assign(FI, { JOBS, ROAD, CLOCKS, CLIMB_TOP, LEDGE, CHAI_END, TRAY, PETS, POSES, TORSO, NECK, ARM, LEG, BEAT, REST, clamp, ground, holds, newWorld, startJob, stand, step, joint, at, reach, tilt, raised, pack, unpack, event, isLeg, side, petAt });
+  Object.assign(FI, { JOBS, ROAD, patience, CLOCKS, CLIMB_TOP, LEDGE, CHAI_END, TRAY, PETS, POSES, TORSO, NECK, ARM, LEG, BEAT, REST, clamp, ground, holds, newWorld, startJob, stand, step, joint, at, reach, tilt, raised, pack, unpack, event, isLeg, side, petAt });
 }
 if (typeof module !== 'undefined') module.exports = FI;

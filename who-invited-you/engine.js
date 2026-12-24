@@ -83,9 +83,9 @@ var WY = globalThis.WY || (globalThis.WY = {});
         this.chars.push(this.body(x, y, true)); this.looks.push(outfits[i % outfits.length]);
       }
       shuffle(this.looks); const seats = shuffle([...Array(n).keys()]);
-      crashers.forEach((p, i) => { Object.assign(p, { role: 'crasher', st: '', delta: 0, cid: seats[i] }); this.chars[p.cid].npc = false; p.tasks = shuffle([...SPOTS.keys()]).slice(0, 4).map(s => ({ s, done: false })); p.at = -1; p.dancing = 0; });
-      hs.forEach((id, i) => { const p = this.get(id); Object.assign(p, { role: 'aunty', st: '', delta: 0, tasks: [] }); this.special(p, 900 + (i - (hs.length - 1) / 2) * 90, 470, 'aunty'); });
-      for (const p of this.players) if (!p.on) Object.assign(p, { role: 'cousin', cid: -1, tasks: [], delta: 0, st: '' });
+      crashers.forEach((p, i) => { Object.assign(p, { role: 'crasher', st: '', delta: 0, did: 0, cid: seats[i] }); this.chars[p.cid].npc = false; p.tasks = shuffle([...SPOTS.keys()]).slice(0, 4).map(s => ({ s, done: false })); p.at = -1; p.dancing = 0; });
+      hs.forEach((id, i) => { const p = this.get(id); Object.assign(p, { role: 'aunty', st: '', delta: 0, did: 0, tasks: [] }); this.special(p, 900 + (i - (hs.length - 1) / 2) * 90, 470, 'aunty'); });
+      for (const p of this.players) if (!p.on) Object.assign(p, { role: 'cousin', cid: -1, tasks: [], delta: 0, did: 0, st: '' });
       this.crew = crashers.length; this.phase = 'ready'; this.time(7500); this.nextEv = now + 7500 + rnd(14000, 19000); this.change();
     }
     body(x, y, npc) { return { x, y, q: [], d: -1, npc, left: Math.random() < .5, moving: false, dance: false, gone: false, stun: false, wait: this.now() + rnd(0, 7000), hush: 0 }; }
@@ -193,7 +193,7 @@ var WY = globalThis.WY || (globalThis.WY = {});
         const t = c.moving ? -1 : p.tasks.findIndex(t => !t.done && at(c, SPOTS[t.s]));
         if (t !== p.at) { p.at = t; p.since = now; this.send(p.id, { t: 'do', s: t < 0 ? -1 : p.tasks[t].s, ms: HOLD }); }
         if (t >= 0 && now - p.since >= HOLD) {
-          const s = p.tasks[t].s; p.tasks[t].done = true; p.at = -1; p.score += 100; p.delta += 100; p.tally.pranks++; this.mess[s] = now + 14000;
+          const s = p.tasks[t].s; p.tasks[t].done = true; p.at = -1; p.score += 100; p.delta += 100; p.tally.pranks++; p.did++; this.mess[s] = now + 14000;
           this.cast({ t: 'fx', k: 'prank', s }); this.send(p.id, { t: 'fx', k: 'mine' }); this.change();
         }
         if (p.tasks.every(t => t.done) && at(c, GATE)) { p.st = 'away'; p.score += 200; p.delta += 200; p.tally.away++; c.gone = true; this.cast({ t: 'fx', k: 'away' }); this.send(p.id, { t: 'fx', k: 'out' }); this.cousin(p); this.change(); }
@@ -234,7 +234,7 @@ var WY = globalThis.WY || (globalThis.WY = {});
       const me = this.get(id), now = this.now(), ph = this.phase, show = ph === 'reveal' || ph === 'over', on = ph !== 'lobby' && ph !== 'over' && ph !== 'pause';
       const v = {
         v: this.v, me: id, ph, left: Math.max(0, this.end - now), round: this.round, rounds: this.rounds, order: this.order, cfg: this.cfg, host: this.host,
-        players: this.players.map(p => ({ id: p.id, name: p.name, av: p.av, bot: p.bot, on: p.on, score: ph === 'play' ? p.score - (p.role === 'crasher' ? p.delta : 0) : p.score, delta: show ? p.delta : 0, role: on ? p.role : '', st: on ? p.st : '', crew: on && (p.role === 'crasher' || !!p.st), pranks: show ? p.tasks.filter(t => t.done).length : 0 })),
+        players: this.players.map(p => ({ id: p.id, name: p.name, av: p.av, bot: p.bot, on: p.on, score: ph === 'play' ? p.score - (p.role === 'crasher' ? p.delta : 0) : p.score, delta: show ? p.delta : 0, role: on ? p.role : '', st: on ? p.st : '', crew: on && (p.role === 'crasher' || !!p.st), pranks: show ? p.did || 0 : 0 })),
         awards: ph === 'over' ? this.awards : [], why: this.why,
       };
       if (on) Object.assign(v, {

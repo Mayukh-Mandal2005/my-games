@@ -206,7 +206,7 @@
   function events(w) {
     for (const [n, kind, a, b] of w.ev) {
       if (n <= seenEv) continue; seenEv = n; const c = w.cars.find(c => c.id === a); if (!c) continue;
-      if (kind === 'out') { view.splash(c.x, c.y); if (loud()) { sound.play('splash'); if (!DK.free(w)) { feed(b ? `${nameOf(b)} dunked ${a === me ? 'you' : nameOf(a)}` : `${nameOf(a)} fell in`); if (a === me) say('Dunked!', touch ? 'Float around the cup. Tap Ram to flick sugar at them.' : 'Float around the cup. Press Space to flick sugar at them.'); if (b === me) say('Dunk! +1', ''); if (a === me || b === me) sayTill = w.t + 110; } } }
+      if (kind === 'out') { view.splash(c.x, c.y); if (loud()) { sound.play('splash'); if (!DK.free(w)) { feed(b ? `${nameOf(b)} dunked ${a === me ? 'you' : nameOf(a)}` : `${nameOf(a)} fell in`); if (a === me) say('Dunked!', touch ? 'Float around the cup. Tap Flick to throw sugar at them.' : 'Float around the cup. Press Space to flick sugar at them.'); if (b === me) say('Dunk! +1', ''); if (a === me || b === me) sayTill = w.t + 110; } } }
       if (kind === 'get') { view.word(c.x, c.y, DK.ITEMS[b] || '', 1); if (b === 'blast') { view.burst(c.x, c.y, 34, ['#ff7a00', '#ffe45e', '#fff'], 420, 9); view.rings.push({ x: c.x, y: c.y, l: 1 }); if (!view.calm) view.shake = 10; if (loud()) sound.play('blast'); } else if (loud() && a === me) sound.play('get'); }
       if (kind === 'save') { view.word(c.x, c.y, 'Boing!', 1.1); if (loud()) sound.play('save'); }
     }

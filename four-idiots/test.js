@@ -43,4 +43,22 @@ for (const [lag, jitter] of [[25, 5], [60, 20], [120, 40]]) {
   }
   console.log(`${lag} ms each way: own limb ${(sum / n).toFixed(1)} units off on average (the body is 290 tall), ${jumps} visible jumps in a minute`); assert(sum / n < 40); assert(jumps < 8);
 }
+// ---- the road alone: one mouse, so one limb at a time, and 0.4 seconds to change limbs ----
+{
+  let home = 0; const OFF = { on: 0, x: 0, y: 0 }, R = FI.ROAD;
+  for (let r = 0; r < 40; r++) {
+    const w = FI.newWorld(), minds = [{}, {}, {}, {}]; FI.startJob(w, 1, 1); let held = -1, busy = 0;
+    const stoppable = () => { const c = w.s.cars[Math.floor((FI.at(w, 0).x + 100 - R.from) / R.lane)]; return !!c && c.k > 0 && c.k < 4 && c.z > .12 && !c.stop; };
+    for (let t = 0; t < 60 * 110 && w.ph !== 'done'; t++) {
+      let q = OFF;
+      if (w.ph === 'play') {
+        if (busy > 0) busy--; else if (held < 0) held = stoppable() ? 1 : [2, 3].find(l => FI.think(w, l, minds[l])?.on) ?? -1;
+        if (held >= 0) { q = FI.think(w, held, minds[held]); if (!q?.on || held === 1 && !stoppable()) { minds[held].on = 0; q = OFF; held = -1; busy = 24; } }
+      }
+      w.lim.forEach((l, i) => { l.on = i === held && q.on ? 1 : 0; if (l.on) { l.x = q.x; l.y = q.y; } }); FI.step(w, true);
+    }
+    if (w.stars) home++;
+  }
+  console.log(`crossing the road alone with one mouse: ${home} of 40 get there`); assert(home > 30);
+}
 console.log('all good');

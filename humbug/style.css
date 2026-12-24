@@ -86,7 +86,7 @@ button.sweet:not(:disabled):hover i { transform: scaleY(.8); } button.sweet:not(
 #codeBig { font: 72px/1 var(--fat); letter-spacing: .06em; margin: 16px 0 4px; } .invite .row { margin-top: 16px; }
 #opts { display: grid; gap: 16px; } fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
 fieldset p { font-size: 15px; margin-top: 6px; }
-.set { display: flex; gap: 6px; } .set button { flex: 1; background: var(--blush); font-weight: 700; padding: 4px 8px; } .set button:disabled { opacity: 1; }
+.set { display: flex; gap: 6px; } .set button { flex: 1; background: var(--blush); font-weight: 700; padding: 4px 8px; } .set button:disabled { opacity: .55; }
 .set [aria-pressed=true] { background: var(--plum); color: #fff; }
 #crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 16px 10px; margin: 14px 0 18px; }
 #crowd li { display: grid; justify-items: center; text-align: center; font-weight: 700; align-content: start; line-height: 1.2; overflow-wrap: anywhere; }
