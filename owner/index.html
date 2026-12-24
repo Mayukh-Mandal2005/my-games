@@ -85,7 +85,7 @@
     let r, body;
     try { r = await ask(''); body = await r.json().catch(() => null); } catch { return signIn('Could not reach the site. Check the key has only ordinary letters, numbers and symbols, and that you are online.'); }
     if (r.status === 401) { store(KEY, null); key = ''; return signIn('That key is not right.'); }
-    if (r.status === 503) return signIn(body?.error === 'short' ? 'The OWNER_KEY in Cloudflare is too short. Use at least 12 characters.' : 'Not set up yet. In Cloudflare, add a secret called OWNER_KEY to the peakgames Worker.');
+    if (r.status === 503) return signIn(body?.error === 'short' ? 'The OWNER_KEY in Cloudflare is too short. Use at least 12 characters.' : 'Not set up yet. In Cloudflare, add a secret called OWNER_KEY to the gameoverbhai Worker.');
     if (!r.ok || !body) return signIn('Something went wrong. Please try again.');
     data = body; store(KEY, key);
     if (store('peak.mine') === null) store('peak.mine', '1');   // the owner's own visits would flatter the numbers

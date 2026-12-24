@@ -2,7 +2,7 @@
 // (rooms for the multiplayer games, the shared pile for Pile Up, and the play counts and feedback).
 {
   "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
-  "name": "peakgames",
+  "name": "gameoverbhai",
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/pile-up/live", "/rooms/*", "/api/*"], "not_found_handling": "404-page" },
