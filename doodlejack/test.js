@@ -49,7 +49,7 @@ test('computer players watch the drawing: no repeats, and a good drawing beats a
   for (const good of [true, false]) for (const word of words) {
     const g = make(), me = g.add({ name: 'Me' }), bots = new DJ.Bots(g), said = [], guess = g.guess;
     g.guess = function (p, text) { if (p.bot && !p.got && DJ.words.some(w => w.word === text)) said.push(text); guess.call(this, p, text); };
-    for (let k = 0; k < 3; k++) DJ.addBot(g); g.start(); g.choices = [DJ.words.find(w => w.word === word)]; g.pick(0); bots.tick();
+    for (let k = 0; k < 3; k++) DJ.addBot(g); g.start(); g.turn = me.id; g.choices = [DJ.words.find(w => w.word === word)]; g.pick(0); bots.tick();
     const art = good ? DJ.art(word) : [{ k: 'l', c: 0, w: 14, p: [400, 400, 900, 500, 420, 640, 880, 720] }];
     for (const s of art) { if (g.phase !== 'draw') break; bots.draw(me.id, [s], 1500); run(g, 1700, bots); }
     until(g, () => g.phase === 'reveal', bots);
@@ -58,6 +58,16 @@ test('computer players watch the drawing: no repeats, and a good drawing beats a
   }
   console.log(`     computer players solved ${Math.round(got.true / turns * 100)}% of good drawings, ${Math.round(got.false / turns * 100)}% of scribbles`);
   assert(got.true > got.false * 1.5 && got.true < turns * .97);
+});
+test('alone with computer players: one of them draws first, and the clock jumps once you have guessed', () => {
+  const g = make(), me = g.add({ name: 'Me' }), bots = new DJ.Bots(g); for (let k = 0; k < 3; k++) DJ.addBot(g);
+  g.start(); assert(g.get(g.turn).bot); assert.equal(g.queue[0], me.id, 'then it is your turn');
+  until(g, () => g.phase === 'draw', bots); run(g, 3000, bots); const did = g.did;
+  g.handle(me.id, { t: 'say', text: g.word.word }); assert(g.phase === 'reveal' || g.end - clock <= 10000);
+  run(g, 7000, bots); const steps = g.log.length; run(g, 2500, bots); assert(g.did !== did || g.log.length === steps, 'the drawing is finished in time');
+  until(g, () => g.phase === 'draw' && g.turn === me.id, bots); assert(!g.rush);
+  const h = make(), a = h.add({ name: 'A' }), b = h.add({ name: 'B' }); h.add({ name: 'C' }); h.start(); h.pick(0);
+  assert.equal(h.turn, a.id); h.handle(b.id, { t: 'say', text: h.word.word }); assert(h.end - clock > 70000, 'people are never hurried');
 });
 test('pranks: cost ink, one at a time, never on your own drawing', () => {
   const g = make(), [a, b, c] = ['A', 'B', 'C'].map(name => g.add({ name }));

@@ -16,11 +16,21 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     return game.add({ name, av: [0, 0, 0, 0].map(() => Math.floor(Math.random() * 10)), bot: true });
   };
 
+  // Rounds off gentle bends, as a hand does. Sharp corners stay sharp.
+  const soften = p => {
+    const out = p.slice(0, 2), n = p.length;
+    for (let i = 2; i < n - 2; i += 2) {
+      const ax = p[i] - p[i - 2], ay = p[i + 1] - p[i - 1], bx = p[i + 2] - p[i], by = p[i + 3] - p[i + 1];
+      if (Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) < 0.95) out.push(p[i] - ax * .28, p[i + 1] - ay * .28, p[i] + bx * .28, p[i + 1] + by * .28);
+      else out.push(p[i], p[i + 1]);
+    }
+    return n > 2 ? out.concat(p.slice(-2)) : out;
+  };
   // Splits a long pen stroke into the small pieces a real hand would send.
-  const thick = (s, steps = 18) => {
-    const out = [s.p[0], s.p[1]];
-    for (let i = 2; i < s.p.length; i += 2) {
-      const [x0, y0, x1, y1] = [s.p[i - 2], s.p[i - 1], s.p[i], s.p[i + 1]];
+  const thick = DJ.hand = (s, steps = 18) => {
+    const q = soften(soften(s.p)), out = [q[0], q[1]];
+    for (let i = 2; i < q.length; i += 2) {
+      const [x0, y0, x1, y1] = [q[i - 2], q[i - 1], q[i], q[i + 1]];
       const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / (steps * 2.2)));
       for (let j = 1; j <= n; j++) out.push(x0 + (x1 - x0) * j / n + (Math.random() - .5) * 5, y0 + (y1 - y0) * j / n + (Math.random() - .5) * 5);
     }
@@ -49,6 +59,11 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     tick() {
       const g = this.g, key = [g.phase, g.did, g.fake?.step].join();
       if (key !== this.key) { this.key = key; this.plan = []; this.enter(); }
+      if (g.rush && !this.rushed) { // the clock has jumped ahead: finish the drawing in the time that is left
+        const t = g.now(), last = Math.max(t, ...this.plan.map(j => j.t)), k = Math.min(1, (g.end - t) * 0.6 / (last - t || 1));
+        for (const j of this.plan) j.t = t + (j.t - t) * k;
+      }
+      this.rushed = g.rush;
       const now = g.now(), due = this.plan.filter(j => j.t <= now);
       this.plan = this.plan.filter(j => j.t > now);
       for (const j of due) { if ([g.phase, g.did, g.fake?.step].join() !== key) break; j.fn(); }

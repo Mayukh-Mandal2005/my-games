@@ -14,7 +14,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
   };
   DJ.DEFAULTS = { rounds: 2, secs: 80, pranks: true, faker: true, custom: '' };
 
-  const T = { choose: 14000, brief: 7000, stroke: 16000, vote: 30000, steal: 14000, reveal: 7500 };
+  const T = { choose: 14000, brief: 7000, stroke: 16000, vote: 30000, steal: 14000, reveal: 7500 }, RUSH = 10000;
   // What a right guess is worth: it falls as the clock runs down, and harder words pay more.
   // `left` is the share of the time that remains, from 1 to 0.
   DJ.TIMES = [1, 1, 1.5, 2];
@@ -181,7 +181,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       return out;
     }
     shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-    fresh() { this.did++; this.log = []; this.points = 0; this.prank = null; this.cool = 0; this.last = null; for (const p of this.players) { p.got = false; p.delta = 0; } }
+    fresh() { this.did++; this.log = []; this.points = 0; this.prank = null; this.cool = 0; this.rush = false; this.last = null; for (const p of this.players) { p.got = false; p.delta = 0; } }
 
     next() {
       this.fake = null; this.turn = null; this.word = null;
@@ -191,6 +191,9 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
           if (this.round >= this.cfg.rounds) return this.finish();
           this.round++;
           this.queue = this.active().map(p => p.id);
+          // Alone with computer players, you see one of them draw before it is your turn.
+          const people = this.active().filter(p => !p.bot), bot = this.active().find(p => p.bot);
+          if (people.length === 1 && bot) this.queue = [bot.id, people[0].id, ...this.queue.filter(id => id !== bot.id && id !== people[0].id)];
           if (this.cfg.faker) this.queue.push('faker');
         }
         const id = this.queue.shift();
@@ -243,7 +246,14 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       p.delta = DJ.worth(left, this.word.lv);
       this.say(null, { k: 'ok', by: p.id, text: 'got it!' });
       if (this.active().every(q => q.got || q.id === this.turn)) this.endDraw('all');
+      else this.hurry();
       this.change();
+    }
+    // Once only computer players are left guessing a computer's drawing, nobody has to sit and wait for them.
+    hurry() {
+      if (this.rush || !this.get(this.turn)?.bot || this.active().some(p => !p.bot && !p.got) || this.end - this.now() <= RUSH) return;
+      this.rush = true; this.end = this.now() + RUSH;
+      this.say(null, { k: 'sys', text: 'Only computer players are still guessing, so the clock jumps ahead.' });
     }
     pull(p, k) {
       const kind = Object.hasOwn(DJ.PRANKS, k) && DJ.PRANKS[k];

@@ -26,18 +26,28 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     wipe() { this.g.fillStyle = '#fff'; this.g.fillRect(0, 0, W, H); this.pen = null; }
     set(log) { this.log = log; this.redraw(); }
     push(o) { this.log.push(o); if (o.k === 'u') this.redraw(); else this.step(o); }
-    redraw() { this.wipe(); for (const o of DJ.compile(this.log)) this.step(o); }
+    redraw() { this.wipe(); for (const o of DJ.compile(this.log)) this.step(o); this.rest(); }
     step(o) {
+      if (o.k !== 'a') this.rest();
       if (o.k === 'x') this.wipe();
       else if (o.k === 'f') { this.fill(Math.round(o.p[0] * SCALE), Math.round(o.p[1] * SCALE), DJ.COLORS[o.c] || '#000'); this.pen = null; }
-      else if (o.k === 'b') { this.pen = { c: DJ.COLORS[o.c] || '#000', w: o.w * SCALE, x: o.p[0] * SCALE, y: o.p[1] * SCALE }; this.trace(o.p, 0); }
-      else if (o.k === 'a' && this.pen) this.trace(o.p, 0);
+      else if (o.k === 'b') { this.pen = { c: DJ.COLORS[o.c] || '#000', w: o.w * SCALE, x: o.p[0] * SCALE, y: o.p[1] * SCALE }; this.pen.mx = this.pen.x; this.pen.my = this.pen.y; this.trace(o.p); }
+      else if (o.k === 'a' && this.pen) this.trace(o.p);
     }
-    trace(p, from) {
+    // Curves from the middle of one step to the middle of the next, so quick strokes come out round, not in corners.
+    trace(p) {
       const g = this.g, n = this.pen;
-      g.strokeStyle = n.c; g.lineWidth = n.w; g.beginPath(); g.moveTo(n.x, n.y);
-      for (let i = from; i < p.length; i += 2) { n.x = p[i] * SCALE; n.y = p[i + 1] * SCALE; g.lineTo(n.x, n.y); }
-      g.stroke();
+      g.strokeStyle = n.c; g.lineWidth = n.w; g.beginPath(); g.moveTo(n.mx, n.my);
+      for (let i = 0; i < p.length; i += 2) {
+        const x = p[i] * SCALE, y = p[i + 1] * SCALE; n.mx = (n.x + x) / 2; n.my = (n.y + y) / 2;
+        g.quadraticCurveTo(n.x, n.y, n.mx, n.my); n.x = x; n.y = y;
+      }
+      g.stroke(); clearTimeout(this.idle); this.idle = setTimeout(() => this.rest(), 90);
+    }
+    // The pen has stopped or lifted: ink the last half step, up to where it really is.
+    rest() {
+      const g = this.g, n = this.pen; clearTimeout(this.idle); if (!n || (n.mx === n.x && n.my === n.y)) return;
+      g.strokeStyle = n.c; g.lineWidth = n.w; g.beginPath(); g.moveTo(n.mx, n.my); g.lineTo(n.x, n.y); g.stroke(); n.mx = n.x; n.my = n.y;
     }
     fill(x, y, hex) {
       if (x < 0 || y < 0 || x >= W || y >= H) return;

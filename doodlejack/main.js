@@ -116,7 +116,7 @@
   async function open(kind, want) {
     DJ.sound.unlock(); keep.set('name', $('name').value.trim()); $('note').textContent = ''; view = null; me = null; arch.clear(); $('chat').replaceChildren();
     solo = kind === 'solo'; code = want || newCode();
-    if (solo) { code = null; runHost(null); for (let i = 0; i < 3; i++) DJ.addBot(game); game.start(); game.flush(); return; }
+    if (solo) { code = null; runHost(null); for (let i = 0; i < 3; i++) DJ.addBot(game); game.say(null, { k: 'sys', text: 'Type your guesses down here. Quick ones earn more points.' }); game.start(); game.flush(); return; }
     busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();
@@ -167,7 +167,7 @@
       if (s.ph === 'choose' && s.turn === me) DJ.sound.play('turn');
       if (s.ph === 'brief') DJ.sound.play('faker'); if (s.ph === 'reveal') DJ.sound.play('reveal'); if (s.ph === 'over') DJ.sound.play('win');
       if (s.ph === 'draw' && s.turn !== me && !touch) $('msg').focus({ preventScroll: true });
-      if (s.ph === 'draw' && s.turn === me) { document.activeElement?.blur(); color = 0; width = 14; tool = 'pen'; }
+      if (s.ph === 'draw' && s.turn === me) { document.activeElement?.blur(); color = 0; width = 14; tool = 'pen'; flash(`Draw: ${s.word}`); }
     }
     if (s.ph === 'stroke' && s.turn === me && old.turn !== me) { DJ.sound.play('turn'); document.activeElement?.blur(); }
     if (now?.got && !old.players?.find(p => p.id === me)?.got) DJ.sound.play('mine');
@@ -220,7 +220,7 @@
     const s = view, mine = s.turn === me, art = player(s.turn), fk = s.fk;
     const list = [...s.players].sort((a, b) => b.score - a.score);
     $('players').replaceChildren(...list.map(p => el('li', { className: [p.id === me && 'me', p.got && 'got', p.id === s.turn && 'turn', !p.on && 'off'].filter(Boolean).join(' ') }, pic(p),
-      el('div', {}, el('b', {}, p.name), el('small', {}, `${p.score}${s.ph === 'vote' && p.voted ? ', voted' : ''}`)), s.ph === 'reveal' && p.delta ? el('span', { className: 'plus' }, '+' + p.delta) : null)));
+      el('div', {}, el('b', {}, p.name), el('small', {}, `${p.score}${s.ph === 'vote' && p.voted ? ', voted' : ''}`)), p.delta ? el('span', { className: 'plus' }, '+' + p.delta) : null)));
     $('round').textContent = fk ? 'Faker round' : `Round ${s.round}\u00a0of\u00a0${s.cfg.rounds}`;
 
     const w = $('word'); w.replaceChildren();
@@ -228,7 +228,7 @@
       const m = el('span', { className: 'mask', 'aria-label': `${s.mask.length} characters` });
       for (const ch of s.mask) m.append(ch === ' ' ? el('i', { className: 'gap' }) : el('i', { className: /\p{L}|\p{N}|_/u.test(ch) ? '' : 'gap' }, ch === '_' ? '' : ch)); w.append(m);
     }
-    const sub = s.ph === 'draw' ? (mine ? 'Draw this' : s.word ? 'You got it' : '') : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
+    const sub = s.ph === 'draw' ? (mine ? 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
     if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
     worth();
 
@@ -275,7 +275,7 @@
     } else if (s.ph === 'draw' && s.cfg.pranks) {
       const inkLeft = player(me)?.ink || 0;
       d.append(...Object.entries(DJ.PRANKS).map(([k, p]) => el('button', { type: 'button', className: 'prank', disabled: p.cost > inkLeft || !!s.prank || s.cool > 0, onclick: () => toHost({ t: 'prank', k }), pic: DJ.icons[k] }, p.name, el('small', {}, `${p.cost} ink`))));
-      say(`You have ${inkLeft} ink. Prank ${art?.name || 'the artist'}, or guess right to earn 2 more.`);
+      say(`You have ${inkLeft} ink. Prank ${art?.name || 'the artist'}${player(me)?.got ? ' while they draw.' : ', or guess right to earn 2 more.'}`);
     } else if (s.ph === 'stroke') {
       say(mine ? (sent === s.fk.step ? 'Nice line.' : 'Your turn. Draw one line, then lift.') : `${art?.name || 'Someone'} is adding a line (${s.fk.step + 1} of ${s.fk.steps})`);
     } else if (s.ph === 'vote') {
@@ -325,7 +325,7 @@
     }
   });
   const lift = e => {
-    if (!pen || e.pointerId !== pen.id) return; const len = pen.len; flushPen();
+    if (!pen || e.pointerId !== pen.id) return; const len = pen.len; flushPen(); ink.rest();
     if (len < 4 && view.ph === 'draw') mark({ k: 'a', p: [pen.x + 1, pen.y] }); // a single dot
     pen = null;
     if (view.ph === 'stroke' && len > 40 && canDraw()) { toHost({ t: 'done', d: did, s: view.fk.step }); sent = view.fk.step; cv.classList.remove('mine'); deck(true); }
@@ -390,7 +390,7 @@
 
   // ---------------- home ----------------
   let stopReplay, demoT; const DEMO = ['cat', 'sailing boat', 'snail', 'rocket', 'penguin', 'house'];
-  const demoLog = name => DJ.doodles[name].flatMap(s => s.k === 'f' ? [s] : [{ k: 'b', c: s.c, w: s.w, p: s.p.slice(0, 2) }, { k: 'a', p: s.p.slice(2) }]);
+  const demoLog = name => DJ.doodles[name].flatMap(s => s.k === 'f' ? [s] : [{ k: 'b', c: s.c, w: s.w, p: s.p.slice(0, 2) }, { k: 'a', p: DJ.hand(s).slice(2) }]);
   let demoInk, demoN = 0;
   function startDemo() {
     stopDemo(); demoInk ??= new DJ.Ink($('demo'));

@@ -107,7 +107,7 @@ summary { cursor: pointer; font-weight: 700; padding: 8px 0; } textarea { margin
 #colors button { min-height: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--ink); padding: 0; } #colors [aria-pressed=true] { outline: 4px solid var(--ink); outline-offset: 1px; }
 .tools { display: flex; gap: 6px; } .tools button { width: 44px; height: 44px; padding: 9px; background: #fff; display: grid; place-items: center; }
 .tools [aria-pressed=true] { background: var(--ink); color: #fff; } .tools i { background: currentColor; border-radius: 50%; }
-.prank { display: grid; justify-items: center; background: #fff; font-weight: 700; font-size: 14px; line-height: 1.15; padding: 7px 8px 6px; width: 92px; } .prank svg { width: 30px; height: 30px; } .prank small { font-weight: 500; font-size: 13px; }
+.prank { display: grid; justify-items: center; background: #fff; font-weight: 700; font-size: 14px; line-height: 1.15; padding: 7px 6px 6px; width: 104px; } .prank svg { width: 30px; height: 30px; } .prank small { font-weight: 500; font-size: 13px; }
 .prank:not(:disabled):hover { background: var(--red); color: #fff; }
 .vote { display: flex; align-items: center; gap: 6px; background: #fff; font-weight: 700; padding: 4px 14px 4px 6px; } .vote .pic { width: 36px; height: 36px; } .vote[aria-pressed=true] { background: var(--red); color: #fff; }
 .vote i { width: 12px; height: 12px; border-radius: 50%; }
@@ -129,16 +129,22 @@ summary { cursor: pointer; font-weight: 700; padding: 8px 0; } textarea { margin
 #gallery button { background: #fff; padding: 8px 8px 10px; text-align: left; border-radius: 3px; box-shadow: 5px 6px 0 var(--dusk); font-weight: 700; } #gallery button:hover { transform: rotate(-1.2deg); }
 #gallery canvas { width: 100%; aspect-ratio: 4/3; display: block; } #gallery span { font: 20px var(--hand); display: block; } #gallery small { font-weight: 500; font-size: 14px; }
 .credit { font-size: 14px; margin: -12px 0 26px; } .credit a { color: inherit; }
-.again { justify-content: center; }
+.again { justify-content: center; margin-bottom: 26px; }
 dialog { border: 0; padding: 18px; width: min(620px, 94vw); background: var(--sun); color: var(--ink); } dialog::backdrop { background: #17206bcc; }
 dialog canvas { width: 100%; aspect-ratio: 4/3; display: block; } dialog h2 { margin-top: 16px; } dialog .row { margin-top: 12px; } dialog .paper { box-shadow: none; }
 #lost { display: none; position: fixed; inset: 0; place-items: center; padding: 20px; background: #17206bb0; z-index: 5; } #lost.on { display: grid; }
 
-@media (max-width: 1190px) { #stage { --board: calc((var(--vh) - 300px) * 4 / 3); } }
+@media (max-width: 1190px) {
+  #game { grid-template-columns: 158px minmax(0, 1fr) 236px; gap: 14px; }
+  #colors { grid-template-columns: repeat(7, 30px); } #colors button { min-height: 30px; height: 30px; } #deck { gap: 8px 12px; } .tools { gap: 4px; } .tools button { width: 38px; height: 40px; min-height: 40px; padding: 7px; }
+  #players li { grid-template-columns: 36px 1fr auto; gap: 6px; } #players .pic { width: 36px; height: 36px; } #players .plus { font-size: 16px; }
+  .prank { flex: 1 1 0; max-width: 100px; padding-inline: 4px; }
+  #stage { --board: calc((var(--vh) - 300px) * 4 / 3); }
+}
 @media (min-width: 761px) and (max-height: 760px) { /* small laptops: the whole room fits, Start included */
   #opts { grid-template-columns: 1fr 1fr; gap: 12px 18px; } #opts .set button { padding: 4px; } .setup { gap: 10px; } #lobby .sheet { padding: 16px 20px; }
 }
-@media (max-width: 980px) { #game { grid-template-columns: minmax(0, 1fr) 240px; } #players { grid-column: 1 / 3; display: flex; overflow-x: auto; } #players li { flex: 0 0 auto; } #stage { --board: calc((var(--vh) - 330px) * 4 / 3); } #talk { height: calc(var(--vh) - 160px); } }
+@media (max-width: 980px) { #game { grid-template-columns: minmax(0, 1fr) 240px; } #players { grid-column: 1 / 3; display: flex; overflow-x: auto; scrollbar-width: none; } #players li { flex: 0 0 auto; } #stage { --board: calc((var(--vh) - 330px) * 4 / 3); } #talk { height: calc(var(--vh) - 160px); } }
 @media (max-width: 760px) {
   main { padding: 4px 14px 20px; } header { padding: 4px 14px; }
   #home, #lobby { grid-template-columns: minmax(0, 1fr); gap: 24px; } .setup { grid-column: 1; grid-row: auto; }
@@ -146,11 +152,12 @@ dialog canvas { width: 100%; aspect-ratio: 4/3; display: block; } dialog h2 { ma
   [data-screen=game] { height: var(--vh); min-height: 0 !important; overflow: hidden; }
   [data-screen=game] header { padding-block: 0; } [data-screen=game] #logo { display: none; } [data-screen=game] #where { padding: 0; } [data-screen=end] #where { visibility: hidden; } .demo { margin-top: 10px; }
   [data-screen=game] #game { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 8px; min-height: 0; align-items: stretch; }
-  #players { flex: none; gap: 4px; } #players li { grid-template-columns: 30px auto auto; padding: 2px 8px 2px 3px; gap: 5px; } #players .pic { width: 30px; height: 30px; } #players b { max-width: 84px; font-size: 14px; }
+  #players { flex: none; gap: 4px; } #players li { flex: 1 0 auto; grid-template-columns: 26px auto; padding: 3px 7px 3px 4px; gap: 0 5px; } #players .pic { width: 26px; height: 26px; grid-row: 1 / 3; } #players b { max-width: 58px; font-size: 13px; }
+  #players li:has(.plus) small { display: none; } #players .plus { grid-column: 2; font-size: 14px; line-height: 1.05; } /* four players fit without scrolling */
   #stage { --board: 100%; flex: none; } #bar { min-height: 44px; grid-template-columns: 50px 1fr 58px; } #clock { font-size: 30px; } #word { font-size: 21px; } #word .mask i { width: 15px; height: 25px; border-width: 3px; } #word .mask .gap { width: 7px; } #round { font-size: 13px; }
   #board, #talk { box-shadow: none; } #deck { min-height: 0; padding-top: 8px; gap: 6px; } #over { gap: 8px; } #over .cards button { font-size: 20px; padding: 10px 14px; } #over .pic { width: 58px; height: 58px; } #over p { font-size: 15px; }
   #colors { grid-template-columns: repeat(7, 1fr); width: 100%; justify-items: center; } #colors button { width: 34px; } .tools button { width: 40px; }
-  .prank { width: auto; flex: 1; font-size: 13px; padding: 5px 2px; } .prank svg { width: 24px; height: 24px; }
+  .prank { width: auto; flex: 1; align-self: stretch; align-content: center; font-size: 12px; padding: 5px 1px; } .prank svg { width: 24px; height: 24px; }
   #talk { height: auto; max-height: none; flex: 1; min-height: 96px; } #chat { padding: 6px 10px; }
   .kb header, .kb #players, .kb #deck { display: none; } .kb #board { width: min(100%, calc((var(--vh) - 175px) * 4 / 3)); margin: 0 auto; }
   #podium { gap: 8px; }

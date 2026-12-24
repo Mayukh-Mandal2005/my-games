@@ -5,7 +5,7 @@ A multiplayer drawing and guessing game for 2 to 12 friends. One draws, the rest
 - **Pranks:** guess right to earn ink, then flip the artist's canvas, shake it, hide the ink, mix up the colours or swap the pen for a fat marker.
 - **Faker round:** everyone adds one line to the same drawing, but one player only knows the category.
 - **Gallery:** every drawing replays at the end and can be saved as a GIF.
-- **Computer players** fill empty seats, or play a whole game with you. They look at the drawing, the letters and what has already been guessed, so they can be wrong but never repeat a wrong word.
+- **Computer players** fill empty seats, or play a whole game with you. They look at the drawing, the letters and what has already been guessed, so they can be wrong but never repeat a wrong word. Alone with them, you watch one draw first, and once you have guessed, the clock jumps ahead.
 - **Words get harder** from the first round to the last. The artist picks one of three, and medium and hard words pay 1.5 and 2 times the points.
 - **Quick guesses pay more:** the points fall as the clock runs, while letters appear one by one.
 
