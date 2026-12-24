@@ -8,7 +8,6 @@
 // and anyone can ask state() how things stand.
 var DAILY = globalThis.DAILY || (globalThis.DAILY = {});
 {
-  const SITE = 'Peak Games';
   const GOAL = 3;
   const KEY = 'daily';
   const WEEK = 7; // how many days we remember in detail
@@ -96,10 +95,12 @@ var DAILY = globalThis.DAILY || (globalThis.DAILY = {});
     + (r.pile ? `, ${many(r.pile, 'death')}` : ', no deaths');
 
   // The result people paste into a chat. No names in it, only what they did.
+  // The site's name comes from the page itself, so a new name needs no change here.
   function text(site) {
+    const name = globalThis.document?.querySelector('meta[property="og:site_name"]')?.content ?? 'Daily challenge';
     const { day, result, done, streak } = state();
     const date = dateOf(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-    const lines = [`${SITE}, ${date}`];
+    const lines = [`${name}, ${date}`];
     if (result.me) {
       const squares = '🟩'.repeat(Math.min(result.me, 10)) + '⬜'.repeat(Math.max(0, GOAL - result.me));
       lines.push(`${squares} Me Again: ${many(result.me, 'round')} against myself`);

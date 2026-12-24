@@ -6,6 +6,13 @@
 <title>Dunkem</title>
 <meta name="claude:search" content="Dunkem is a multiplayer bumper car battle for the browser. Vegetables in fairground dodgems ram each other off a giant biscuit floating in a cup of chai while it goes soggy and gets bitten away. Short rounds, power-ups, a twist each round, and computer players to practise against. Similar to sumo or knockout party games. Turquoise tablecloth, golden biscuit, chunky lettering.">
 <meta name="description" content="Bumper cars on a biscuit. Ram your friends into the chai. Free, no sign-up, plays in the browser.">
+<meta property="og:site_name" content="Peak Games">
+<meta property="og:title" content="Dunkem">
+<meta property="og:description" content="Bumper cars on a biscuit. Ram your friends into the chai. Free, no sign-up, plays in the browser.">
+<meta property="og:image" content="https://peakgames.mandalbuilds.workers.dev/share/dunkem.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#17b3a8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47' fill='%23fff'/%3E%3Ccircle cx='50' cy='50' r='39' fill='%23c9854a'/%3E%3Ccircle cx='50' cy='50' r='28' fill='%23f6c264' stroke='%2343101c' stroke-width='4'/%3E%3Ccircle cx='72' cy='32' r='13' fill='%23c9854a'/%3E%3Ccircle cx='42' cy='44' r='4' fill='%2343101c'/%3E%3Ccircle cx='54' cy='60' r='4' fill='%2343101c'/%3E%3C/svg%3E">
 <link rel="preload" href="../shared/fonts/chango.woff2" as="font" type="font/woff2" crossorigin>
@@ -35,6 +42,7 @@
         <button id="open" class="big" type="button">Play with friends</button>
         <div class="or"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Got a room code?"><button id="go" class="big" type="button">Join</button></div>
         <p id="note" role="status"></p>
+        <button type="button" class="fb-open fb-link">Send feedback</button>
       </form>
     </section>
     <div class="hole"></div>
@@ -85,5 +93,9 @@
 <script src="art.js"></script>
 <script src="main.js"></script>
 <script src="../shared/played.js" defer></script>
+<script src="../shared/qr/qrcode.js"></script>
+<script src="../shared/qr/qr.js"></script>
+<script src="../shared/count.js"></script>
+<script src="../shared/feedback.js"></script>
 </body>
 </html>

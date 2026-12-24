@@ -43,9 +43,9 @@ assert.equal(D.mark({ me: 9 }, 15), false, 'an older day cannot move the streak'
 for (let day = 17; day < 120; day++) { at(day); D.mark({ me: 3, pile: 2 }); } assert.equal(D.state().streak, 106); assert(Object.keys(JSON.parse(shelf.daily).days).length <= 8); assert(shelf.daily.length < 400);
 
 // What gets copied.
-shelf = {}; at(1); D.mark({ me: 1 }); assert.equal(D.text('https://x.y/'), 'Peak Games, 24 December\n🟩⬜⬜ Me Again: 1 round against myself\nhttps://x.y/#today');
+shelf = {}; at(1); D.mark({ me: 1 }); assert.equal(D.text('https://x.y/'), 'Daily challenge, 24 December\n🟩⬜⬜ Me Again: 1 round against myself\nhttps://x.y/#today');
 D.mark({ me: 5 }); D.mark({ pile: 7 }); at(2); D.mark({ me: 4 }); D.mark({ pile: 1 }); D.mark({ top: 1, pile: 6 });
-assert.equal(D.text('https://x.y/'), 'Peak Games, 25 December\n🟩🟩🟩🟩 Me Again: 4 rounds against myself\n🏔️ Pile Up: first to the top, 6 deaths\n🔥 2 days in a row\nhttps://x.y/#today');
+assert.equal(D.text('https://x.y/'), 'Daily challenge, 25 December\n🟩🟩🟩🟩 Me Again: 4 rounds against myself\n🏔️ Pile Up: first to the top, 6 deaths\n🔥 2 days in a row\nhttps://x.y/#today');
 
 // Damaged storage, a clock that was wrong, and a browser that stores nothing.
 for (const junk of ['', 'x', 'null', '[]', '5', '{"first":"a","last":-1,"days":7}', '{"first":900,"last":901,"best":2,"days":{}}', '{"first":5,"last":2}']) { shelf = { daily: junk }; at(20); D.state(); assert.equal(D.mark({ me: 3 }), true, junk); assert.equal(D.state().streak, 1, junk); }
