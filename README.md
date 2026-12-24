@@ -5,7 +5,7 @@ Free browser games. There is nothing to build: the games are plain files, and a 
 | Folder | What it does for every game |
 | --- | --- |
 | `server/` | The live parts: `worker.js` answers the live addresses, `rooms.js` is one multiplayer room |
-| `shared/` | `net.js` connects the players of a room; also the fonts, and PeerJS as a backup |
+| `shared/` | `net.js` connects the players of a room; also the fonts, and PeerJS as a backup. `played.js` remembers, in the player's browser only, what was played last |
 | `_headers` | Security rules and caching, sent with every file |
 
 | Folder | Game |
@@ -23,7 +23,7 @@ Free browser games. There is nothing to build: the games are plain files, and a 
 | `drowned-bells/` | Turn-based strategy (single player) |
 | `ring-and-run/` | 3D runner (single player) |
 
-The home page is `index.html`, with everything else in `home/`: `style.css`, `main.js` (buttons and links), `crew.js` (the living symbol) and `flow.js` (what happens when the page scrolls). To add a game, copy one of the cards in `index.html`, give it a colour (`--c`), put an 800x600 picture in `thumbs/`, and optionally give the crew a scene in `home/crew.js`.
+The home page is `index.html`, with everything else in `home/`: `style.css`, `main.js` (buttons and links), `crew.js` (the living symbol), `ripples.js` (the colour rings behind it) and `flow.js` (what happens when the page scrolls or a genre is chosen). To add a game, copy one of the cards in `index.html`, give it a colour (`--c`) and its genres (`data-genres`), put an 800x600 picture in `thumbs/`, and optionally give the crew a scene in `home/crew.js`. Load `shared/played.js` in the game's page, so that "Play again" on the home page knows about it.
 
 To change the site's name everywhere: `node site-name.mjs "New Name"`. Add the new address at the end if that changes too.
 

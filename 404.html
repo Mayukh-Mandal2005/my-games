@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/home/style.css">
 </head>
 <body>
+<canvas id="ripples" aria-hidden="true"></canvas>
 <canvas id="crew" aria-hidden="true"></canvas>
 <div class="lost">
   <main class="hero">
@@ -27,6 +28,7 @@
 <script type="module">
   import { createCrew } from '/home/crew.js';
   const crew = createCrew(document.getElementById('crew'), {
+    ripples: document.getElementById('ripples'),
     stage: document.querySelector('.stage'),
     still: matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
