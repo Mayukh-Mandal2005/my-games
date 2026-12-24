@@ -78,6 +78,9 @@ function open(e, game) {
   splash(game.link.href, game.colour, keyboard ? box.left + box.width / 2 : e.clientX, keyboard ? box.top + box.height / 2 : e.clientY);
 }
 for (const game of games) game.link.addEventListener('click', (e) => open(e, game));
+for (const link of document.querySelectorAll('.today a')) {
+  link.addEventListener('click', (e) => open(e, { link, colour: link.style.getPropertyValue('--c').trim() }));
+}
 
 // Genres. Each card lists its own in data-genres.
 const genres = [...document.querySelectorAll('.genres button')];

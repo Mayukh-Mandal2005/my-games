@@ -8,6 +8,7 @@ One brutal tower a day, the same for everyone. When you die, your body stays whe
 - **Camps:** the first person to reach a room opens its camp and everyone starts there from then on.
 - **Thanks:** you are told when somebody climbs on your body.
 - **The tower:** a new one opens at midnight in India. It gets taller when more people died the day before (5 to 12 rooms).
+- **Daily challenge:** getting past the room you started in keeps your streak (`../shared/daily.js`). The streak lives in your browser only.
 
 ## Put it online
 

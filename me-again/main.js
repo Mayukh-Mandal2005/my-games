@@ -166,10 +166,12 @@
   // Everyone in the world gets the same lamps and streets on the same day. It is part of the daily
   // challenge (../shared/daily.js), which also remembers your best and your streak.
   const bestToday = () => DAILY.state().result.me ?? 0;
-  let bestBefore = 0, reward = ''; // your best when this try began, and the words for a challenge you just finished
-  function lasted(s, old) { // called with every piece of news while you fight yourself
-    if (s.round === 1 && s.ph === 'ready') { bestBefore = bestToday(); reward = ''; }
-    if (s.solo.won && s.solo.won !== old?.solo?.won && DAILY.mark({ me: s.solo.won }, game.seed)) reward = `Today’s challenge done. ${DAILY.streakLine()}`;
+  let bestBefore = 0, counted = 0, reward = ''; // your best when this try began, and the words for a challenge you just finished
+  function lasted(s) { // called with every piece of news while you fight yourself
+    if (s.round === 1 && s.ph === 'ready') { bestBefore = bestToday(); counted = 0; reward = ''; }
+    if (s.solo.won <= counted) return;
+    counted = s.solo.won;
+    if (DAILY.mark({ me: counted }, game.seed)) reward = `Today’s challenge done. ${DAILY.streakLine()}`;
   }
 
   async function open(kind, want) {
@@ -202,7 +204,7 @@
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
   function onInfo(s) {
-    if (!me || info && s.v < info.v) return; const old = info; info = s; if (s.solo) lasted(s, old); names = Object.fromEntries(s.players.map(p => [p.id, p.name]));
+    if (!me || info && s.v < info.v) return; const old = info; info = s; if (s.solo) lasted(s); names = Object.fromEntries(s.players.map(p => [p.id, p.name]));
     if (code) keep.set('last', { code, me, info: s }, 'sessionStorage');
     screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game'); const boss = s.host === me, on = s.players.filter(p => p.on), mark = p => (p.id === me ? 'me' : '');
     if (shown === 'game') {

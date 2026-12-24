@@ -5,7 +5,7 @@ Free browser games. There is nothing to build: the games are plain files, and a 
 | Folder | What it does for every game |
 | --- | --- |
 | `server/` | The live parts: `worker.js` answers the live addresses, `rooms.js` is one multiplayer room |
-| `shared/` | `net.js` connects the players of a room; also the fonts, and PeerJS as a backup. `played.js` remembers, in the player's browser only, what was played last |
+| `shared/` | `net.js` connects the players of a room; also the fonts, and PeerJS as a backup. `played.js` remembers, in the player's browser only, what was played last. `daily.js` is the daily challenge and the streak |
 | `_headers` | Security rules and caching, sent with every file |
 
 | Folder | Game |
