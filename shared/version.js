@@ -22,5 +22,7 @@
     if (now && now !== mine && tried !== now) return location.reload();
     note('This room was opened before the game’s latest update. If something looks wrong, ask the host to refresh the page.');
   };
-  globalThis.VERSION = { mine, meet };
+  // Pile Up's tower is shared and updates at once, so say when this page has fallen behind it.
+  const check = async () => { const now = mine && await latest(); if (now && now !== mine) note('This game just got an update. Refresh the page when you’re ready.'); };
+  globalThis.VERSION = { mine, meet, check };
 }

@@ -28,7 +28,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
       try { ws = new WebSocket(url); } catch { return alone(); }
       const give = setTimeout(() => ws.close(), 6000);
       ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', token, ...me }));
-      ws.onmessage = e => { const m = JSON.parse(e.data); if (!hello) { hello = met = true; tries = 0; clearTimeout(give); status('shared'); } on(m); };
+      ws.onmessage = e => { const m = JSON.parse(e.data); if (!hello) { if (met) globalThis.VERSION?.check(); hello = met = true; tries = 0; clearTimeout(give); status('shared'); } on(m); };
       ws.onclose = () => {
         clearTimeout(give); if (closed) return;
         if (!met) return alone();          // never got through: play alone
