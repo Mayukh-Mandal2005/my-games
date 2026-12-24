@@ -8,13 +8,6 @@ var PU = globalThis.PU || (globalThis.PU = {});
   // Fewest bodies that can possibly get anyone through each kind of room.
   const NEEDS = { chimney: 2, beds: 1, saws: 0, beams: 3, stomper: 4, cliff: 1 };
 
-  // A short list, so nobody finds the worst words lying in the tower. Extend it as you need.
-  const BAD = /f+u+c*k|sh[i1]t|b[i1]tch|cunt|n[i1]gg|f[a4]gg?[o0]t|r[a4]pe|wh[o0]re|slut|p[o0]rn|nazi|hitler|ch[u]+t[i1]y|b?h?ench[o0]d|m[a4]d[a4]rch|bh?[o0]sd|r[a4]nd[i1]|g[a4]{1,2}ndu|l[a4]ud[ae]|h[a4]r[a4]mi/i;
-  const cleanName = n => {
-    const s = String(n ?? '').normalize('NFKC').replace(/[^\p{L}\p{N}\p{M} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
-    return !s || BAD.test(s.replace(/[ ._'-]/g, '')) ? 'Nobody' : s;
-  };
-
   class Pile {
     // saved: what export() gave earlier for the same day
     constructor(day, rooms, saved) {
@@ -25,6 +18,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
       this.tops = saved?.tops ?? [];         // everyone who reached the top, in order
       this.deaths = saved?.deaths ?? 0;
       this.next = saved?.next ?? 1;
+      this.dust = saved?.dust ?? [];         // where crumbled bodies lay: someone may just have stood on one
     }
     get open() { return this.camps.length - 1; }
 
@@ -37,11 +31,16 @@ var PU = globalThis.PU || (globalThis.PU = {});
       const pile = this.piles[spot.room], gone = [];
       const body = { id: this.next++, x: spot.x, y: spot.y, cause, name: who.name, look: who.look, owner: who.id, held: 0 };
       // Two bodies never lie in the same spot: the older one crumbles.
-      if (cause === 'spike') for (let i = pile.length - 1; i >= 0; i--) if (pile[i].cause === 'spike' && Math.abs(pile[i].x - body.x) < .35 && Math.abs(pile[i].y - body.y) < .28) gone.push(...pile.splice(i, 1).map(b => b.id));
-      if (pile.length >= MAX_IN_ROOM) return null;
+      if (cause === 'spike') for (let i = pile.length - 1; i >= 0; i--) if (pile[i].cause === 'spike' && Math.abs(pile[i].x - body.x) < .35 && Math.abs(pile[i].y - body.y) < .28) gone.push(this.crumble(pile, i));
+      if (pile.length >= MAX_IN_ROOM) { // a full room loses its least useful body, so the newest one always counts
+        const least = Math.min(...pile.map(b => b.cause === 'spike' ? b.held : Infinity)); if (least === Infinity) return null;
+        gone.push(this.crumble(pile, pile.findIndex(b => b.cause === 'spike' && b.held === least)));
+      }
       pile.push(body); this.deaths++;
       return { body, room: spot.room, gone };
     }
+
+    crumble(pile, i) { const [b] = pile.splice(i, 1); this.dust.push({ x: b.x, y: b.y }); if (this.dust.length > 200) this.dust.shift(); return b.id; }
 
     // Counts the climbers each body held up. Your own bodies don't count for you.
     thank(who, ids) {
@@ -65,8 +64,8 @@ var PU = globalThis.PU || (globalThis.PU = {});
     enough(room) { return this.piles[room].length >= NEEDS[this.tower.rooms[room].kind]; }
 
     heldBy(id) { let n = 0; for (const pile of this.piles) for (const b of pile) if (b.owner === id) n += b.held; return n; }
-    export() { return { piles: this.piles, camps: this.camps, tops: this.tops, deaths: this.deaths, next: this.next }; }
+    export() { return { piles: this.piles, camps: this.camps, tops: this.tops, deaths: this.deaths, next: this.next, dust: this.dust }; }
   }
 
-  PU.Pile = Pile; PU.cleanName = cleanName; PU.NEEDS = NEEDS;
+  PU.Pile = Pile; PU.NEEDS = NEEDS;
 }

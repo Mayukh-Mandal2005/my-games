@@ -29,9 +29,9 @@ Your browser runs the climbing, so controls answer at once. When you die it tell
 
 The server is one Cloudflare Durable Object. It sleeps when nobody sends anything, and keeps each room as one row in its SQLite storage. On the free plan the first limit you would meet is 100,000 requests a day, where 20 messages count as one request.
 
-The server doesn't watch the climb itself, only where bodies land and that rooms open in order with enough bodies in them. Someone technical could cheat their way to the top. Before giving out prizes, record the key presses and replay them on the server: `sim.js` already runs there.
+Your browser also writes down the way you came, about 15 notes a second, and sends it with every death and every new camp. The server checks that legs could have done it: no teleporting, flying, walking through walls or spikes, and every place you stood must really be there. It leaves out the timing of saws and the stomper, so a clever program could still cheat a little. Before giving out prizes, look at that again.
 
-Names are visible to strangers, so `pile.js` has a short list of blocked words. Extend it as you need.
+Names are visible to strangers, so `names.js` blocks abusive ones, spelling tricks included, without blocking real names such as Akshit or Nazia.
 
 ## What each file does
 
@@ -40,8 +40,10 @@ Names are visible to strangers, so `pile.js` has a short list of blocked words. 
 | `level.js` | Builds the day's tower from its date. |
 | `sim.js` | Movement, what kills you, where a body lands. |
 | `pile.js` | The rules of the shared pile. Knows nothing about networks or databases. |
+| `trail.js` | Writes down the way you came, and checks it on the server. |
+| `names.js` | Which names strangers may see. |
 | `host.js` | Runs one shared tower: messages in, news out, saving. |
-| `server/worker.js` | Connects `host.js` to Cloudflare. The only file to rewrite for another host. |
+| `server/tower.js` | Connects `host.js` to Cloudflare. The only file to rewrite for another host. |
 | `net.js` | Connects the browser to the server, or runs `host.js` locally. |
 | `view.js` | All the drawing, on one 2D canvas. |
 | `sound.js` | Sounds made in code. |

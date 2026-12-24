@@ -9,7 +9,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
 
   let look = +(read('pu-look') ?? Math.floor(Math.random() * 10)), name = read('pu-name') ?? '';
   let tower = null, piles = [], camps = [], tops = [], deaths = 0, before = null, you = null, held = 0, crowd = 1, day = 0;
-  let mode = null, skew = 0, screen = 'home', me = null, back = 0, fresh = null, stood = new Set(), refs = 0, mine = 0, asked = 0;
+  let mode = null, skew = 0, screen = 'home', me = null, way = null, back = 0, fresh = null, stood = new Set(), refs = 0, mine = 0, asked = 0;
   const waiting = new Map(), others = new Map(), keys = new Set();
   const input = { dir: 0, jump: false };
   const open = () => camps.length - 1;
@@ -73,7 +73,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
   color(); $('name').value = name;
 
   // ---- playing ----
-  function spawn() { me = sim.spawn(tower, Math.min(open(), tower.rooms.length - 1)); me.squash = 1; back = 0; fresh = null; stood.clear(); }
+  function spawn() { me = sim.spawn(tower, Math.min(open(), tower.rooms.length - 1)); me.squash = 1; way = new PU.Trail(me); back = 0; fresh = null; stood.clear(); }
   function start() { if (!tower) return; show('game'); spawn(); if (coarse.matches) $('keys').hidden = true; if (!read('pu-seen')) say(crowd > 1 || deaths ? 'Climb. Everything black kills you.' : 'Climb. Everything black kills you, and the first bodies have to be yours.', 5); }
   $('enter').onsubmit = e => {
     e.preventDefault(); if (!tower) return;
@@ -88,7 +88,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
     me.dead = true; back = clock() + .75; view.burst(at.x, at.y, look, 18); view.shake = 1; sound.play(cause.replace(/\d/g, ''));
     keys.delete('jump');
     if (!spot) return;
-    const ref = ++refs, temp = { id: -ref, ...spot, name, look, mine: true, held: 0 }, sent = { t: 'die', day, ...at, cause, on: [...stood].filter(i => i > 0) };
+    const ref = ++refs, temp = { id: -ref, ...spot, name, look, mine: true, held: 0 }, sent = { t: 'die', day, ...at, cause, way: way.list, on: [...stood].filter(i => i > 0) };
     piles[spot.room].push(temp); fresh = temp; waiting.set(ref, { temp, sent }); net.send({ ...sent, ref });
     mine++; write('pu-mine', JSON.stringify({ day, n: mine }));
     const seen = +(read('pu-seen') ?? 0); write('pu-seen', seen + 1);
@@ -121,9 +121,10 @@ var PU = globalThis.PU || (globalThis.PU = {});
     if (me.landed) { me.landed = false; me.squash = 1; sound.play(me.on ? 'body' : 'land'); }
     if (me.on && me.on !== wasOn) stood.add(me.on.id);
     if (cause) return die(cause);
+    way.add(me, tower, camps.length);
     if (me.ground) {
       const top = me.y >= tower.height + .9, r = top ? tower.rooms.length : level.roomAt(tower, me.y);
-      if (r > open() && me.y >= r * level.H + .9 && (reached !== r || clock() - told > 1) && !(top && tops.some(t => t.owner === you))) { reached = r; told = clock(); net.send({ t: 'reach', day, room: r, on: [...stood].filter(i => i > 0) }); }
+      if (r > open() && me.y >= r * level.H + .9 && (reached !== r || clock() - told > 1) && !(top && tops.some(t => t.owner === you))) { reached = r; told = clock(); net.send({ t: 'reach', day, room: r, way: way.list, on: [...stood].filter(i => i > 0) }); }
       if (top && screen === 'game' && tops.some(t => t.owner === you)) { show('end'); ending(); sound.play('top'); for (let i = 0; i < 5; i++) view.burst(me.x + i - 2, me.y + 1, (look + i * 3) % 10, 16); }
     }
   }

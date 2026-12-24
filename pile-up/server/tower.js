@@ -3,7 +3,9 @@
 // and ../host.js, so moving to another host means rewriting only this file.
 import '../level.js';
 import '../sim.js';
+import '../names.js';
 import '../pile.js';
+import '../trail.js';
 import '../host.js';
 import { DurableObject } from 'cloudflare:workers';
 
@@ -48,7 +50,7 @@ export class Tower extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, text) {
-    if (typeof text !== 'string' || text.length > 2000) return ws.close(1009, 'Too big');
+    if (typeof text !== 'string' || text.length > 60000) return ws.close(1009, 'Too big');
     let m; try { m = JSON.parse(text); } catch { return; }
     const c = this.link(ws);
     if (m?.t === 'hi') { if (!c.who && typeof m.token === 'string' && m.token.length >= 16) { const id = await hash(m.token); if (!c.who) this.host.join(c, id, m); } return; }

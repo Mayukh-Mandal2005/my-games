@@ -54,13 +54,28 @@ var PU = globalThis.PU || (globalThis.PU = {});
     return deadly(p, tower, piles, time);
   }
 
-  // Returns what killed the climber, or null.
-  function deadly(p, tower, piles, time) {
+  function spiked(p, tower) {
     const l = p.x - HALF, r = p.x + HALF, b = p.y, t = p.y + TALL;
     for (let y = Math.floor(b); y <= Math.floor(t); y++) for (let x = Math.floor(l); x <= Math.floor(r); x++) {
       const c = tile(tower, x, y);
-      if ((c === '^' && b < y + .4 && r > x + .1 && l < x + .9) || (c === '>' && l < x + .35 && t > y + .08 && b < y + .92) || (c === '<' && r > x + .65 && t > y + .08 && b < y + .92)) return 'spike';
+      if ((c === '^' && b < y + .4 && r > x + .1 && l < x + .9) || (c === '>' && l < x + .35 && t > y + .08 && b < y + .92) || (c === '<' && r > x + .65 && t > y + .08 && b < y + .92)) return true;
     }
+    return false;
+  }
+
+  function beamed(p, tower, piles) {
+    const l = p.x - HALF, r = p.x + HALF, b = p.y, t = p.y + TALL, room = tower.rooms[roomAt(tower, p.y)], pile = piles[room.index] || [];
+    for (let i = 0; i < room.beams.length; i++) {
+      const m = beamAt(room, i, pile);
+      if (b < m.y + .06 && t > m.y - .06 && r > m.x0 && l < m.x1) return 'beam' + i;
+    }
+    return null;
+  }
+
+  // Returns what killed the climber, or null.
+  function deadly(p, tower, piles, time) {
+    if (spiked(p, tower)) return 'spike';
+    const l = p.x - HALF, r = p.x + HALF, b = p.y, t = p.y + TALL;
     const room = tower.rooms[roomAt(tower, p.y)], pile = piles[room.index] || [];
     for (let i = 0; i < room.saws.length; i++) {
       const s = sawAt(room, i, pile, time);
@@ -68,10 +83,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
       const dx = Math.max(l - s.x, 0, s.x - r), dy = Math.max(b - s.y, 0, s.y - t);
       if (dx * dx + dy * dy < (s.r * .88) ** 2) return 'saw' + i;
     }
-    for (let i = 0; i < room.beams.length; i++) {
-      const m = beamAt(room, i, pile);
-      if (b < m.y + .06 && t > m.y - .06 && r > m.x0 && l < m.x1) return 'beam' + i;
-    }
+    const beam = beamed(p, tower, piles); if (beam) return beam;
     for (let i = 0; i < room.stomps.length; i++) {
       const s = stompAt(room, i, pile, time);
       if (r > s.x + .08 && l < s.x + s.w - .08 && t > s.y) return 'stomp' + i;
@@ -138,5 +150,5 @@ var PU = globalThis.PU || (globalThis.PU = {});
     return { room: room.index, x: round(Math.max(1 + BODY, Math.min(W - 1 - BODY, x))), y: round(y), cause };
   }
 
-  PU.sim = { STEP, HALF, TALL, BODY, THICK, spawn, step, deadly, sawAt, beamAt, stompAt, lay };
+  PU.sim = { STEP, HALF, TALL, BODY, THICK, spawn, step, deadly, spiked, beamed, sawAt, beamAt, stompAt, lay };
 }

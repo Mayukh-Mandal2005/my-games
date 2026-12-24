@@ -4,11 +4,11 @@
 // browser's own storage for playing offline.
 var PU = globalThis.PU || (globalThis.PU = {});
 {
-  const { level, Pile, cleanName } = PU;
+  const { level, Pile, cleanName, checkTrail } = PU;
   const CROWD = 40;                       // above this many players, live positions are switched off
 
   class Host {
-    constructor(store, connections, now = Date.now) { this.store = store; this.connections = connections; this.now = now; this.pace = new WeakMap(); this.load(); }
+    constructor(store, connections, now = Date.now, check = checkTrail) { this.check = check; this.store = store; this.connections = connections; this.now = now; this.pace = new WeakMap(); this.load(); }
 
     read(key) { const t = this.store.get(key); return t ? JSON.parse(t) : null; }
     load() {
@@ -33,7 +33,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
 
     // who: an id the player can't choose freely, made by the wrapper from their secret token
     join(c, id, m) {
-      this.roll();
+      this.roll(); this.pace.set(c, { from: this.now(), n: 0, died: 0, since: this.now() });
       c.who = { id, name: cleanName(m.name), look: this.look(m.look) };
       c.send(this.today(c));
       this.all({ t: 'crowd', n: this.crowd() }, c);
@@ -50,7 +50,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
     // Returns false when a connection sends far more than the game ever would.
     message(c, m) {
       if (!c.who || !m || typeof m !== 'object') return true;
-      const now = this.now(), pace = this.pace.get(c) ?? { from: now, n: 0, died: 0 }; this.pace.set(c, pace);
+      const now = this.now(), pace = this.pace.get(c) ?? { from: now, n: 0, died: 0, since: 0 }; this.pace.set(c, pace); // forgotten while the server slept
       if (now - pace.from > 5000) { pace.from = now; pace.n = 0; }
       if (++pace.n > 60) return pace.n < 400;
       const was = this.pile.day; this.roll();
@@ -59,19 +59,27 @@ var PU = globalThis.PU || (globalThis.PU = {});
       } else if (m.t === 'me') {
         c.who = { ...c.who, name: cleanName(m.name), look: this.look(m.look) }; c.send({ t: 'you', name: c.who.name });
       } else if (m.t === 'die') {
-        const ok = was === this.pile.day && m.day === was && now - pace.died > 500 && this.pile.die(c.who, m, m.cause);
+        const ok = was === this.pile.day && m.day === was && now - pace.died > 500 && this.came(m, m) && this.pile.die(c.who, m, m.cause);
         if (!ok) { c.send({ t: 'no', ref: m.ref }); return true; }
-        pace.died = now;
+        pace.died = pace.since = now;
         const thanked = this.thank(c, m.on);
         this.save([...new Set([ok.room, ...thanked])]);
         const news = { t: 'body', room: ok.room, body: ok.body, gone: ok.gone, deaths: this.pile.deaths };
         this.all(news, c); c.send({ ...news, ref: m.ref });
       } else if (m.t === 'reach' && m.day === this.pile.day) {
+        const way = this.came(m);
+        // at the way into that room, standing, and not sooner than legs can carry anyone
+        if (!way || !way.ground || way.y < m.room * level.H + .9 || way.ticks / 60 * 1000 > now - pace.since + 1500) return true;
         const got = this.pile.reach(c.who, m.room, now); if (!got) return true;
         this.save(this.thank(c, m.on));
         this.all({ t: 'reach', ...got });
       }
       return true;
+    }
+    // Did they really climb there? `at` is where they say they died.
+    came(m, at) {
+      const p = this.pile, way = this.check(m.way, { tower: p.tower, piles: p.piles, dust: p.dust, camps: p.camps.length });
+      return !way || at && (Math.abs(way.x - at.x) > .6 || Math.abs(way.y - at.y) > 1.3) ? null : way;
     }
     thank(c, ids) {
       const rooms = this.pile.thank(c.who, ids);
