@@ -231,7 +231,8 @@
   // peer: options for PeerJS, only used by the backup.
   globalThis.ROOMS = (game, { ordered = true, peer = {} } = {}) => {
     const first = ours(game, ordered), second = backup(game, ordered, peer);
-    const either = what => code => first[what](code).catch(e => { if (e.code !== 'offline') throw e; return second[what](code); }).then(counted);
+    const either = what => code => first[what](code).catch(e => { if (e.code !== 'offline') throw e; return second[what](code); })
+      .then(port => { globalThis.COUNT?.(what === 'host' ? 'room' : 'join', `${game}/${code}`); return counted(port); });
     return { host: either('host'), join: either('join') };
   };
   Object.assign(globalThis.ROOMS, { split, joiner });
