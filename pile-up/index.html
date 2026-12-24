@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pile Up</title>
+<meta name="description" content="One brutal tower a day, shared by everyone. When you die, your body becomes a step for the next climber. Free, no sign-up, plays in the browser.">
+<meta name="theme-color" content="#4fb4f5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='14' y='66' width='72' height='26' rx='13' fill='%234260ff'/%3E%3Crect x='6' y='38' width='72' height='26' rx='13' fill='%23ff4b3e'/%3E%3Crect x='24' y='10' width='66' height='26' rx='13' fill='%23ffcf1a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The game: a tower full of spikes, and the bodies of everyone who tried"></canvas>
+<div id="app" data-screen="home">
+  <header>
+    <button id="leave" class="chip" type="button">Leave</button>
+    <p id="facts"></p>
+    <button id="mute" class="chip" type="button" aria-pressed="false">Sound on</button>
+  </header>
+
+  <main id="home">
+    <h1 aria-label="Pile Up"><span aria-hidden="true"><i>P</i><i>i</i><i>l</i><i>e</i></span><span aria-hidden="true"><i>U</i><i>p</i></span></h1>
+    <p class="lead">One tower a day, the same for everyone. When you die, your body stays and the next climber stands on it.</p>
+    <form id="enter">
+      <div id="looks" role="radiogroup" aria-label="Your colour"></div>
+      <label for="name" class="hide">Your name</label>
+      <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
+      <button id="play" class="big" type="submit">Climb</button>
+    </form>
+    <p id="news" role="status"></p>
+  </main>
+
+  <main id="game">
+    <p id="say" role="status"></p>
+    <div id="pad" aria-hidden="true"><button id="left" type="button"></button><button id="right" type="button"></button><button id="jump" type="button">Jump</button></div>
+    <p id="keys">Arrow keys to move, Space to jump</p>
+  </main>
+
+  <main id="end">
+    <section>
+      <h2 id="place"></h2>
+      <p id="story"></p>
+      <ol id="tops"></ol>
+      <div class="row"><button id="share" class="big" type="button">Copy result</button><button id="again" class="big plain" type="button">Climb again</button></div>
+      <p id="nextIn"></p>
+    </section>
+  </main>
+  <p id="lost" role="alert">Finding the tower again. Bodies you leave now are kept until it answers.</p>
+</div>
+<script src="config.js"></script>
+<script src="level.js"></script>
+<script src="sim.js"></script>
+<script src="pile.js"></script>
+<script src="host.js"></script>
+<script src="net.js"></script>
+<script src="sound.js"></script>
+<script src="view.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
