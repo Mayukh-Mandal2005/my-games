@@ -5,7 +5,9 @@ A multiplayer drawing and guessing game for 2 to 12 friends. One draws, the rest
 - **Pranks:** guess right to earn ink, then flip the artist's canvas, shake it, hide the ink, mix up the colours or swap the pen for a fat marker.
 - **Faker round:** everyone adds one line to the same drawing, but one player only knows the category.
 - **Gallery:** every drawing replays at the end and can be saved as a GIF.
-- **Computer players** fill empty seats, or play a whole game with you.
+- **Computer players** fill empty seats, or play a whole game with you. They look at the drawing, the letters and what has already been guessed, so they can be wrong but never repeat a wrong word.
+- **Words get harder** from the first round to the last. The artist picks one of three, and medium and hard words pay 1.5 and 2 times the points.
+- **Quick guesses pay more:** the points fall as the clock runs, while letters appear one by one.
 
 ## Put it online
 
@@ -24,11 +26,17 @@ The host's browser knows the secret word, so a technical host could peek. That i
 | File | Job |
 | --- | --- |
 | `engine.js` | The rules: turns, guesses, scores, pranks, faker rounds, and what each player may see. |
-| `words.js` | The words, grouped by category. |
+| `words.js` | Over 900 words in easy, medium and hard, grouped by category (only the faker is told the category). |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `ink.js` | The canvas: drawing, fill, undo, replays and the GIF maker. |
-| `bots.js`, `doodles.js` | Computer players and the pictures they can draw. |
+| `bots.js` | Computer players: when they speak, what they guess and how they draw. |
+| `doodles.js`, `sketches.js` | The pictures they can draw: ours in colour, and real people's doodles. |
+| `eye.js`, `eye.bin` | How they recognise a drawing: a small neural network that runs in the host's browser. Loaded only in rooms with computer players. |
 | `faces.js`, `sound.js` | Player faces and icons (SVG), and sounds made in code. |
 | `main.js` | Screens, the pen, chat, and running the room as host. |
 | `config.js` | Settings: player limit. |
 | `test.js` | Plays 200 whole games to check the rules: `node test.js` |
+
+## Credit
+
+`sketches.js` holds drawings from [Quick, Draw!](https://github.com/googlecreativelab/quickdraw-dataset) by Google, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), made smaller. `eye.bin` was trained on the same dataset: 273 kinds of drawing, 1,500 examples of each. It names the right one first time for about 66% of drawings it has not seen before, and has it in its top five for about 89%. The other words in the game it does not know by sight, so there the computer players go by the letters alone.
