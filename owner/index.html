@@ -26,6 +26,8 @@
   #notes { padding: 0; list-style: none; }
   #notes li { padding: 12px 0; border-bottom: 1px solid rgba(128,128,128,.3); }
   #notes p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #notes .who { font-weight: 600; }
+  #notes .who a { margin-left: 10px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
   #notes small { color: var(--soft); margin-right: 12px; }
   @media (max-width: 480px) { table { font-size: 14px; } th, td { padding: 8px 3px; white-space: normal; } th { vertical-align: bottom; font-size: 13px; } #days td { white-space: nowrap; } }
   .own label { display: flex; gap: 10px; align-items: center; margin-top: 16px; min-height: 44px; }
@@ -118,6 +120,11 @@
       const li = el('li'), bin = el('button', 'Delete');
       bin.type = 'button';
       bin.onclick = async () => { if (!confirm('Delete this message?')) return; if ((await ask(`/note/${n.id}`, 'DELETE')).ok) { data.notes = data.notes.filter(x => x.id !== n.id); draw(); } };
+      if (n.name || n.email) {
+        const who = el('p', n.name || ''); who.className = 'who';
+        if (n.email) { const mail = el('a', n.email); mail.href = `mailto:${encodeURIComponent(n.email).replace('%40', '@')}`; who.append(mail); }
+        li.append(who);
+      }
       li.append(el('p', n.words), el('small', `${n.game === 'home' ? 'Home page' : name(n.game)}, ${n.device}, ${new Date(n.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`), bin);
       return li;
     }));

@@ -1,9 +1,10 @@
 // The site's own counter and feedback box, kept in one small database.
 // It stores totals only ("Humbug was opened 12 times on Tuesday") and the words people send
-// with the feedback button. No cookies, no ids, and no addresses are ever written down.
+// with the feedback button, with a name and email only if they chose to add them. Those can be
+// read only with the owner's key. No cookies, no ids, and no internet addresses are ever written down.
 //
 //   POST   /api/count              {g: game, w: what}
-//   POST   /api/feedback           {g: game, d: device, t: words}
+//   POST   /api/feedback           {g: game, d: device, t: words, n: name, e: email} (the last two may be empty)
 //   GET    /api/owner              everything, for /owner/ (needs the owner's key)
 //   DELETE /api/owner/note/<id>    throw a message away (needs the owner's key)
 import { DurableObject } from 'cloudflare:workers';
@@ -11,6 +12,7 @@ import { DurableObject } from 'cloudflare:workers';
 const WHAT = ['open', 'play', 'room', 'join'];
 const GAME = /^[a-z][a-z-]{1,23}$/;
 const MAX_GAMES_A_DAY = 40;              // so made-up names can't fill the database
+const EMAIL = /^[^\s@<>"',;:?&]+@[^\s@<>"',;:?&]+\.[^\s@<>"',;:?&]+$/, MAX_NAME = 60, MAX_EMAIL = 120;
 const MAX_WORDS = 1000, MAX_A_DAY = 200, KEPT = 2000;
 const MAX_EACH = 5, EACH_FOR = 600000;   // one person can send five messages in ten minutes
 export const MIN_KEY = 12;
@@ -24,7 +26,9 @@ export class Stats extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql; this.senders = new Map();   // only in memory, forgotten when this goes to sleep
     this.sql.exec('CREATE TABLE IF NOT EXISTS counts (day TEXT, game TEXT, what TEXT, n INTEGER, PRIMARY KEY (day, game, what)) WITHOUT ROWID');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, game TEXT, device TEXT, words TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, game TEXT, device TEXT, words TEXT, name TEXT, email TEXT)');
+    // A table made before people could add their name and email gets the two columns once.
+    for (const column of ['name', 'email']) try { this.sql.exec(`ALTER TABLE notes ADD COLUMN ${column} TEXT`); } catch { /* it has it */ }
   }
 
   async fetch(request) {
@@ -46,13 +50,14 @@ export class Stats extends DurableObject {
   }
 
   note(body, from) {
-    const { g, d, t } = body ?? {}, words = typeof t === 'string' ? t.trim() : '';
-    if (!GAME.test(g) || !words || words.length > MAX_WORDS) return reply(400);
+    const { g, d } = body ?? {}, [words, name, email] = [body?.t, body?.n, body?.e].map(v => (typeof v === 'string' ? v.trim() : ''));
+    if (!GAME.test(g) || !words || words.length > MAX_WORDS || name.length > MAX_NAME) return reply(400);
+    if (email && (email.length > MAX_EMAIL || !EMAIL.test(email))) return reply(422);
     const now = Date.now(), mine = (this.senders.get(from) ?? []).filter(at => now - at < EACH_FOR);
     const since = now - 86400000, today = this.sql.exec('SELECT COUNT(*) AS n FROM notes WHERE at > ?', since).one().n;
     if (mine.length >= MAX_EACH || today >= MAX_A_DAY) return reply(429);
     this.senders.set(from, [...mine, now]); if (this.senders.size > 500) this.senders.delete(this.senders.keys().next().value);
-    this.sql.exec('INSERT INTO notes (at, game, device, words) VALUES (?, ?, ?, ?)', now, g, d === 'phone' ? 'phone' : 'computer', words);
+    this.sql.exec('INSERT INTO notes (at, game, device, words, name, email) VALUES (?, ?, ?, ?, ?, ?)', now, g, d === 'phone' ? 'phone' : 'computer', words, name || null, email || null);
     this.sql.exec('DELETE FROM notes WHERE id <= (SELECT MAX(id) FROM notes) - ?', KEPT);
     return reply(204);
   }
@@ -67,7 +72,7 @@ export class Stats extends DurableObject {
     if (note && request.method === 'DELETE') { this.sql.exec('DELETE FROM notes WHERE id = ?', Number(note[1])); return reply(204); }
     if (path !== '/api/owner' || request.method !== 'GET') return reply(404);
     const counts = this.sql.exec('SELECT day, game, what, n FROM counts WHERE day > ? ORDER BY day', day(90)).toArray();
-    const notes = this.sql.exec('SELECT id, at, game, device, words FROM notes ORDER BY id DESC LIMIT 200').toArray();
+    const notes = this.sql.exec('SELECT id, at, game, device, words, name, email FROM notes ORDER BY id DESC LIMIT 200').toArray();
     return reply(200, { today: day(), week: day(6), month: day(29), counts, notes });
   }
 }
