@@ -64,3 +64,5 @@ const Sound = (() => {
     toggle: () => { on = !on; try { localStorage.setItem('ring.sound', on ? 'on' : 'off'); } catch (e) {} wake(); if (out) out.gain.value = on ? VOLUME : 0; return on; },
   });
 })();
+// iPhone and iPad only let sound start once a tap has finished, so ask again after each one.
+if (typeof addEventListener === 'function') for (const t of ['pointerup', 'click']) addEventListener(t, () => Sound.wake(), true);

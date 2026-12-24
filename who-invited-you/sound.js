@@ -50,3 +50,5 @@ var WY = globalThis.WY || (globalThis.WY = {});
     play(k) { if (!off && ctx && out) try { S[k](); } catch { /* never let a sound stop the game */ } },
   };
 }
+// iPhone and iPad only let sound start once a tap has finished, so ask again after each one.
+if (typeof addEventListener === 'function') for (const t of ['pointerup', 'click']) addEventListener(t, () => WY.sound.unlock(), true);

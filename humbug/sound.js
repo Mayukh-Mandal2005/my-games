@@ -26,3 +26,5 @@ var HB = globalThis.HB || (globalThis.HB = {});
     play(k) { if (!off && ctx && out) try { SOUNDS[k](); } catch { /* never let a sound stop the game */ } },
   };
 }
+// iPhone and iPad only let sound start once a tap has finished, so ask again after each one.
+if (typeof addEventListener === 'function') for (const t of ['pointerup', 'click']) addEventListener(t, () => HB.sound.unlock(), true);

@@ -28,3 +28,5 @@ const Sound = (() => {
   fn.wake = wake; fn.isOn = () => on; fn.toggle = () => { on = !on; try { localStorage.setItem('bells.sound', on ? 'on' : 'off'); } catch (e) {} wake(); if (out) out.gain.value = on ? .7 : 0; return on; };
   return fn;
 })();
+// iPhone and iPad only let sound start once a tap has finished, so ask again after each one.
+if (typeof addEventListener === 'function') for (const t of ['pointerup', 'click']) addEventListener(t, () => Sound.wake(), true);
