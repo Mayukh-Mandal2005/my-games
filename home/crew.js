@@ -9,6 +9,8 @@
 // Everything else is in screen pixels, because the crew can swim anywhere: when the page scrolls
 // down to the games, each drop leaves the stage and finds a card to hide behind.
 
+import { createRipples } from './ripples.js';
+
 const DROPS = 7;
 const TAU = Math.PI * 2;
 const { sin, cos, abs, max, min, floor } = Math;
@@ -172,13 +174,17 @@ function makeProgram(gl) {
 }
 
 // stage: the element the scenes play in.
+// ripples: optional, the canvas behind for the coloured rings around the crew.
 // cards: optional, a function giving the boxes of the game cards on screen right now
 //        ({ x, y, w, h, open }, in screen pixels, `open` from 0 to 1).
 // Returns null when the browser can't draw it, so the page can show a still picture instead.
-export function createCrew(canvas, { stage, cards = () => [], still = false }) {
+export function createCrew(canvas, { stage, ripples = null, cards = () => [], still = false }) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
   if (!gl) return null;
 
+  // Colours are squared here and square-rooted in the shaders: mixing them that way stays bright.
+  const colours = COLOURS.flatMap((hex) => [1, 3, 5].map((n) => (parseInt(hex.slice(n, n + 2), 16) / 255) ** 2));
+  const rings = createRipples(ripples, colours);
   const where = {};
   function setUp() {
     const program = makeProgram(gl);
@@ -190,8 +196,7 @@ export function createCrew(canvas, { stage, cards = () => [], still = false }) {
     gl.enableVertexAttribArray(at);
     gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
     for (const name of ['tall', 'melt', 'drops', 'eyes', 'colours']) where[name] = gl.getUniformLocation(program, name);
-    // Colours are squared here and square-rooted in the shader: mixing them that way stays bright.
-    gl.uniform3fv(where.colours, COLOURS.flatMap((hex) => [1, 3, 5].map((n) => (parseInt(hex.slice(n, n + 2), 16) / 255) ** 2)));
+    gl.uniform3fv(where.colours, colours);
     return true;
   }
   if (!setUp()) return null;
@@ -301,6 +306,7 @@ export function createCrew(canvas, { stage, cards = () => [], still = false }) {
 
   function draw() {
     if (lost || !canvas.width) return;
+    rings?.draw(drops, clock, sharpest > 1 ? 0.5 : 0.34);
     const biggest = drops.reduce((m, d) => max(m, d.r), 0);
     const melt = min(MELT * home.unit, biggest * 0.17) * sharp || 1;
     drops.forEach((d, i) => {

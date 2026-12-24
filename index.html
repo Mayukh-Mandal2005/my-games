@@ -25,6 +25,7 @@
 <script type="module" src="home/main.js"></script>
 </head>
 <body>
+<canvas id="ripples" aria-hidden="true"></canvas>
 <canvas id="crew" aria-hidden="true"></canvas>
 <header class="hero">
   <p class="brand"><img src="home/mark.svg" width="32" height="32" alt="">Peak Games</p>
@@ -38,76 +39,90 @@
   </div>
 </header>
 <main>
+  <section id="recent" aria-labelledby="again" hidden>
+    <h2 id="again">Play again</h2>
+    <ul></ul>
+    <button id="forget" type="button">Clear this list</button>
+  </section>
   <section aria-labelledby="games">
     <h2 id="games">Or choose your own</h2>
+    <div class="genres" role="group" aria-label="Kinds of games">
+      <button type="button" data-genre="" aria-pressed="true">All</button>
+      <button type="button" data-genre="fight" aria-pressed="false">Fight</button>
+      <button type="button" data-genre="party" aria-pressed="false">Party</button>
+      <button type="button" data-genre="draw" aria-pressed="false">Draw</button>
+      <button type="button" data-genre="bluff" aria-pressed="false">Bluff</button>
+      <button type="button" data-genre="jump" aria-pressed="false">Jump</button>
+      <button type="button" data-genre="one" aria-pressed="false">One player</button>
+    </div>
     <ul class="games">
-      <li><a class="game" href="pile-up/" data-game="pile-up" style="--c: #7a4dff">
+      <li><a class="game" href="pile-up/" data-game="pile-up" data-genres="jump one" style="--c: #7a4dff">
         <span class="picture"><img src="thumbs/pile-up.webp" width="800" height="600" alt=""></span>
         <span class="name">Pile Up</span>
         <span class="line">One tower a day. Climb it on everyone who died before you.</span>
         <span class="players">Everyone, all day</span>
       </a></li>
-      <li><a class="game" href="new-rule/" data-game="new-rule" style="--c: #1f9cff">
+      <li><a class="game" href="new-rule/" data-game="new-rule" data-genres="fight" style="--c: #1f9cff">
         <span class="picture"><img src="thumbs/new-rule.webp" width="800" height="600" alt=""></span>
         <span class="name">New Rule</span>
         <span class="line">Lose the fight, add a rule for everyone.</span>
         <span class="players">Up to 8 players</span>
       </a></li>
-      <li><a class="game" href="me-again/" data-game="me-again" style="--c: #00b8a0">
+      <li><a class="game" href="me-again/" data-game="me-again" data-genres="fight one" style="--c: #00b8a0">
         <span class="picture"><img src="thumbs/me-again.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Me Again</span>
         <span class="line">Ten-second fights, then your past selves return.</span>
         <span class="players">Up to 6 players</span>
       </a></li>
-      <li><a class="game" href="four-idiots/" data-game="four-idiots" style="--c: #a06bff">
+      <li><a class="game" href="four-idiots/" data-game="four-idiots" data-genres="party" style="--c: #a06bff">
         <span class="picture"><img src="thumbs/four-idiots.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Four Idiots, One Body</span>
         <span class="line">Everyone moves one arm or leg of the same man.</span>
         <span class="players">Up to 8 players</span>
       </a></li>
-      <li><a class="game" href="doodlejack/" data-game="doodlejack" style="--c: #ffb800">
+      <li><a class="game" href="doodlejack/" data-game="doodlejack" data-genres="party draw bluff" style="--c: #ffb800">
         <span class="picture"><img src="thumbs/doodlejack.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Doodlejack</span>
         <span class="line">Draw, guess and sabotage your friends.</span>
         <span class="players">Up to 12 players</span>
       </a></li>
-      <li><a class="game" href="paper-knuckles/" data-game="paper-knuckles" style="--c: #ff4d3d">
+      <li><a class="game" href="paper-knuckles/" data-game="paper-knuckles" data-genres="fight draw" style="--c: #ff4d3d">
         <span class="picture"><img src="thumbs/paper-knuckles.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Paper Knuckles</span>
         <span class="line">Your drawing comes alive and fights.</span>
         <span class="players">Up to 8 players</span>
       </a></li>
-      <li><a class="game" href="humbug/" data-game="humbug" style="--c: #ff5fa8">
+      <li><a class="game" href="humbug/" data-game="humbug" data-genres="party bluff" style="--c: #ff5fa8">
         <span class="picture"><img src="thumbs/humbug.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Humbug</span>
         <span class="line">Make up a lie, spot the truth.</span>
         <span class="players">Up to 10 players</span>
       </a></li>
-      <li><a class="game" href="who-invited-you/" data-game="who-invited-you" style="--c: #e0115f">
+      <li><a class="game" href="who-invited-you/" data-game="who-invited-you" data-genres="party bluff" style="--c: #e0115f">
         <span class="picture"><img src="thumbs/who-invited-you.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Who Invited You?</span>
         <span class="line">Gatecrash a wedding without getting caught.</span>
         <span class="players">Up to 10 players</span>
       </a></li>
-      <li><a class="game" href="rotten-egg/" data-game="rotten-egg" style="--c: #12b59a">
+      <li><a class="game" href="rotten-egg/" data-game="rotten-egg" data-genres="party" style="--c: #12b59a">
         <span class="picture"><img src="thumbs/rotten-egg.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Rotten Egg</span>
         <span class="line">Quick mini-games, the worst player is out.</span>
         <span class="players">Up to 12 players</span>
       </a></li>
-      <li><a class="game" href="dunkem/" data-game="dunkem" style="--c: #ff8a1f">
+      <li><a class="game" href="dunkem/" data-game="dunkem" data-genres="fight" style="--c: #ff8a1f">
         <span class="picture"><img src="thumbs/dunkem.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Dunkem</span>
         <span class="line">Bumper cars on a biscuit in chai.</span>
         <span class="players">Up to 8 players</span>
       </a></li>
-      <li><a class="game" href="drowned-bells/" data-game="drowned-bells" style="--c: #4a6cff">
+      <li><a class="game" href="drowned-bells/" data-game="drowned-bells" data-genres="one" style="--c: #4a6cff">
         <span class="picture"><img src="thumbs/drowned-bells.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">The Drowned Bells</span>
         <span class="line">Turn-based strategy on rising and falling tides.</span>
         <span class="players">1 player</span>
       </a></li>
-      <li><a class="game" href="ring-and-run/" data-game="ring-and-run" style="--c: #ffa53d">
+      <li><a class="game" href="ring-and-run/" data-game="ring-and-run" data-genres="jump one" style="--c: #ffa53d">
         <span class="picture"><img src="thumbs/ring-and-run.webp" width="800" height="600" alt="" loading="lazy"></span>
         <span class="name">Ring and Run</span>
         <span class="line">Ring the bells and outrun the sea.</span>
