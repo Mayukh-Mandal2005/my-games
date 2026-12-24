@@ -6,7 +6,7 @@ Ten-second fights in the neon rain for up to 6 friends. After every round time r
 - **Controls:** WASD or arrows to move, aim with the mouse and click to shoot, Space to dash. Shots pass through you while you dash. On a phone, drag to move; Shoot aims for you. Without a mouse, press J, F, X or Enter to shoot with the same help.
 - **Five shots a round.** They bounce off one wall.
 - **Been hit?** Keep playing. What you do is still recorded, so if a later you stops that shot, the rest of it counts.
-- **Fight yourself:** a game for one. Smash every lamp in ten seconds while all your earlier rounds shoot at you. The street and lamps change every day and are the same for everyone. Lasting three rounds is one of the site's two daily challenges (`../shared/daily.js`).
+- **Fight yourself:** a game for one. Smash every lamp in ten seconds while all your earlier rounds shoot at you. The street and lamps change every day and are the same for everyone.
 - **Computer players** fill empty seats, or play a whole match with you.
 
 ## Put it online

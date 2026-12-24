@@ -163,22 +163,23 @@
   const busy = on => { for (const b of $('enter').querySelectorAll('button')) b.disabled = on; };
   const setHash = h => { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* not allowed here */ } };
 
-  // Everyone in the world gets the same lamps and streets on the same day. It is part of the daily
-  // challenge (../shared/daily.js), which also remembers your best and your streak.
-  const bestToday = () => DAILY.state().result.me ?? 0;
-  let bestBefore = 0, counted = 0, reward = ''; // your best when this try began, and the words for a challenge you just finished
+  // Everyone in the world gets the same lamps and streets on the same day. A new day starts at midnight in India.
+  const DAY = 864e5, FIRST = Date.UTC(2026, 11, 24) - 5.5 * 36e5; // when day 1 began
+  const today = () => Math.floor((Date.now() - FIRST) / DAY) + 1;
+  const dayName = day => new Date(FIRST + 5.5 * 36e5 + (day - 1) * DAY).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const timeLeft = () => { const m = Math.max(1, Math.ceil((FIRST + today() * DAY - Date.now()) / 6e4)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+  const bestToday = () => { const b = keep.get('best'); return b?.day === today() ? b.won : 0; };
+  let bestBefore = 0; // your best when this try began
   function lasted(s) { // called with every piece of news while you fight yourself
-    if (s.round === 1 && s.ph === 'ready') { bestBefore = bestToday(); counted = 0; reward = ''; }
-    if (s.solo.won <= counted) return;
-    counted = s.solo.won;
-    if (DAILY.mark({ me: counted }, game.seed)) reward = `Today’s challenge done. ${DAILY.streakLine()}`;
+    if (s.round === 1 && s.ph === 'ready') bestBefore = bestToday();
+    if (game.seed === today() && s.solo.won > bestToday()) keep.set('best', { day: game.seed, won: s.solo.won });
   }
 
   async function open(kind, want) {
     sound.unlock(); keep.set('name', $('name').value.trim()); keep.set('umbrella', k); $('note').textContent = ''; document.activeElement?.blur();
     mode = kind === 'now' || kind === 'alone' ? kind : 'room'; info = null; me = null; guest = null; drove = false;
     if (kind === 'now') { game = null; runHost(null); for (let i = 0; i < 3; i++) game.add({ bot: true }); game.start(); return; }
-    if (kind === 'alone') { game = null; port = null; conns = new Map(); boot(new MA.Alone((id, m) => { if (m.t === 'v') onInfo(m.s); }, DAILY.today())); me = game.add({ name: myName(), k }).id; seenEv = 0; game.start(); return; }
+    if (kind === 'alone') { game = null; port = null; conns = new Map(); boot(new MA.Alone((id, m) => { if (m.t === 'v') onInfo(m.s); }, today())); me = game.add({ name: myName(), k }).id; seenEv = 0; game.start(); return; }
     code = want || newCode(); busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();
@@ -218,11 +219,11 @@
       $('rounds').replaceChildren('Rounds', ...[4, 6, 8].map(n => el('button', { type: 'button', className: 'chip', 'aria-pressed': n === s.cfg.rounds, onclick: () => toHost({ t: 'rounds', n }) }, String(n))));
       $('startNote').textContent = s.soon ? 'The host left. The next round starts in a moment.' : !boss ? 'The host starts the game. Try the controls while you wait.' : on.length < 2 ? 'You need at least one more player.' : '';
     } else if (s.solo) {
-      const n = s.solo.won, best = Math.max(bestBefore, n), fresh = n > bestBefore, { done, streak } = DAILY.state(); if (old?.ph !== 'over') sound.play(fresh && n ? 'win' : 'lose');
+      const n = s.solo.won, best = Math.max(bestBefore, n), fresh = n > bestBefore; if (old?.ph !== 'over') sound.play(fresh && n ? 'win' : 'lose');
       $('winner').textContent = n ? `You lasted ${plural(n, 'round')}` : 'Round 1 beat you';
       $('why').textContent = (s.solo.over === 'late' ? 'You ran out of time with lamps still lit.' : `You from round ${s.solo.by} got you.`) + (n ? fresh ? ' That is your best today.' : ` Your best today is ${best}.` : '');
       $('table').replaceChildren(); $('again').hidden = false; $('again').textContent = 'Try again'; $('tell').hidden = !n; $('tell').textContent = 'Copy result'; $('toLobby').hidden = false; $('toLobby').textContent = 'Home';
-      $('endNote').textContent = (reward || (done.me || done.pile ? `Today’s challenge is done. ${DAILY.streakLine(streak)}` : `Last ${DAILY.GOAL} rounds to finish today’s challenge.`)) + ` Everyone gets the same street, and a new one opens in ${DAILY.timeLeft()}.`;
+      $('endNote').textContent = `Everyone gets the same street today. A new one opens in ${timeLeft()}.`;
     } else {
       const top = [...on].sort((a, b) => b.pts - a.pts || b.hits - a.hits), tie = top[1]?.pts === top[0].pts && top[1].hits === top[0].hits;
       if (old?.ph !== 'over') sound.play(top[0].id === me ? 'win' : 'lose');
@@ -270,9 +271,9 @@
       if (ctl.x || ctl.y) drove ||= w.t; if (drove && w.t - drove > 200 || w.round > 1) $('hint').classList.remove('on');
     } else if (w.ph === 'done') {
       if (fresh) { sound.hush(); say(''); $('hint').classList.remove('on'); }
-      if (w.solo) { if (info?.solo?.over) say(info.solo.over === 'late' ? 'Too slow' : 'Got you', info.solo.over === 'late' ? 'There is still a lamp lit.' : `That was you from round ${info.solo.by}.`); else say('Lights out', reward && info.solo.won === DAILY.GOAL ? reward : ''); }
+      if (w.solo) { if (info?.solo?.over) say(info.solo.over === 'late' ? 'Too slow' : 'Got you', info.solo.over === 'late' ? 'There is still a lamp lit.' : `That was you from round ${info.solo.by}.`); else say('Lights out'); }
       else if (info?.ph === 'done' && saidAt === '|') { const n = info.gains[me] || 0; say(n ? `+${n}` : 'None left', n ? n === 1 ? 'One of you is still standing' : `${n} of you are still standing` : 'None of you made it to the end'); for (let i = 0; i < Math.min(n, 8); i++) setTimeout(() => sound.play('point', i), 200 + i * 90); }
-    } else if (w.ph === 'back' && fresh) { if (!(reward && info?.solo?.won === DAILY.GOAL)) say(''); sound.play('rewind'); }
+    } else if (w.ph === 'back' && fresh) { say(''); sound.play('rewind'); }
   }
   $('hint').append(el('span', {}, touch ? 'Drag to move. Shoot aims for you. Dash slips through shots.' : 'WASD or arrows to move. Aim with the mouse, click to shoot. Space dashes through shots.'));
 
@@ -292,7 +293,7 @@
   }
 
   // ---------------- home ----------------
-  function startDemo() { const g = new MA.Game(() => {}); for (let i = 0; i < 4; i++) g.add({ bot: true }); seenEv = g.w.n - 1; boot(g); conns = null; g.start(); $('best').textContent = bestToday() ? `Your best today: ${plural(bestToday(), 'round')}` : `Today’s challenge: last ${DAILY.GOAL} rounds`; }
+  function startDemo() { const g = new MA.Game(() => {}); for (let i = 0; i < 4; i++) g.add({ bot: true }); seenEv = g.w.n - 1; boot(g); conns = null; g.start(); $('best').textContent = bestToday() ? `Your best today: ${plural(bestToday(), 'round')}` : 'Today’s street, alone'; }
   const pick = i => { k = i; [...$('umbrellas').children].forEach((b, j) => { b.setAttribute('aria-checked', j === k); b.tabIndex = j === k ? 0 : -1; }); };
   $('umbrellas').append(...MA.UMBRELLAS.map((u, i) => el('button', { type: 'button', role: 'radio', title: u.name, 'aria-label': u.name, onclick: () => { pick(i); sound.unlock(); sound.play('tap'); } }, MA.badge(i, 54)))); pick(MA.UMBRELLAS[k] ? k : 0);
   $('umbrellas').onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); pick((k + d + 8) % 8); $('umbrellas').children[k].focus(); } };
@@ -314,18 +315,13 @@
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; } setTimeout(() => { $('copy').textContent = 'Copy the link'; }, 2500); };
   $('share').onclick = () => navigator.share({ title: 'Me Again', text: 'Ten seconds. Then you all come back.', url: link() }).catch(() => {});
   $('tell').onclick = async () => {
-    const text = DAILY.text(new URL('../', location.href.split(/[?#]/)[0]).href);
+    const text = `Me Again, ${dayName(game?.seed ?? today())}: I lasted ${plural(info?.solo?.won, 'round')} against myself. Same street for everyone today.\n${location.href.split(/[?#]/)[0]}`;
     try { await navigator.clipboard.writeText(text); $('tell').textContent = 'Copied'; } catch { $('endNote').textContent = text; }
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && code) navigator.wakeLock?.request('screen').catch(() => {}); });
 
   Promise.all(['40px "Tilt Neon"', '700 20px "Barlow Semi Condensed"'].map(f => document.fonts?.load(f))).then(() => { MA.fontReady = 1; }).catch(() => {});
   startDemo(); requestAnimationFrame(frame);
-  // "Today's challenge" on the home page links to ?today: fighting yourself becomes the main button.
-  if (new URLSearchParams(location.search).has('today')) {
-    $('now').before($('alone')); $('alone').classList.add('hot'); $('now').classList.remove('hot');
-    try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* not allowed here */ }
-  }
   // Refreshing the page puts you straight back in your room.
   const was = keep.get('last', 'sessionStorage'), h = tidy(location.hash.slice(1));
   if (h.length === 5) { invited(h); if (was?.code === h && was.info) { mode = 'room'; code = h; me = was.me; info = was.info; hop(); } } else keep.set('last', null, 'sessionStorage');

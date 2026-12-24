@@ -24,7 +24,7 @@ const memory = {
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* not remembered */ } },
   drop: (key) => { try { localStorage.removeItem(key); } catch { /* nothing to forget */ } },
 };
-memory.drop('site-played'); // the site used to keep a list of the games you played
+for (const old of ['site-played', 'daily', 'daily-fed']) memory.drop(old); // things the site used to remember
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let still = memory.get('site-motion') ? memory.get('site-motion') === 'off' : calm.matches;
 
@@ -79,9 +79,6 @@ function open(e, game) {
   splash(game.link.href, game.colour, keyboard ? box.left + box.width / 2 : e.clientX, keyboard ? box.top + box.height / 2 : e.clientY);
 }
 for (const game of games) game.link.addEventListener('click', (e) => open(e, game));
-for (const link of document.querySelectorAll('.today a')) {
-  link.addEventListener('click', (e) => open(e, { link, colour: link.style.getPropertyValue('--c').trim() }));
-}
 
 // Genres. Each card lists its own in data-genres.
 const genres = [...document.querySelectorAll('.genres button')];

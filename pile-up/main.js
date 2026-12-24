@@ -72,18 +72,9 @@ var PU = globalThis.PU || (globalThis.PU = {});
   });
   color(); $('name').value = name;
 
-  // ---- today's challenge (../shared/daily.js): get past the room you started in ----
-  let from = 0;
-  function passed(room) {
-    if (room <= from) return;
-    from = room;
-    // Opening a camp has its own words, so ours wait their turn.
-    if (DAILY.mark({ pile: mine }, day)) setTimeout(() => { if (screen === 'game') say(`Today’s challenge done. ${DAILY.streakLine()}`, 4); }, room > open() ? 4200 : 0);
-  }
-
   // ---- playing ----
-  function spawn() { me = sim.spawn(tower, Math.min(open(), tower.rooms.length - 1)); me.squash = 1; way = new PU.Trail(me); back = 0; fresh = null; stood.clear(); from = Math.min(open(), tower.rooms.length - 1); }
-  function start() { if (!tower) return; show('game'); spawn(); if (coarse.matches) $('keys').hidden = true; if (!read('pu-seen')) say(crowd > 1 || deaths ? 'Climb. Everything black kills you.' : 'Climb. Everything black kills you, and the first bodies have to be yours.', 5); else if (!DAILY.state().done.pile) say('Today’s challenge: get past this room.', 4); }
+  function spawn() { me = sim.spawn(tower, Math.min(open(), tower.rooms.length - 1)); me.squash = 1; way = new PU.Trail(me); back = 0; fresh = null; stood.clear(); }
+  function start() { if (!tower) return; show('game'); spawn(); if (coarse.matches) $('keys').hidden = true; if (!read('pu-seen')) say(crowd > 1 || deaths ? 'Climb. Everything black kills you.' : 'Climb. Everything black kills you, and the first bodies have to be yours.', 5); }
   $('enter').onsubmit = e => {
     e.preventDefault(); if (!tower) return;
     name = $('name').value.trim() || 'Nobody'; write('pu-name', name === 'Nobody' ? '' : name); net.me(name, look); $('name').blur(); sound.unlock(); start();
@@ -112,11 +103,10 @@ var PU = globalThis.PU || (globalThis.PU = {});
     $('place').textContent = i ? `You are ${nth(i + 1)} to the top` : 'You are first to the top';
     $('story').textContent = `It took ${many(deaths, 'death')} to get here, and ${mine || 'none'} of them ${mine === 1 ? 'was' : 'were'} yours.${held ? ` Yours have held up ${many(held, 'climber')}.` : ''}`;
     $('tops').replaceChildren(...tops.slice(0, 8).map(t => { const li = document.createElement('li'), time = document.createElement('time'); li.append(PU.face(t.look, 30), t.name); time.textContent = new Date(t.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); li.append(time); li.className = t.owner === you ? 'me' : ''; return li; }));
-    DAILY.mark({ top: i + 1, pile: mine }, day); $('streak').textContent = `Today’s challenge is done. ${DAILY.streakLine()}`;
     $('nextIn').textContent = `A new tower opens in ${left()}.`; $('share').textContent = 'Copy result';
   }
   $('share').onclick = async () => {
-    const text = DAILY.text(new URL('../', location.href.split(/[?#]/)[0]).href);
+    const i = tops.findIndex(t => t.owner === you), text = `Pile Up, tower ${day}\nI got to the top${i === 0 ? ' first' : ''}, after ${many(deaths, 'death')}. ${mine || 'None'} ${mine === 1 ? 'was' : 'were'} mine.\n${location.href.split(/[?#]/)[0]}`;
     try { await navigator.clipboard.writeText(text); $('share').textContent = 'Copied'; } catch { $('story').textContent = text; }
   };
 
@@ -134,7 +124,6 @@ var PU = globalThis.PU || (globalThis.PU = {});
     way.add(me, tower, camps.length);
     if (me.ground) {
       const top = me.y >= tower.height + .9, r = top ? tower.rooms.length : level.roomAt(tower, me.y);
-      if (me.y >= r * level.H + .9) passed(r);
       if (r > open() && me.y >= r * level.H + .9 && (reached !== r || clock() - told > 1) && !(top && tops.some(t => t.owner === you))) { reached = r; told = clock(); net.send({ t: 'reach', day, room: r, way: way.list, on: [...stood].filter(i => i > 0) }); }
       if (top && screen === 'game' && tops.some(t => t.owner === you)) { show('end'); ending(); sound.play('top'); for (let i = 0; i < 5; i++) view.burst(me.x + i - 2, me.y + 1, (look + i * 3) % 10, 16); }
     }
