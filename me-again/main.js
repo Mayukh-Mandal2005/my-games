@@ -209,7 +209,7 @@
     if (code) keep.set('last', { code, me, info: s }, 'sessionStorage');
     screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game'); const boss = s.host === me, on = s.players.filter(p => p.on), mark = p => (p.id === me ? 'me' : '');
     if (shown === 'game') {
-      if (!s.solo) $('scores').replaceChildren(...on.map(p => el('li', { className: mark(p), title: p.name, 'aria-label': `${p.name}, ${plural(p.pts, 'point')}` }, MA.badge(p.k, 36), String(p.pts)))); else $('scores').replaceChildren(); hole = null;
+      if (!s.solo) $('scores').replaceChildren(...on.map(p => el('li', { className: mark(p), title: p.name, 'aria-label': `${p.name}, ${plural(p.pts, 'point')}` }, MA.badge(p.k, 36), String(p.pts), el('i', { className: 'now' })))); else $('scores').replaceChildren(); hole = null;
       $('round').textContent = s.solo ? `Round ${s.round}` : `Round ${s.round} of ${s.cfg.rounds}`;
     } else if (shown === 'lobby') {
       $('codeBig').textContent = code || ''; $('share').hidden = !navigator.share; const invite = mode === 'room';
@@ -246,7 +246,7 @@
   const self = (id, r, w) => nameOf(id) + (r === w.round ? '' : ` from round ${r}`);
   function events(w) {
     for (const [n, kind, a, r, by, from] of w.ev) {
-      if (n <= seenEv) continue; seenEv = n;
+      if (n <= seenEv) continue; seenEv = n; if (kind === 'out') fell.set(a + ':' + r, { by, from, age: w.age });
       if (kind === 'lamp') { const l = w.lamps[a]; if (!l) continue; view.burst(l.x, l.y, 22, ['#ffb627', '#ffe08a', '#ff8a1f'], 190, 5, 26); view.rings.push({ x: l.x, y: l.y, l: 1, c: '#ffb627' }); if (loud()) sound.play('lamp'); continue; }
       const live = r === w.round, g = live ? w.people.find(p => p.id === a) : w.past.find(g => g.tape.id === a && g.tape.r === r); if (!g) continue;
       const q = live ? g : MA.at(g.tape, g.out || w.age), kk = live ? g.k : g.tape.k; view.down(q.x, q.y, kk, live ? 0 : r); if (!loud()) continue;
@@ -256,26 +256,41 @@
       if (a === me || by === me) feed(`${self(by, from, w)} got ${self(a, r, w).replace(/^You/, 'you')}`);
     }
   }
+  // Who shot your past selves last time, and will again unless somebody stops them: they get a red mark.
+  let fell = new Map(), before = new Map(), saved = new Set();
+  function marks(w) {
+    const save = [], stop = []; if (!me || w.solo || w.round < 2 || w.ph !== 'ready' && w.ph !== 'play') return { save, stop };
+    for (const g of w.past) {
+      if (g.tape.id !== me || g.out) continue; const b = before.get(me + ':' + g.tape.r); if (!b) continue;
+      if (w.ph === 'play' && w.age > b.age + 20) { if (!saved.has(g.tape.r)) { saved.add(g.tape.r); const q = MA.at(g.tape, w.age); view.word(q.x, q.y, 'Saved!', '#ffb627', 26); sound.play('point', 3); } continue; }
+      const them = w.past.find(q => q.tape.id === b.by && q.tape.r === b.from); if (them && MA.here(w, them)) { save.push(g.tape); stop.push(them.tape); }
+    }
+    return { save, stop };
+  }
   let sayTill = 0, count = 0, drove = false, phase = '', lastTick = 0;
   function narrate(w) {
-    if (shown !== 'game') { if (saidAt) say(''); $('hint').classList.remove('on'); count = 0; if (phase) { phase = ''; sound.hush(); view.clean(); } return; }
+    if (shown !== 'game') { if (saidAt) say(''); $('hint').classList.remove('on'); $('pad').classList.remove('on'); count = 0; if (phase) { phase = ''; sound.hush(); view.clean(); } return; }
     const at = w.ph + w.round, fresh = at !== phase; phase = at; const last = !w.solo && w.round === info?.cfg.rounds;
     if (w.ph === 'ready') {
-      if (fresh) { view.clean(); sayTill = 0; }
+      if (fresh) { view.clean(); sayTill = 0; before = w.round > 1 ? fell : new Map(); fell = new Map(); saved = new Set(); $('app').classList.toggle('first', w.round === 1); }
+      const foe = marks(w).stop.at(-1);
       if (w.solo) { if (w.round === 1) say('Smash every lamp', 'Shoot them or run into them. You have ten seconds.'); else if (w.round === 2) say('Here you come again', 'Your last round repeats, shots and all. Don’t get hit.'); else say(`${w.round - 1} of you are back`, plural(w.lamps.length, 'lamp') + ' this time'); }
-      else if (w.round === 1) say('Ten seconds', 'Shoot the others. Be standing when the clock hits zero.'); else if (w.round === 2) say('Round 1 is back', 'Every you still standing at zero is a point.'); else say(last ? 'Last round' : `Round ${w.round}`, `${w.round - 1} of you are back. Keep them alive.`);
-      const n = Math.ceil((w.end - w.t) / 40); if (n !== count) { count = n; if (n <= 3) sound.play('count'); } if (w.round === 1) $('hint').classList.add('on');
+      else if (w.round === 1) say('Ten seconds', 'Shoot the others. Be standing when the clock hits zero.'); else {
+        const title = w.round === 2 ? 'Round 1 is back' : last ? 'Last round' : `Round ${w.round}`;
+        say(title, foe ? `The red mark shot you last time. Shoot ${nameOf(foe.id)} first and you both live.` : w.round === 2 ? 'Keep both of you standing: that is two points.' : `${w.round - 1} of you are back. Keep them alive.`);
+      }
+      const n = Math.ceil((w.end - w.t) / 40); if (n !== count) { count = n; if (n <= 3) sound.play('count'); } if (w.round === 1) $(touch ? 'pad' : 'hint').classList.add('on');
     } else if (w.ph === 'play') {
       if (fresh) { count = 0; sound.play('go'); sound.tune(w.round, w.age / 60); if (!sayTill) { say('Go'); sayTill = w.t + 30; } }
       if (w.t > sayTill && saidAt) say(''); const left = Math.ceil((MA.ROUND - w.age) / 60); if (left !== lastTick) { lastTick = left; if (left <= 3) sound.play('tick'); }
-      if (ctl.x || ctl.y) drove ||= w.t; if (drove && w.t - drove > 200 || w.round > 1) $('hint').classList.remove('on');
+      if (ctl.x || ctl.y) drove ||= w.t; if (drove && w.t - drove > (touch ? 20 : 200) || w.round > 1) { $('hint').classList.remove('on'); $('pad').classList.remove('on'); }
     } else if (w.ph === 'done') {
-      if (fresh) { sound.hush(); say(''); $('hint').classList.remove('on'); }
+      if (fresh) { sound.hush(); say(''); $('hint').classList.remove('on'); $('pad').classList.remove('on'); }
       if (w.solo) { if (info?.solo?.over) say(info.solo.over === 'late' ? 'Too slow' : 'Got you', info.solo.over === 'late' ? 'There is still a lamp lit.' : `That was you from round ${info.solo.by}.`); else say('Lights out'); }
       else if (info?.ph === 'done' && saidAt === '|') { const n = info.gains[me] || 0; say(n ? `+${n}` : 'None left', n ? n === 1 ? 'One of you is still standing' : `${n} of you are still standing` : 'None of you made it to the end'); for (let i = 0; i < Math.min(n, 8); i++) setTimeout(() => sound.play('point', i), 200 + i * 90); }
     } else if (w.ph === 'back' && fresh) { say(''); sound.play('rewind'); }
   }
-  $('hint').append(el('span', {}, touch ? 'Drag to move. Shoot aims for you. Dash slips through shots.' : 'WASD or arrows to move. Aim with the mouse, click to shoot. Space dashes through shots.'));
+  $('hint').append(el('span', {}, 'WASD or arrows to move. Aim with the mouse, click to shoot. Space dashes through shots.'));
 
   // ---------------- the frame loop ----------------
   let lastT = performance.now(), fullWas = '';
@@ -285,11 +300,15 @@
     if (game) { runWorld(); if (!game) return; world = game.w; part = Math.min(1, carry); } else if (guest) { guest.input = { ...ctl }; tellHost(now); guest.advance(now, fx); guest.ease(dt); world = guest.w; part = guest.part; }
     const w = world; if (!w || guest && !guest.w) return; if (seenEv >= 0) events(w); if (me) narrate(w);
     const kinds = {}; for (const g of w.past) kinds[g.tape.id] = g.tape.k; for (const p of w.people) kinds[p.id] = p.k; view.meId = me;
-    view.draw(w, { part, err: guest?.err, hole: findHole(), me, names: me && !w.solo ? names : null, kinds, follow: shown === 'game', aim: byMouse || touch }, dt);
+    view.draw(w, { part, err: guest?.err, hole: findHole(), me, names: me && !w.solo ? names : null, kinds, marks: marks(w), follow: shown === 'game', aim: byMouse || touch }, dt);
     const mine = me && w.people.find(p => p.id === me); if (mine && touch) { const f = Math.round(100 - mine.dashWait / MA.DASH_WAIT * 100) + '%'; if (f !== fullWas) $('dash').style.setProperty('--full', fullWas = f); }
     // On a small screen the clock on the wall is often out of sight, so it moves to the top.
     const time = shown === 'game' && view.camera ? w.ph === 'play' ? ((MA.ROUND - w.age) / 60).toFixed(w.age > 420 ? 1 : 0) : w.ph === 'back' || w.ph === 'done' ? '0' : '10' : ''; if ($('time').textContent !== time) { $('time').textContent = time; $('time').classList.toggle('late', w.ph === 'play' && w.age > 420); }
     if (shown === 'game' && !w.solo) { const on = info?.players.filter(p => p.on) || []; on.forEach((p, i) => $('scores').children[i]?.classList.toggle('out', !!w.people.find(q => q.id === p.id)?.out)); }
+    // Next to each score: the points that player would get if the clock stopped now.
+    if (shown === 'game' && !w.solo) (info?.players.filter(p => p.on) || []).forEach((p, i) => {
+      const li = $('scores').children[i], n = w.ph === 'play' ? w.people.filter(q => q.id === p.id && !q.out).length + w.past.filter(g => g.tape.id === p.id && !g.out).length : 0, s = n ? '+' + n : ''; if (li && li.lastChild.textContent !== s) li.lastChild.textContent = s;
+    });
   }
 
   // ---------------- home ----------------
@@ -302,7 +321,7 @@
   // A friend may tap the link while whoever sent it is still in another app and their room has gone quiet.
   // Then we open the room, and they join us when they are back.
   const joinLink = async c => { await open('join', c); if (!code && $('note').textContent === WHY.noroom) await open('host', c); };
-  let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('now').classList.toggle('hot', !asked); document.querySelector('.or').hidden = $('open').hidden = !!asked; hole = null; }
+  let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('now').classList.toggle('hot', !asked); document.querySelector('.or').hidden = document.querySelector('#enter .row').hidden = !!asked; hole = null; }
   $('enter').onsubmit = e => { e.preventDefault(); if (asked) joinLink(asked); else if (tidy($('code').value).length === 5 && document.activeElement === $('code')) open('join', tidy($('code').value)); else open('now'); };
   $('now').onclick = e => { e.preventDefault(); open('now'); }; $('alone').onclick = () => open('alone'); $('open').onclick = () => open('host'); $('join').onclick = () => joinLink(asked);
   $('go').onclick = () => { const c = tidy($('code').value); if (c.length === 5) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
@@ -310,7 +329,9 @@
   addEventListener('hashchange', () => { const c = tidy(location.hash.slice(1)); if (c.length === 5 && c !== code) { if (me) quit(); invited(c); } });
 
   $('leave').onclick = () => quit(); $('start').onclick = $('again').onclick = () => { sound.unlock(); document.activeElement?.blur(); toHost({ t: 'start' }); }; $('toLobby').onclick = () => mode === 'room' ? toHost({ t: 'lobby' }) : quit(); $('addBot').onclick = () => toHost({ t: 'bot' });
-  const muted = () => { $('mute').textContent = sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', sound.off); }; $('mute').onclick = () => { sound.unlock(); sound.toggle(); muted(); }; muted();
+  const muted = () => {
+    $('mute').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path d="${sound.off ? 'M16 9.500l5 5M21 9.500l-5 5' : 'M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11'}"/></svg>`;
+    $('mute').title = sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', $('mute').title); $('mute').setAttribute('aria-pressed', sound.off); }; $('mute').onclick = () => { sound.unlock(); sound.toggle(); muted(); }; muted();
   const link = () => location.href.split('#')[0] + '#' + code;
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; } setTimeout(() => { $('copy').textContent = 'Copy the link'; }, 2500); };
   $('share').onclick = () => navigator.share({ title: 'Me Again', text: 'Ten seconds. Then you all come back.', url: link() }).catch(() => {});

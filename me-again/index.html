@@ -26,7 +26,7 @@
     <ol id="scores"></ol>
     <span id="round"></span>
     <span id="time"></span>
-    <button id="mute" class="chip" type="button" aria-pressed="false">Sound on</button>
+    <button id="mute" class="chip" type="button" aria-pressed="false" aria-label="Sound"></button>
   </header>
 
   <main id="home">
@@ -83,8 +83,9 @@
   <div id="big" role="status"></div>
   <p id="hint"></p>
   <ul id="feed" aria-live="polite"></ul>
-  <button id="shoot" class="thumb" type="button">Shoot</button>
-  <button id="dash" class="thumb" type="button">Dash</button>
+  <button id="shoot" class="thumb" type="button">Shoot<small>aims for you</small></button>
+  <button id="dash" class="thumb" type="button">Dash<small>through shots</small></button>
+  <div id="pad" aria-hidden="true"><div><i></i></div>Drag to move</div>
   <div id="stick"><i></i></div>
   <div id="lost" role="alert"><div><h2>Reconnecting</h2><p>Finding the room again. This can take a few seconds.</p></div></div>
 </div>
