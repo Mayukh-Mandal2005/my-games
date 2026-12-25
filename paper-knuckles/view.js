@@ -86,9 +86,9 @@ var PK = globalThis.PK || (globalThis.PK = {});
   let arsenal; // made on first use
   const ARSENAL = () => arsenal ||= [null,
     // Thor's hammer the way Vikings wore it around the neck: a broad, pointed head on a short handle.
-    [[disc(-26, 0, 11), '#e8b93c'], [slab(-18, -10, 122, 20, 6), '#8a5a33'], [slab(8, -11, 9, 22, 2), '#e8b93c'], [slab(34, -11, 9, 22, 2), '#e8b93c'], [slab(60, -11, 9, 22, 2), '#e8b93c'], [shape(94, -26, 108, -66, 146, -58, 170, 0, 146, 58, 108, 66, 94, 26), '#9fb0c6'], [shape(112, -44, 120, -48, 120, 48, 112, 44), '#e8b93c'], [shape(130, -20, 137, -20, 137, -12, 152, 0, 137, 12, 137, 20, 130, 20), '#4fd0ff']],
+    [[slab(-6, -10, 110, 20, 6), '#8a5a33'], [slab(8, -11, 9, 22, 2), '#e8b93c'], [slab(34, -11, 9, 22, 2), '#e8b93c'], [slab(60, -11, 9, 22, 2), '#e8b93c'], [shape(94, -26, 108, -66, 146, -58, 170, 0, 146, 58, 108, 66, 94, 26), '#9fb0c6'], [shape(112, -44, 120, -48, 120, 48, 112, 44), '#e8b93c'], [shape(130, -20, 137, -20, 137, -12, 152, 0, 137, 12, 137, 20, 130, 20), '#4fd0ff']],
     [[shape(4, 6, 30, 6, 22, 54, -4, 54), '#ff8a1f'], [slab(-10, -18, 84, 34, 10), '#ffd23f'], [slab(72, -10, 24, 18, 3), '#ff8a1f'], [slab(94, -15, 12, 28, 4), '#1d1b26'], [disc(26, -30, 19), '#3a7bff']],
-    [[shape(36, -13, 104, -17, 128, 6, 100, 16, 36, 14), '#dfe7f0'], [slab(-22, -11, 54, 22, 8), '#d0452f'], [slab(28, -19, 11, 38, 4), '#e8b93c']],
+    [[shape(36, -13, 104, -17, 128, 6, 100, 16, 36, 14), '#dfe7f0'], [slab(-8, -11, 40, 22, 8), '#d0452f'], [slab(28, -19, 11, 38, 4), '#e8b93c']],
   ];
   PK.weapon = (g, w, cut = true) => { const list = ARSENAL()[w]; if (!list) return; g.lineJoin = 'round'; if (cut) { g.strokeStyle = '#fff'; g.lineWidth = 24; for (const [q] of list) g.stroke(q); } g.strokeStyle = INK; g.lineWidth = 9; for (const [q] of list) g.stroke(q); for (const [q, c] of list) { g.fillStyle = c; g.fill(q); g.lineWidth = 3; g.stroke(q); } };
   // A bolt of lightning from (x, y0) down to (x, y1).
