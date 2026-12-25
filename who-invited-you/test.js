@@ -17,7 +17,7 @@ for (const a of [...WY.SPOTS, WY.GATE, WY.FLOOR]) for (const b of [...WY.SPOTS, 
   const x = make(); const a = x.g.add({ name: 'A' }), b = x.g.add({ name: 'B' }); x.g.add({ name: 'C' }); x.g.start(); run(x, 9000);
   assert(x.g.phase === 'play'); const h = x.g.hunters[0], s = JSON.stringify(x.g.view(h)); const v = x.g.view(h);
   assert(!v.tasks.length && !v.who.length && !s.includes('npc')); assert(Object.keys(v.sp).length === 1);
-  for (const p of x.g.players) if (p.id !== h) { const w = x.g.view(p.id); assert(w.tasks.length === 4 && w.cid >= 0 && !w.who.length); assert(!s.includes(`"cid":${w.cid}`)); }
+  for (const p of x.g.players) if (p.id !== h) { const w = x.g.view(p.id); assert(w.tasks.length === 4 && w.cid >= 0 && !w.who.length); assert(!new RegExp(`"cid":${w.cid}\\b`).test(s)); }
   // A wrong guess costs patience; a right one makes a cousin; far away does nothing.
   const H = x.g.get(h), hc = x.g.chars[H.cid], npc = x.g.chars.findIndex(c => c.npc && !c.gone), q = x.g.players.find(p => p.role === 'crasher'), qc = x.g.chars[q.cid], was = q.cid;
   hc.x = 100; hc.y = 1100; x.g.chars[npc].x = 1600; x.g.handle(h, { t: 'acc', c: npc }); assert(x.g.patience === 5);
