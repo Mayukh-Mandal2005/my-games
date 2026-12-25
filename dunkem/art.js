@@ -151,9 +151,9 @@ var DK = globalThis.DK || (globalThis.DK = {});
       this.cars = cars; const blob = (x, y, r, al) => { flat(x, y); oval(g, 5, 8, r); g.fillStyle = `rgba(67,16,28,${al})`; g.fill(); };
       for (const v of cars) {
         const { c } = v; if (c.out) continue; const grow = v.f = this.grow(c, dt), jump = c.jm ? sin(c.jm / 34 * PI) : 0; blob(v.x, v.y, 34 * grow * (1 - jump * .3), .26);
-        if (c.id === o.me) { // your car wears a ring that fills as the ram recharges
-          flat(v.x, v.y); const r = 34 * grow + 13, full = c.cd ? 1 - c.cd / 130 : 1; g.lineWidth = 12; g.strokeStyle = INK; oval(g, 0, 0, r); g.stroke(); g.lineWidth = 7; g.beginPath(); g.arc(0, 0, r, -PI / 2, -PI / 2 + TAU * full); g.strokeStyle = full === 1 ? '#fff' : '#ff9bcb'; g.stroke();
-          g.rotate(v.a); g.beginPath(); g.moveTo(r + 20, 0); g.lineTo(r + 6, -9); g.lineTo(r + 6, 9); g.closePath(); both(g, '#fff', 3);
+        const ring = o.rings?.[c.id]; if (ring) { // your car wears a ring that fills as the ram recharges
+          flat(v.x, v.y); const r = 34 * grow + 13, full = c.cd ? 1 - c.cd / 130 : 1; g.lineWidth = 12; g.strokeStyle = INK; oval(g, 0, 0, r); g.stroke(); g.lineWidth = 7; g.beginPath(); g.arc(0, 0, r, -PI / 2, -PI / 2 + TAU * full); g.strokeStyle = full === 1 ? ring[0] : '#ff9bcb'; g.stroke();
+          g.rotate(v.a); g.beginPath(); g.moveTo(r + 20, 0); g.lineTo(r + 6, -9); g.lineTo(r + 6, 9); g.closePath(); both(g, ring[0], 3);
         }
         if ((c.rt || c.tb) && !this.calm) this.trail.push({ x: v.x - cos(v.a) * 20, y: v.y - sin(v.a) * 20, a: v.a, l: 1, c: DRIVERS[c.k][3], f: grow });
       }
@@ -170,7 +170,7 @@ var DK = globalThis.DK || (globalThis.DK = {});
 
       // names, then comic words
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      if (o.names) for (const v of cars) { const n = o.names[v.c.id]; if (!n) continue; const [X, Y] = this.at(v.x, v.y); g.setTransform(d, 0, 0, d, X * d, (Y + (v.c.out ? 26 : 32 * (v.f || 1)) * s + 10) * d); g.font = '700 14px "Baloo 2", sans-serif'; g.lineWidth = 4; g.strokeStyle = INK; g.strokeText(n, 0, 0); g.fillStyle = v.c.id === o.me ? '#ffe45e' : '#fff'; g.fillText(n, 0, 0); }
+      if (o.names) for (const v of cars) { const n = o.names[v.c.id]; if (!n) continue; const [X, Y] = this.at(v.x, v.y); g.setTransform(d, 0, 0, d, X * d, (Y + (v.c.out ? 26 : 32 * (v.f || 1)) * s + 10) * d); g.font = '700 14px "Baloo 2", sans-serif'; g.lineWidth = 4; g.strokeStyle = INK; g.strokeText(n, 0, 0); g.fillStyle = o.rings?.[v.c.id]?.[1] || '#fff'; g.fillText(n, 0, 0); }
       this.words = this.words.filter(m => (m.l -= dt * 1.15) > 0); for (const m of this.words) { const f = 1 - m.l, pop = f < .12 ? f / .12 * 1.25 : 1, px = max(17, 30 * s) * m.big * pop, [X, Y] = this.at(m.x, m.y, 60 + f * 50); g.setTransform(d, 0, 0, d, X * d, Y * d); g.rotate(m.a); g.globalAlpha = min(1, m.l * 3); g.font = `${px}px Chango, sans-serif`; g.lineWidth = px * .28; g.strokeStyle = INK; g.strokeText(m.t, 0, 0); g.fillStyle = m.col; g.fillText(m.t, 0, 0); g.globalAlpha = 1; }
     }
     grow(c, dt) { const m = this.sizes ||= new Map(), was = m.get(c.id) || 1, f = was + ((c.big ? 1.58 : 1) - was) * min(1, dt * 9); m.set(c.id, f); return f; }

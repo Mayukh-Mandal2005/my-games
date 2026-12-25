@@ -1,7 +1,7 @@
 /* The fonts live on our own site, so no other company sees who is playing. */
 @font-face { font-family: 'Baloo 2'; font-weight: 600 700; font-display: swap; src: url(../shared/fonts/baloo-2.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: 'Chango'; font-weight: 400; font-display: swap; src: url(../shared/fonts/chango.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-:root { color-scheme: light; --ink: #43101c; --cloth: #17b3a8; --deep: #0b6f6b; --hot: #ffe45e; --big: Chango, "Arial Black", sans-serif; }
+:root { color-scheme: light; --ink: #43101c; --cloth: #17b3a8; --deep: #0b6f6b; --hot: #ffe45e; --mate: #8be9ff; --big: Chango, "Arial Black", sans-serif; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
@@ -24,7 +24,7 @@ main { display: none; flex: 1; min-height: 0; }
 header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 64px; }
 #scores { flex: 1; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 #scores li { display: flex; align-items: center; gap: 5px; background: #fff; border-radius: 99px; padding: 2px 12px 2px 3px; font-weight: 700; font-size: 18px; border: 2.5px solid var(--ink); }
-#scores li.me { background: var(--hot); } #scores li.out .face { opacity: .35; }
+#scores li.me { background: var(--hot); } li.mate { background: var(--mate) !important; } #scores li.out .face { opacity: .35; }
 #round { font-weight: 700; color: #fff; text-shadow: 0 0 4px var(--deep), 0 1px 3px var(--deep); white-space: nowrap; }
 #mute { margin-left: auto; }
 
@@ -64,19 +64,20 @@ h1 { font-size: clamp(56px, 5.6vw, 74px); -webkit-text-stroke-width: 16px; text-
 #table li { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; background: #fff; border: 2.5px solid var(--ink); border-radius: 99px; padding: 3px 18px 3px 4px; margin-bottom: 6px; font-weight: 700; font-size: 18px; line-height: 1.1; }
 #table li.me { background: var(--hot); } #table small { display: block; font-size: 14px; font-weight: 600; } #table b { font: 400 22px var(--big); }
 
-#big { position: absolute; left: 0; right: 0; top: 19%; text-align: center; font: 400 clamp(34px, min(7vw, 12vh), 76px)/1.05 var(--big); color: #fff; paint-order: stroke; -webkit-text-stroke: 14px var(--ink); text-shadow: 0 6px 0 var(--ink); padding: 0 12px; }
-#big small { display: block; font: 700 clamp(19px, 2.4vw, 26px)/1.3 "Baloo 2", sans-serif; -webkit-text-stroke-width: 6px; text-shadow: none; margin-top: 4px; }
-#big.pop > span { display: inline-block; animation: pop .28s cubic-bezier(.3, 1.8, .5, 1); }
+#big, #big2 { position: absolute; left: 0; right: 0; top: 19%; text-align: center; font: 400 clamp(34px, min(7vw, 12vh), 76px)/1.05 var(--big); color: #fff; paint-order: stroke; -webkit-text-stroke: 14px var(--ink); text-shadow: 0 6px 0 var(--ink); padding: 0 12px; }
+#big small, #big2 small { display: block; font: 700 clamp(19px, 2.4vw, 26px)/1.3 "Baloo 2", sans-serif; -webkit-text-stroke-width: 6px; text-shadow: none; margin-top: 4px; }
+:is(#big, #big2).pop > span { display: inline-block; animation: pop .28s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes pop { from { transform: scale(.4); } }
 #hint { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); text-align: center; pointer-events: none; opacity: 0; transition: opacity .3s; }
 #hint.on { opacity: 1; } #hint span { background: var(--ink); color: #fff; border-radius: 99px; padding: 8px 20px; font-size: 18px; display: inline-block; }
 #feed { position: absolute; left: 14px; top: calc(74px + env(safe-area-inset-top)); display: grid; gap: 5px; justify-items: start; }
 #feed li { background: var(--ink); color: #fff; border-radius: 99px; padding: 3px 14px; font-size: 15px; animation: fade 3.4s forwards; } @keyframes fade { 85% { opacity: 1; } to { opacity: 0; } }
-#app:not([data-screen=game]) :is(#big, #hint, #feed, #scores li, #round) { display: none; }
-#ram { display: none; position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 108px; height: 108px; border-radius: 50%; border: 4px solid var(--ink); font: 400 22px var(--big); touch-action: none; background: conic-gradient(var(--hot) var(--full, 100%), #fff8 0); }
-#ram.held { transform: scale(.93); }
-#stick { display: none; position: fixed; width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 4px solid #fff; background: #43101c33; } #stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
-.touch[data-screen=game] #ram, .touch[data-screen=lobby] #ram { display: block; } #stick.on { display: block; }
+#app:not([data-screen=game]) :is(#big, #big2, .tip, #hint, #feed, #scores li, #round) { display: none; }
+#big2 { display: none; }
+.ram { display: none; position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 108px; height: 108px; border-radius: 50%; border: 4px solid var(--ink); font: 400 22px var(--big); touch-action: none; background: conic-gradient(var(--mine, var(--hot)) var(--full, 100%), #fff8 0); }
+#app .ram.held { scale: .93; }
+.stick { display: none; position: fixed; width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 4px solid #fff; background: #43101c33; } .stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
+.touch[data-screen=game] #ram, .touch[data-screen=lobby] #ram { display: block; } .stick.on { display: block; }
 #lost { display: none; position: absolute; inset: 0; background: #0b6f6bd9; place-items: center; text-align: center; color: #fff; pointer-events: auto; } #lost.on { display: grid; }
 
 @media (max-width: 760px) and (orientation: portrait) {
@@ -101,3 +102,47 @@ h1 { font-size: clamp(56px, 5.6vw, 74px); -webkit-text-stroke-width: 16px; text-
 @media (max-width: 760px) and (orientation: portrait) and (max-height: 700px) { #home { grid-template-rows: minmax(110px, 1fr) auto; } }
 /* The box that asks before you leave: shared/home.js */
 body dialog.leaving { background: #fff3d6; border: 4px solid var(--ink); }
+
+/* Two people on one device. The first is yellow, the second is blue: their ring, score, stick and button all match. */
+#pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#pair button { display: grid; justify-items: center; gap: 2px; background: var(--hot); border: 3px solid var(--ink); border-radius: 18px; padding: 8px 6px; line-height: 1.2; }
+#pair .mate { background: var(--mate); } #pair b { font: 400 20px/1.2 var(--big); } #pair small { font-size: 14px; }
+.duo #start { position: sticky; bottom: 0; } /* always in reach, however short the screen */
+#ways .big { font-size: 17px; padding-inline: 10px; }
+.where::after { content: 'Left side'; } .mate .where::after { content: 'Right side'; }
+.tip { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); background: var(--hot); border: 2.5px solid var(--ink); border-radius: 16px; padding: 5px 14px; font-weight: 700; text-align: center; } .tip:empty { display: none; }
+#tip { left: calc(16px + env(safe-area-inset-left)); } #tip2 { right: calc(16px + env(safe-area-inset-right)); background: var(--mate); }
+#ram2 { --mine: var(--mate); display: none; }
+.duo.touch:not([data-screen=game]) #ram { display: none; }
+#app.duo.touch[data-screen=game] { --edge: 80px; } /* how far each stick rests from the edges */
+#app.duo.touch[data-screen=game] :is(#ram, #ram2) { display: block; width: 92px; height: 92px; }
+#app.duo.touch[data-screen=game] .stick { display: block; opacity: .55; background: #43101c55; } #app.duo.touch[data-screen=game] .stick.on { opacity: 1; }
+#app.duo.touch[data-screen=game] #stick i { background: var(--hot); } #app.duo.touch[data-screen=game] #stick2 i { background: var(--mate); }
+#app.duo.touch[data-screen=game] #feed { display: none; } #app.duo.touch[data-screen=game] .tip { font-size: 15px; line-height: 1.15; padding: 5px 8px; }
+@media (orientation: landscape) {
+  #app.duo.touch[data-screen=game] .stick { top: calc(100% - var(--edge) - env(safe-area-inset-bottom)); }
+  #app.duo.touch[data-screen=game] #stick { left: calc(var(--edge) + env(safe-area-inset-left)); } #app.duo.touch[data-screen=game] #stick2 { left: calc(100% - var(--edge) - env(safe-area-inset-right)); }
+  #app.duo.touch[data-screen=game] .ram { bottom: calc(var(--edge) + 72px + env(safe-area-inset-bottom)); }
+  #app.duo.touch[data-screen=game] #ram { right: auto; left: calc(var(--edge) - 46px + env(safe-area-inset-left)); } #app.duo.touch[data-screen=game] #ram2 { right: calc(var(--edge) - 46px + env(safe-area-inset-right)); }
+  #app.duo.touch[data-screen=game] .tip { bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 120px; }
+  #app.duo.touch[data-screen=game] #tip { left: calc(var(--edge) + 68px + env(safe-area-inset-left)); } #app.duo.touch[data-screen=game] #tip2 { right: calc(var(--edge) + 68px + env(safe-area-inset-right)); }
+}
+/* Held upright, or flat on a table: one person at each end, and the far end is upside down for them. */
+@media (orientation: portrait) {
+  .touch .where::after { content: 'Bottom end'; } .touch .mate .where::after { content: 'Top end'; }
+  #app.duo.touch[data-screen=game] { --zone: clamp(128px, 21vh, 250px); padding-top: calc(var(--zone) + env(safe-area-inset-top)); } #app.duo.touch[data-screen=game] #game { padding-bottom: var(--zone); }
+  #app.duo.touch[data-screen=game] #stick { left: var(--edge); top: calc(100% - var(--edge) - env(safe-area-inset-bottom)); } #app.duo.touch[data-screen=game] #stick2 { left: calc(100% - var(--edge)); top: calc(var(--edge) + env(safe-area-inset-top)); }
+  #app.duo.touch[data-screen=game] #ram2 { right: auto; bottom: auto; left: 18px; top: calc(24px + env(safe-area-inset-top)); transform: rotate(180deg); }
+  #app.duo.touch[data-screen=game] #round { display: none; } #app.duo.touch[data-screen=game] #scores { order: 0; } #app.duo.touch[data-screen=game] header > button { order: 1; } /* the two buttons sit in the empty corners beside the cup */
+  #app.duo.touch[data-screen=game] #game { margin-top: -48px; } #app.duo.touch[data-screen=game] header { position: relative; z-index: 1; }
+  #app.duo.touch[data-screen=game] .tip { max-width: 124px; left: 0; right: 0; margin: 0 auto; width: -moz-fit-content; width: fit-content; } #app.duo.touch[data-screen=game] #tip2 { bottom: auto; top: calc(18px + env(safe-area-inset-top)); transform: rotate(180deg); }
+  #app.duo.touch[data-screen=game] #big { top: auto; bottom: calc(var(--zone) - 12px + env(safe-area-inset-bottom)); } #app.duo.touch[data-screen=game] #big2 { display: block; top: calc(var(--zone) + 60px + env(safe-area-inset-top)); transform: rotate(180deg); }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #ways .big { font-size: 14px; }
+  #pair .face { width: 48px !important; height: 48px !important; } #pair button { padding: 4px; }
+  #app.duo.touch[data-screen=game] #scores { flex-flow: row; justify-content: flex-start; gap: 3px; } #app.duo.touch[data-screen=game] #scores li { font-size: 15px; padding-right: 8px; gap: 3px; }
+  #app.duo.touch[data-screen=game] #scores .face { width: 24px !important; height: 24px !important; } #app.duo.touch[data-screen=game] #round { display: none; } #app.duo.touch[data-screen=game] #game { padding-top: 42px; }
+}
+@media (min-width: 761px) and (orientation: portrait) { #app.duo.touch[data-screen=game] #leave { order: -1; } }
+@media (max-width: 760px) and (orientation: portrait) { #app.duo.touch[data-screen=game] #big2 { top: calc(var(--zone) + 90px + env(safe-area-inset-top)); } }

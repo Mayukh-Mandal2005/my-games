@@ -3,6 +3,7 @@
 A bumper car battle for up to 8 friends, on a giant biscuit floating in a cup of chai. Ram the others into the tea while the biscuit goes soggy and gets bitten away. Last car on the biscuit wins the round. No sign-up, nothing to install.
 
 - **Controls:** arrow keys or WASD to drive, Space to ram. On a phone, drag anywhere and tap Ram. A mouse works too: hold to drive, right-click to ram.
+- **Two on one screen:** two people share one device, with no internet needed. On a keyboard, one has WASD and Space, the other has the arrows and Enter. On a phone or tablet each has their own side, or their own end when it is held upright. Drag to drive; tap, or press Ram, to ram.
 - **Points:** 3 for winning a round, 1 for each car you dunk.
 - **Power-ups:** Giant, Turbo, Blast, Butter trail and Spare doughnut (saves you from one fall).
 - **Twists:** from round 2 each round changes: a stirring teaspoon, a tipping cup, butter, sugar rush, faster rams.
@@ -34,6 +35,7 @@ The host's browser decides everything, so a technical host could cheat. That is 
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `art.js` | All the drawing, on one 2D canvas. |
 | `sound.js` | Sounds made in code. |
-| `main.js` | Menus, controls, the frame loop, and running the room as host. |
+| `hands.js` | Keyboard, touch and mouse, for one person or for two on the same device. |
+| `main.js` | Menus, the frame loop, and running the room as host. |
 | `config.js` | Settings: player limit. |
 | `test.js` | Plays 60 matches and simulates bad connections: `node test.js` |

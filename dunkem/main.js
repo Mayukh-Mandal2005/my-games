@@ -9,43 +9,16 @@
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
   const view = new DK.View(cv), sound = DK.sound, touch = matchMedia('(pointer: coarse)').matches; app.classList.toggle('touch', touch);
 
-  let k = keep.get('driver') ?? Math.floor(Math.random() * 8), info = null, me = null, code = null, solo = false;
+  let k = keep.get('driver') ?? Math.floor(Math.random() * 8), info = null, me = null, mate = 0, code = null, solo = false;
   let game = null, guest = null, port = null, conns = null, stopLoop = null, clock = 0, carry = 0, seenEv = 0, joinTok = null, hopping = false, heard = 0;
 
   // ---------------- controls ----------------
-  const keys = new Set(), ctl = { x: 0, y: 0, r: 0 }; let ramTill = 0, ramHeld = false, thumb = null, mouse = null;
-  const KEYS = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'ram', ShiftLeft: 'ram', ShiftRight: 'ram', Enter: 'ram' };
-  const ram = on => { ramHeld = on; if (on) ramTill = performance.now() + 130; }; // even the quickest tap lasts long enough to count
-  addEventListener('keydown', e => {
-    const q = KEYS[e.code]; if (!q || e.target.closest?.('input') || !me || e.ctrlKey || e.metaKey) return; if (shown === 'game' || q !== 'ram') e.preventDefault(); else return;
-    if (!e.repeat) { sound.unlock(); if (q === 'ram') ram(true); else keys.add(q); }
-  });
-  addEventListener('keyup', e => { const q = KEYS[e.code]; if (q === 'ram') ramHeld = false; else keys.delete(q); });
-  const letGo = () => { keys.clear(); ramHeld = false; thumb = mouse = null; $('stick').classList.remove('on'); };
-  addEventListener('blur', letGo);
-  cv.addEventListener('pointerdown', e => {
-    e.preventDefault(); document.activeElement?.blur(); if (!me) return; sound.unlock(); try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
-    if (e.pointerType === 'mouse') { if (e.button === 2) ram(true); else mouse = [e.clientX, e.clientY]; return; }
-    if (thumb) return ram(true); // a second finger anywhere also rams
-    thumb = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; const s = $('stick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.firstChild.style.transform = ''; s.classList.add('on');
-  });
-  cv.addEventListener('pointermove', e => {
-    if (mouse && e.pointerType === 'mouse') mouse = [e.clientX, e.clientY];
-    if (thumb?.id !== e.pointerId) return; let dx = e.clientX - thumb.x, dy = e.clientY - thumb.y; const d = Math.hypot(dx, dy) || 1, f = Math.min(1, 46 / d);
-    if (d > 80) { thumb.x += dx * (1 - 80 / d); thumb.y += dy * (1 - 80 / d); $('stick').style.left = thumb.x + 'px'; $('stick').style.top = thumb.y + 'px'; }
-    thumb.dx = dx * f / 46; thumb.dy = dy * f / 46; $('stick').firstChild.style.transform = `translate(${dx * f}px,${dy * f}px)`;
-  });
-  const lift = e => { if (thumb?.id === e.pointerId) { thumb = null; $('stick').classList.remove('on'); } else if (e.pointerType === 'mouse' && e.button !== 2) mouse = null; else ramHeld = false; };
-  cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); cv.addEventListener('contextmenu', e => e.preventDefault());
-  $('ram').addEventListener('pointerdown', e => { e.preventDefault(); sound.unlock(); ram(true); $('ram').classList.add('held'); $('ram').setPointerCapture(e.pointerId); });
-  for (const t of ['pointerup', 'pointercancel']) $('ram').addEventListener(t, () => { ramHeld = false; $('ram').classList.remove('held'); });
+  // Two people on one device: `me` is the first and the room's host, `mate` is the second. Everyone else has no mate.
+  const hands = new DK.Hands(cv, [{ stick: $('stick'), ram: $('ram') }, { stick: $('stick2'), ram: $('ram2') }], { playing: () => me, racing: () => shown === 'game', touched: () => sound.unlock() });
+  const ctl = hands.all[0].ctl, letGo = () => hands.letGo(), ours = id => !!id && (id === me || id === mate);
   addEventListener('contextmenu', e => { if (touch) e.preventDefault(); });
-  function readControls(now) {
-    let x = keys.has('r') - keys.has('l'), y = keys.has('d') - keys.has('u');
-    if (thumb) { x = thumb.dx; y = thumb.dy; } else if (mouse) { const c = view.cars?.find(v => v.c.id === me); if (c) { const [mx, my] = view.spot(...mouse); x = (mx - c.x) / 60; y = (my - c.y) / 60; } }
-    const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
-    ctl.x = Math.round(x * 100); ctl.y = Math.round(y * 100); ctl.r = ramHeld || now < ramTill ? 1 : 0;
-  }
+  const aim = mouse => { const c = view.cars?.find(v => v.c.id === me); if (!c) return; const [mx, my] = view.spot(...mouse); return [(mx - c.x) / 60, (my - c.y) / 60]; };
+  function share(id) { mate = id; hands.share(!!id); app.classList.toggle('duo', !!id); }
   let told = '', toldAt = 0;
   function tellHost(now) { // guests: at once when something changes, and ten times a second regardless
     if (!guest || !port) return; const s = `${ctl.x},${ctl.y},${ctl.r}`, gap = now - toldAt; if (gap < (s === told ? 100 : 28)) return;
@@ -67,7 +40,7 @@
   // The host's clock. Called every frame, and by the timer when the tab is hidden.
   function runWorld() {
     if (!game) return; const now = performance.now(); carry += Math.min(250, now - clock) * .06; clock = now;
-    if (me) game.input(me, ctl);
+    if (me) game.input(me, ctl); if (mate) game.input(mate, hands.all[1].ctl);
     while (carry >= 1) { carry--; for (const c of game.w.cars) { c.px = c.x; c.py = c.y; c.pa = c.a; } game.tick(); if (!game) return; if (port && conns?.size && game.w.t % 3 === 0) port.cast({ t: 's', s: DK.pack(game.w) }); }
   }
   function boot(g) { game = g; guest = null; clock = performance.now(); carry = 0; g.stepOn = fx; }
@@ -145,6 +118,10 @@
   async function open(kind, want) {
     sound.unlock(); keep.set('name', $('name').value.trim()); keep.set('driver', k); $('note').textContent = ''; document.activeElement?.blur();
     solo = kind === 'solo'; info = null; me = null; guest = null;
+    if (kind === 'duo') { // everything happens in this browser, so it needs no internet
+      solo = true; game = null; runHost(null); const p = game.get(me); p.name = driverName(p.k); share(game.add({}).id); for (let i = 0; i < 3; i++) game.add({ bot: true });
+      navigator.wakeLock?.request('screen').catch(() => {}); return;
+    }
     if (solo) { game = null; runHost(null); for (let i = 0; i < 5; i++) game.add({ bot: true }); game.start(); return; }
     code = want || newCode(); busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
@@ -157,7 +134,7 @@
   function quit(why = '') {
     if (conns) for (const [, c] of conns) port?.send(c, { t: 'bye' }); else port?.send({ t: 'bye' });
     const p = port; port = null; code = null; stopHost(); guest = null; setTimeout(() => p?.close(), 200);
-    info = null; me = null; solo = false; letGo(); keep.set('last', null, 'sessionStorage'); setHash(''); invited(''); $('note').textContent = why; screen('home'); startDemo();
+    info = null; me = null; solo = false; share(0); keep.set('last', null, 'sessionStorage'); setHash(''); invited(''); $('note').textContent = why; screen('home'); startDemo();
   }
   addEventListener('pagehide', () => { if (conns) for (const [, c] of conns) port?.send(c, { t: 'bye' }); else port?.send({ t: 'bye' }); });
   addEventListener('pageshow', e => { if (e.persisted && code) location.reload(); });
@@ -166,48 +143,71 @@
   let shown = 'home', hole = null, names = {};
   function screen(s) { if (shown !== s) { shown = s; app.dataset.screen = s; hole = null; } }
   const findHole = () => { if (hole) return hole; const r = document.querySelector(`#${shown} .hole`).getBoundingClientRect(); return hole = { x: r.left, y: r.top, w: Math.max(60, r.width), h: Math.max(60, r.height) }; };
-  const player = id => info?.players.find(p => p.id === id), nameOf = id => id === me ? 'You' : player(id)?.name || 'Someone';
+  const player = id => info?.players.find(p => p.id === id), nameOf = id => id === me && !mate ? 'You' : player(id)?.name || 'Someone', driverName = k => DK.DRIVERS[k][0];
   new ResizeObserver(() => { hole = null; }).observe($('scores')); addEventListener('resize', () => { hole = null; view.resize(); });
 
   function onInfo(s) {
-    if (!me || info && s.v < info.v) return; const old = info; info = s; names = Object.fromEntries(s.players.map(p => [p.id, p.id === me ? 'You' : p.name]));
+    if (!me || info && s.v < info.v) return; const old = info; info = s; names = Object.fromEntries(s.players.map(p => [p.id, p.id === me && !mate ? 'You' : p.name]));
     if (code) keep.set('last', { code, me, info: s }, 'sessionStorage');
     screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game'); const boss = s.host === me, on = s.players.filter(p => p.on);
-    const mark = p => (p.id === me ? 'me' : '');
+    const mark = p => (p.id === me ? 'me' : p.id === mate ? 'mate' : '');
     if (shown === 'game') {
       $('scores').replaceChildren(...on.map(p => el('li', { className: mark(p), title: p.name, 'aria-label': `${p.name}, ${p.pts} points` }, DK.face(p.k, 32), String(p.pts)))); hole = null;
       $('round').textContent = `Round ${s.round} of ${s.cfg.rounds}`;
-      if (s.ph === 'done' && old?.ph !== 'done') { const w = player(s.win); if (w) sound.play(s.win === me ? 'win' : 'lose'); say(!w ? 'Everybody sank' : s.win === me ? 'You win!' : `${w.name} wins!`, w ? '3 points for staying dry' : 'No points for anyone'); }
+      if (s.ph === 'done' && old?.ph !== 'done') { const w = player(s.win); if (w) sound.play(ours(s.win) ? 'win' : 'lose'); say(!w ? 'Everybody sank' : s.win === me && !mate ? 'You win!' : `${w.name} wins!`, w ? '3 points for staying dry' : 'No points for anyone'); }
     } else if (shown === 'lobby') {
       $('codeBig').textContent = code || '';
-      $('roomTitle').hidden = $('codeBig').hidden = $('inviteText').hidden = $('inviteRow').hidden = solo; $('share').hidden = !navigator.share;
-      $('crowd').replaceChildren(...on.map(p => el('li', { className: mark(p) }, DK.face(p.k, 34), p.id === me ? `${p.name} (you)` : p.name, p.id === s.host && p.id !== me ? el('small', {}, 'host') : null, boss && p.id !== me ? el('button', { type: 'button', 'aria-label': `Remove ${p.name}`, onclick: () => toHost({ t: 'kick', id: p.id }) }, 'Remove') : null)));
+      $('roomTitle').hidden = solo && !mate; $('roomTitle').textContent = mate ? 'Two on one screen' : 'Invite your friends'; $('codeBig').hidden = $('inviteText').hidden = $('inviteRow').hidden = solo; $('pair').hidden = !mate; if (mate) showPair(); $('share').hidden = !navigator.share;
+      $('crowd').replaceChildren(...on.filter(p => !mate || !ours(p.id)).map(p => el('li', { className: mark(p) }, DK.face(p.k, 34), p.id === me ? `${p.name} (you)` : p.name, p.id === s.host && p.id !== me ? el('small', {}, 'host') : null, boss && p.id !== me ? el('button', { type: 'button', 'aria-label': `Remove ${p.name}`, onclick: () => toHost({ t: 'kick', id: p.id }) }, 'Remove') : null)));
       $('addBot').hidden = !boss || on.length >= DK.config.maxPlayers; $('start').hidden = $('rounds').hidden = !boss; $('start').disabled = on.length < 2;
       $('rounds').replaceChildren('Rounds', ...[3, 5, 10].map(n => el('button', { type: 'button', className: 'chip', 'aria-pressed': n === s.cfg.rounds, onclick: () => toHost({ t: 'rounds', n }) }, String(n))));
-      $('startNote').textContent = s.soon ? 'The host left. The next round starts in a moment.' : !boss ? 'Drive around while you wait. The host starts the game.' : on.length < 2 ? 'You need at least one more player.' : 'You can drive around while you wait.';
+      $('startNote').textContent = s.soon ? 'The host left. The next round starts in a moment.' : !boss ? 'Drive around while you wait. The host starts the game.' : on.length < 2 ? 'You need at least one more player.' : mate ? '' : 'You can drive around while you wait.';
     } else {
       const top = [...on].sort((a, b) => b.pts - a.pts || b.wins - a.wins), tie = top[1]?.pts === top[0].pts && top[1].wins === top[0].wins;
-      if (old?.ph !== 'over') sound.play(top[0].id === me ? 'win' : 'lose');
-      $('winner').textContent = tie ? 'It’s a draw!' : top[0].id === me ? 'You are the top biscuit!' : `${top[0].name} is the top biscuit!`;
+      if (old?.ph !== 'over') sound.play(ours(top[0].id) ? 'win' : 'lose');
+      $('winner').textContent = tie ? 'It’s a draw!' : top[0].id === me && !mate ? 'You are the top biscuit!' : `${top[0].name} is the top biscuit!`;
       const n = (c, w) => `${c} ${w}${c === 1 ? '' : 's'}`; $('table').replaceChildren(...top.map(p => el('li', { className: mark(p) }, DK.face(p.k, 40), el('span', {}, p.name, el('small', {}, `${n(p.wins, 'round')} won, ${n(p.dunks, 'dunk')}`)), el('b', {}, String(p.pts)))));
       $('again').hidden = !boss || on.length < 2; $('toLobby').hidden = !boss; $('toLobby').textContent = solo ? 'Settings' : 'Back to the room'; $('endNote').textContent = boss ? '' : 'The host starts the next game.';
     }
   }
+  // The two people sharing this screen: tap a face for the next free driver.
+  const KEYS = touch ? ['', ''] : ['WASD, Space to ram', 'Arrows, Enter to ram'];
+  function showPair() {
+    $('pair').replaceChildren(...[me, mate].map((id, i) => {
+      const p = player(id), side = touch ? el('small', { className: 'where' }) : el('small', {}, KEYS[i]);
+      return el('button', { type: 'button', className: i ? 'mate' : 'me', 'aria-label': `Player ${i + 1}, ${p.name}. Change driver`, onclick: () => nextDriver(id) }, DK.face(p.k, 72), el('b', {}, p.name), side);
+    }));
+  }
+  function nextDriver(id) {
+    const p = game.get(id), other = game.get(id === me ? mate : me); let n = p.k; do n = (n + 1) % DK.DRIVERS.length; while (n === other.k);
+    game.handle(id, { t: 'k', k: n }); p.name = driverName(p.k); if (id === me) { pick(p.k); keep.set('driver', p.k); }
+    game.flush(); sound.unlock(); sound.play('tap'); $('pair').children[id === me ? 0 : 1].focus();
+  }
+  // A line for one of the two, beside their own controls.
+  function tip(i, t) { if ($(TIPS[i]).textContent !== t) $(TIPS[i]).textContent = t; }
+  const TIPS = ['tip', 'tip2'], HOW = touch ? ['Drag to drive, tap to ram', 'Drag to drive, tap to ram'] : ['WASD to drive, Space to ram', 'Arrows to drive, Enter to ram'];
+  const SUGAR = touch ? ['Dunked! Tap to flick sugar', 'Dunked! Tap to flick sugar'] : ['Dunked! Space flicks sugar', 'Dunked! Enter flicks sugar'], drives = [0, 0];
+  function tips(w) {
+    [me, mate].forEach((id, i) => {
+      const c = w.cars.find(c => c.id === id), h = hands.all[i].ctl; if (w.ph === 'play' && (h.x || h.y)) drives[i]++;
+      tip(i, !c || shown !== 'game' || w.ph === 'done' ? '' : c.out ? (w.t - c.out < 300 ? SUGAR[i] : '') : info?.round === 1 && drives[i] < 90 ? HOW[i] : '');
+    });
+  }
   let saidAt = '';
-  function say(t, sub) { const key = t + '|' + (sub || ''); if (key === saidAt) return; saidAt = key; const b = $('big'); b.classList.remove('pop'); void b.offsetWidth; b.replaceChildren(...t ? [el('span', {}, t)] : [], ...sub ? [el('small', {}, sub)] : []); b.classList.add('pop'); }
+  function say(t, sub) { const key = t + '|' + (sub || ''); if (key === saidAt) return; saidAt = key; for (const b of [$('big'), $('big2')]) { b.classList.remove('pop'); void b.offsetWidth; b.replaceChildren(...t ? [el('span', {}, t)] : [], ...sub ? [el('small', {}, sub)] : []); b.classList.add('pop'); } }
   const feed = t => { const li = el('li', {}, t); $('feed').append(li); while ($('feed').children.length > 3) $('feed').firstChild.remove(); setTimeout(() => li.remove(), 3400); };
 
   // ---------------- what you see and hear when things happen ----------------
   const loud = () => !!me;
   const fx = {
-    hit(x, y, p, a, b, sugar) { view.hit(x, y, p, sugar); if (loud()) sound.play('bonk', p); if (a?.id === me || b?.id === me) { if (p > 250) try { navigator.vibrate?.(p > 450 ? 40 : 18); } catch { /* not allowed */ } } },
-    ram(c) { if (c.id === me) sound.play('ram'); }, flick(c) { if (c.id === me) sound.play('flick'); },
+    hit(x, y, p, a, b, sugar) { view.hit(x, y, p, sugar); if (loud()) sound.play('bonk', p); if (ours(a?.id) || ours(b?.id)) { if (p > 250) try { navigator.vibrate?.(p > 450 ? 40 : 18); } catch { /* not allowed */ } } },
+    ram(c) { if (ours(c.id)) sound.play('ram'); }, flick(c) { if (ours(c.id)) sound.play('flick'); },
   };
   function events(w) {
     for (const [n, kind, a, b] of w.ev) {
       if (n <= seenEv) continue; seenEv = n; const c = w.cars.find(c => c.id === a); if (!c) continue;
-      if (kind === 'out') { view.splash(c.x, c.y); if (loud()) { sound.play('splash'); if (!DK.free(w)) { feed(b ? `${nameOf(b)} dunked ${a === me ? 'you' : nameOf(a)}` : `${nameOf(a)} fell in`); if (a === me) say('Dunked!', touch ? 'Float around the cup. Tap Flick to throw sugar at them.' : 'Float around the cup. Press Space to flick sugar at them.'); if (b === me) say('Dunk! +1', ''); if (a === me || b === me) sayTill = w.t + 110; } } }
-      if (kind === 'get') { view.word(c.x, c.y, DK.ITEMS[b] || '', 1); if (b === 'blast') { view.burst(c.x, c.y, 34, ['#ff7a00', '#ffe45e', '#fff'], 420, 9); view.rings.push({ x: c.x, y: c.y, l: 1 }); if (!view.calm) view.shake = 10; if (loud()) sound.play('blast'); } else if (loud() && a === me) sound.play('get'); }
+      if (kind === 'out') { view.splash(c.x, c.y); if (loud()) { sound.play('splash'); if (!DK.free(w)) { feed(b ? `${nameOf(b)} dunked ${a === me ? 'you' : nameOf(a)}` : `${nameOf(a)} fell in`); if (mate) continue; if (a === me) say('Dunked!', touch ? 'Float around the cup. Tap Flick to throw sugar at them.' : 'Float around the cup. Press Space to flick sugar at them.'); if (b === me) say('Dunk! +1', ''); if (a === me || b === me) sayTill = w.t + 110; } } }
+      if (kind === 'get') { view.word(c.x, c.y, DK.ITEMS[b] || '', 1); if (b === 'blast') { view.burst(c.x, c.y, 34, ['#ff7a00', '#ffe45e', '#fff'], 420, 9); view.rings.push({ x: c.x, y: c.y, l: 1 }); if (!view.calm) view.shake = 10; if (loud()) sound.play('blast'); } else if (loud() && ours(a)) sound.play('get'); }
       if (kind === 'save') { view.word(c.x, c.y, 'Boing!', 1.1); if (loud()) sound.play('save'); }
     }
   }
@@ -215,7 +215,7 @@
   function narrate(w) {
     if (shown !== 'game') { if (saidAt) say(''); $('hint').classList.remove('on'); count = 0; return; }
     if (w.ph === 'ready') {
-      const left = Math.ceil((w.end - w.t) / 50); if (left !== count) { count = left; if (left <= 3) sound.play('count'); } const [t, sub] = DK.TWISTS[w.tw] || DK.TWISTS.plain; say(t, sub); sayTill = 0; if (info?.round === 1) $('hint').classList.add('on');
+      const left = Math.ceil((w.end - w.t) / 50); if (left !== count) { count = left; if (left <= 3) sound.play('count'); } const [t, sub] = DK.TWISTS[w.tw] || DK.TWISTS.plain; say(t, sub); sayTill = 0; if (info?.round === 1 && !mate) $('hint').classList.add('on');
     } else if (w.ph === 'play') {
       if (count) { count = 0; sound.play('go'); say('Go!'); sayTill = w.t + 45; } if (w.t > sayTill && saidAt) say('');
       if (ctl.x || ctl.y) drove ||= w.t; if (drove && w.t - drove > 90 || info?.round > 1) $('hint').classList.remove('on');
@@ -224,14 +224,18 @@
   $('hint').append(el('span', {}, touch ? 'Drag anywhere to drive. Tap Ram to charge.' : 'Arrow keys or WASD to drive. Space to ram.'));
 
   // ---------------- the frame loop ----------------
-  let lastT = performance.now(), fullWas = '';
+  let lastT = performance.now();
   function frame(now) {
-    requestAnimationFrame(frame); now = performance.now(); const gap = now - lastT, dt = Math.min(.05, gap / 1000); lastT = now; view.pace(gap); readControls(now);
+    requestAnimationFrame(frame); now = performance.now(); const gap = now - lastT, dt = Math.min(.05, gap / 1000); lastT = now; view.pace(gap); hands.read(now, aim);
     let w, a = 1;
     if (game) { runWorld(); if (!game) return; w = game.w; a = Math.min(1, carry); } else if (guest) { guest.input = { x: ctl.x, y: ctl.y, r: ctl.r }; tellHost(now); guest.advance(now, fx); guest.ease(dt); w = guest.w; a = guest.a; }
-    if (!w) return; if (seenEv >= 0) events(w); if (me) narrate(w);
-    view.draw(w, a, guest?.err, { hole: findHole(), me, names: me ? names : null, sound: q => loud() && sound.play(q) }, dt);
-    const mine = me && w.cars.find(c => c.id === me); if (mine && touch) { const f = mine.cd ? Math.round(100 - mine.cd / 1.3) + '%' : '100%'; if (f !== fullWas) $('ram').style.setProperty('--full', fullWas = f); const t = mine.out && !DK.free(w) ? 'Flick' : 'Ram'; if ($('ram').textContent !== t) $('ram').firstChild.textContent = t; }
+    if (!w) return; if (seenEv >= 0) events(w); if (me) narrate(w); if (mate) tips(w);
+    view.draw(w, a, guest?.err, { hole: findHole(), rings: mate ? { [me]: ['#ffe45e', '#ffe45e'], [mate]: ['#8be9ff', '#8be9ff'] } : { [me]: ['#fff', '#ffe45e'] }, names: me ? names : null, sound: q => loud() && sound.play(q) }, dt);
+    if (touch) [me, mate].forEach((id, i) => { // each ram button fills up again, and turns into Flick once you are out
+      const c = id && w.cars.find(c => c.id === id), b = hands.all[i].ram; if (!c) return;
+      const f = c.cd ? Math.round(100 - c.cd / 1.3) + '%' : '100%', t = c.out && !DK.free(w) ? 'Flick' : 'Ram';
+      if (b.full !== f) b.style.setProperty('--full', b.full = f); if (b.textContent !== t) b.firstElementChild.textContent = t;
+    });
     if (shown === 'game') w.cars.forEach(c => { const i = info?.players.filter(p => p.on).findIndex(p => p.id === c.id), li = $('scores').children[i]; li?.classList.toggle('out', !!c.out); });
   }
 
@@ -245,9 +249,9 @@
   // A friend may tap the link while whoever sent it is still in another app and their room has gone quiet.
   // Then we open the room, and they join us when they are back.
   const joinLink = async c => { await open('join', c); if (!code && $('note').textContent === WHY.noroom) await open('host', c); };
-  let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('solo').classList.toggle('hot', !asked); $('solo').textContent = asked ? 'Play alone' : 'Play now'; document.querySelector('.or').hidden = $('open').hidden = !!asked; hole = null; }
+  let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('solo').classList.toggle('hot', !asked); $('solo').textContent = asked ? 'Play alone' : 'Play now'; document.querySelector('.or').hidden = $('ways').hidden = !!asked; hole = null; }
   $('enter').onsubmit = e => { e.preventDefault(); if (asked) joinLink(asked); else if (tidy($('code').value).length === 5 && document.activeElement === $('code')) open('join', tidy($('code').value)); else open('solo'); };
-  $('solo').onclick = e => { e.preventDefault(); open('solo'); }; $('open').onclick = () => open('host'); $('join').onclick = () => joinLink(asked);
+  $('solo').onclick = e => { e.preventDefault(); open('solo'); }; $('open').onclick = () => open('host'); $('duo').onclick = () => open('duo'); $('join').onclick = () => joinLink(asked);
   $('go').onclick = () => { const c = tidy($('code').value); if (c.length === 5) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
   $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('go').click(); } };
   addEventListener('hashchange', () => { const c = tidy(location.hash.slice(1)); if (c.length === 5 && c !== code) { if (me) quit(); invited(c); } });
@@ -257,7 +261,7 @@
   const link = () => (DK.config.shareBase || location.href.split('#')[0]) + '#' + code;
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; } setTimeout(() => { $('copy').textContent = 'Copy the link'; }, 2500); };
   $('share').onclick = () => navigator.share({ title: 'Dunkem', text: 'Come and get dunked in my chai', url: link() }).catch(() => {});
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && code) navigator.wakeLock?.request('screen').catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (code || mate)) navigator.wakeLock?.request('screen').catch(() => {}); });
 
   document.fonts?.load('20px Chango').then(() => { DK.fontReady = 1; }).catch(() => {});
   startDemo(); requestAnimationFrame(frame);

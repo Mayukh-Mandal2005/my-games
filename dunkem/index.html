@@ -38,7 +38,7 @@
         <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
         <button id="join" class="big hot" type="button" hidden></button>
         <button id="solo" class="big hot" type="submit">Play now</button>
-        <button id="open" class="big" type="button">Play with friends</button>
+        <div id="ways" class="row"><button id="open" class="big" type="button">Play with friends</button><button id="duo" class="big" type="button">Two on one screen</button></div>
         <div class="or"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Got a room code?"><button id="go" class="big" type="button">Join</button></div>
         <p id="note" role="status"></p>
         <button type="button" class="fb-open fb-link">Send feedback</button>
@@ -53,6 +53,7 @@
       <p id="codeBig"></p>
       <p id="inviteText">Send the link. It opens straight into this room.</p>
       <div class="row" id="inviteRow"><button id="copy" class="big hot" type="button">Copy the link</button><button id="share" class="big" type="button">Share</button></div>
+      <div id="pair" hidden></div>
       <ul id="crowd"></ul>
       <button id="addBot" class="chip" type="button">Add a computer player</button>
       <div class="set" id="rounds" role="group" aria-label="Rounds"></div>
@@ -75,10 +76,15 @@
   </main>
 
   <div id="big" role="status"></div>
+  <div id="big2" aria-hidden="true"></div>
   <p id="hint"></p>
   <ul id="feed" aria-live="polite"></ul>
-  <button id="ram" type="button" aria-label="Ram"><span>Ram</span></button>
-  <div id="stick"><i></i></div>
+  <p id="tip" class="tip"></p>
+  <p id="tip2" class="tip"></p>
+  <button id="ram" class="ram" type="button" aria-label="Ram"><span>Ram</span></button>
+  <button id="ram2" class="ram" type="button" aria-label="Ram, second player"><span>Ram</span></button>
+  <div id="stick" class="stick"><i></i></div>
+  <div id="stick2" class="stick"><i></i></div>
   <div id="lost" role="alert"><div><h2>Reconnecting</h2><p>Finding the room again. This can take a few seconds.</p></div></div>
 </div>
 <script src="config.js"></script>
@@ -91,6 +97,7 @@
 <script src="net.js"></script>
 <script src="sound.js"></script>
 <script src="art.js"></script>
+<script src="hands.js"></script>
 <script src="main.js"></script>
 <script src="../shared/qr/qrcode.js"></script>
 <script src="../shared/qr/qr.js"></script>
