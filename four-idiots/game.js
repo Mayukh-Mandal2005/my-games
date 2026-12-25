@@ -4,12 +4,12 @@ var FI = globalThis.FI || (globalThis.FI = {});
 {
   const MAX = () => FI.config?.maxPlayers || 8, BOTS = ['Pappu', 'Chintu', 'Golu', 'Bablu', 'Tillu', 'Guddu', 'Monu'];
   const clean = s => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 12) || '';
-  const mix = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]), POOL = ['road', 'puri', 'chai', 'climb', 'bite'];
+  const mix = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
   const NEED = 3, TALK = 60 * 45; // disasters a traitor has to cause, and how long everybody may argue before the vote closes
   const zero = () => ({ falls: 0, spills: 0, moves: 0, hits: 0 });
   FI.Game = class {
     // send(id, message) reaches one player. The host sends pack(world) to everyone itself.
-    constructor(send) { this.send = send; this.w = FI.newWorld(); FI.startJob(this.w, -1, 1); this.players = []; this.host = 0; this.last = 0; this.v = 1; this.own = [[], [], [], []]; this.stars = []; this.blame = []; this.shift = 0; this.pulls = new Map(); this.minds = new Map(); this.seen = 0; this.dirty = true; this.plan = FI.DAY; this.bag = []; this.fresh = true; this.trick = false; this.spy = 0; this.vote = null; }
+    constructor(send) { this.send = send; this.w = FI.newWorld(); FI.startJob(this.w, -1, 1); this.players = []; this.host = 0; this.last = 0; this.v = 1; this.own = [[], [], [], []]; this.stars = []; this.blame = []; this.shift = 0; this.pulls = new Map(); this.minds = new Map(); this.seen = 0; this.dirty = true; this.plan = FI.DAY; this.bag = []; this.first = []; this.twists = []; this.trick = false; this.spy = 0; this.vote = null; }
     get(id) { return this.players.find(p => p.id === id); }
     get on() { return this.players.filter(p => p.on); }
     get people() { return this.on.filter(p => !p.bot); }
@@ -26,7 +26,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
     // A new host carries on from what it last saw. The stars survive; the job starts again.
     adopt(view, world, me, tok) {
       this.players = view.players.map(p => ({ ...p, tok: null, on: p.bot || p.id === me, gone: 0 })); this.get(me).tok = tok; this.host = me;
-      this.last = Math.max(...view.players.map(p => p.id)); this.stars = view.stars; this.blame = []; this.shift = view.shift || 0; this.plan = view.plan; this.fresh = false; this.trick = view.trick; this.vote = view.vote?.open ? null : view.vote; // the old host took the traitor's name along
+      this.last = Math.max(...view.players.map(p => p.id)); this.stars = view.stars; this.blame = []; this.shift = view.shift || 0; this.plan = view.plan; this.twists = view.twists || []; this.trick = view.trick; this.vote = view.vote?.open ? null : view.vote; // the old host took the traitor's name along
       this.v = view.v + 1; this.w.t = (world?.t || 1) + 60; this.w.evn = (world?.evn || 0) + 100; this.seen = this.w.evn - 1;
       for (const p of this.players) p.gone = this.w.t; this.deal();
       const busy = view.job >= 0 && view.ph !== 'over'; if (busy) { this.stars = this.stars.slice(0, view.job); this.wait = { no: view.job, till: this.w.t + 240 }; } else if (view.ph === 'over') { this.w.ph = 'over'; this.w.no = view.job; }
@@ -58,21 +58,25 @@ var FI = globalThis.FI || (globalThis.FI = {});
     }
 
     // ---- the day ----
-    // Every day starts with the alarm and ends with the wedding. The three jobs between them come out of a bag, so the next day is different.
+    // Five jobs out of a shuffled bag that holds all of them. The bag is only filled again when it is empty, so two days
+    // in a row have almost nothing in common, and no day starts the way one of the last few did.
     choose() {
-      const three = []; if (this.fresh) { this.fresh = false; three.push(mix(['puri', 'bite'])[0]); this.bag = mix(POOL.filter(j => !three.includes(j))); }
-      while (three.length < 3) { if (!this.bag.length) this.bag = mix(POOL.filter(j => !three.includes(j))); three.push(this.bag.pop()); }
-      this.plan = FI.JOBS.map(j => j.id).filter(j => j === 'alarm' || j === 'dance' || three.includes(j));
+      const all = FI.JOBS.map(j => j.id), day = []; this.bag = this.bag.filter(j => all.includes(j));
+      while (day.length < 5) { if (!this.bag.length) this.bag = mix(all.filter(j => !day.includes(j))); day.push(this.bag.pop()); }
+      const fresh = day.findIndex(j => !this.first.includes(j)); if (fresh > 0) day.unshift(...day.splice(fresh, 1)); this.first = [...this.first, day[0]].slice(-4); this.plan = day;
+      this.twists = day.map((j, i) => { if (!i || Math.random() > .45) return ''; const can = Object.keys(FI.TWISTS).filter(t => !(FI.NO_TWIST[j] || []).includes(t) && (t !== 'mix' || this.on.length > 1)); return can[Math.floor(Math.random() * can.length)]; }); // the first job is always a plain one
+      this.onchoose?.({ bag: this.bag, first: this.first });
     }
     start() {
       this.choose(); this.vote = null; this.bad = 0; this.spy = 0; const who = this.people; if (this.trick && who.length > 2) { const p = who[Math.floor(Math.random() * who.length)]; this.spy = p.id; this.spyName = p.name; }
       for (const p of this.players) Object.assign(p, zero()); this.stars = []; this.shift = Math.floor(Math.random() * 4); this.job(0);
     }
-    job(no) { this.wait = null; this.players = this.players.filter(p => p.on); this.blame = []; if (no) this.shift++; this.minds.clear(); this.deal(); FI.startJob(this.w, no, this.on.length, this.plan[no]); this.dirty = true; }
+    job(no) { this.wait = null; this.players = this.players.filter(p => p.on); this.blame = []; if (no) this.shift++; this.minds.clear(); this.deal(); FI.startJob(this.w, no, this.on.length, this.plan[no], this.twists[no] || ''); this.dirty = true; }
     lobby() { this.vote = null; this.spy = 0; this.stars = []; this.blame = []; FI.startJob(this.w, -1, 1); this.deal(); }
     tick() {
       const w = this.w, was = w.ph; this.gather(); FI.step(w, true);
       for (const e of w.ev) if (e[0] > this.seen) { this.seen = e[0]; this.judge(e); }
+      if (w.tw === 'mix' && w.ph === 'play' && this.on.length > 1 && (w.t - w.t0) % 660 === 600) FI.event(w, 'mix');
       if (w.ph !== was) { this.dirty = true; if (w.ph === 'done') this.stars[w.no] = w.stars; }
       if (this.wait && w.t > this.wait.till) this.job(this.wait.no);
       if (w.ph === 'done' && w.t >= w.end) { if (w.no + 1 < this.plan.length) this.job(w.no + 1); else { w.ph = 'over'; this.dirty = true; if (this.spy) this.vote = { open: 1, by: {}, till: w.t + TALK }; } }
@@ -99,13 +103,14 @@ var FI = globalThis.FI || (globalThis.FI = {});
     }
     judge([, kind, limb, what]) {
       if (this.w.ph !== 'play' && this.w.ph !== 'done') return; const each = fn => { for (const id of this.own[limb] || []) { const p = this.get(id); if (p) fn(p); } };
+      if (kind === 'mix') { this.shift++; this.minds.clear(); this.deal(); return; } // everybody wakes up as another limb
       const before = this.blame.length;
       if (kind === 'fall') { each(p => p.falls++); this.blame.push([limb, what]); this.dirty = true; }
       if (kind === 'smash') { each(p => { p.spills += what === 9 ? 0 : 1; }); if (what !== 9) this.blame.push([limb, 'spill']); this.dirty = true; }
       if (kind === 'lift' || kind === 'step' || kind === 'grab') each(p => p.moves++); // sent with the next change, nobody needs it live
-      if (kind === 'bite') { this.blame.push([limb, 'bite']); this.dirty = true; }
-      if (this.blame.length > before && kind !== 'bite' && this.own[limb]?.includes(this.spy)) this.bad++;
-      if (['slap', 'splat', 'gup', 'hello', 'phew'].includes(kind)) each(p => p.hits++);
+      if (kind === 'bite' || kind === 'glass') { this.blame.push([limb, kind]); this.dirty = true; }
+      if (this.blame.length > before && kind !== 'bite' && kind !== 'glass' && this.own[limb]?.includes(this.spy)) this.bad++;
+      if (['slap', 'splat', 'gup', 'hello', 'phew', 'goal', 'block', 'ticket', 'crackpot', 'aah'].includes(kind)) each(p => p.hits++);
       if (kind === 'pose') this.w.s.last.forEach((v, l) => { if (v === 2) for (const id of this.own[l]) { const p = this.get(id); if (p) p.hits++; } });
     }
 
@@ -127,7 +132,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       if (m.t === 'kick' && m.id !== this.host) { const p = this.get(m.id); if (p) { this.onkick?.(p); this.drop(p.id); this.dirty = true; } }
     }
     // What everybody may know. Only the traitor's own copy says who it is (see flush).
-    view(id) { return { v: this.v, plan: this.plan, trick: this.trick, spies: !!this.spy, vote: this.vote?.open ? { open: 1, done: Object.keys(this.vote.by).map(Number) } : this.vote, ...(id && id === this.spy ? { spy: { bad: this.bad, need: NEED } } : {}), host: this.host, ph: this.w.ph, job: this.w.no, shift: this.shift, own: this.own, stars: this.stars, blame: this.blame.slice(-40), took: this.w.took || 0, soon: !!this.wait, players: this.players.map(({ id, name, bot, on, falls, spills, moves, hits }) => ({ id, name, bot, on, falls, spills, moves, hits })) }; }
+    view(id) { return { v: this.v, plan: this.plan, twists: this.twists, trick: this.trick, spies: !!this.spy, vote: this.vote?.open ? { open: 1, done: Object.keys(this.vote.by).map(Number) } : this.vote, ...(id && id === this.spy ? { spy: { bad: this.bad, need: NEED } } : {}), host: this.host, ph: this.w.ph, job: this.w.no, shift: this.shift, own: this.own, stars: this.stars, blame: this.blame.slice(-40), took: this.w.took || 0, soon: !!this.wait, players: this.players.map(({ id, name, bot, on, falls, spills, moves, hits }) => ({ id, name, bot, on, falls, spills, moves, hits })) }; }
     flush() { this.dirty = false; this.v++; for (const p of this.players) if (p.on && !p.bot) this.send(p.id, { t: 'v', s: this.view(p.id) }); }
   };
 }

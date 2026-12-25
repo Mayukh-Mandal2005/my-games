@@ -19,17 +19,22 @@ var FI = globalThis.FI || (globalThis.FI = {});
       const lead = i === 3 ? 1 : -1, ahead = (me.x - he.x) * dir; // a crab walk: lead foot out, back foot in
       if (lead === dir ? ahead > 70 : ahead > -40) return OFF;
       let to = he.x + dir * (lead === dir ? 84 : -30); if (lead === dir && (goal - to) * dir < 0) to = goal;
-      for (let k = 0; k < 12 && (FI.petAt(w, to - 6) || FI.petAt(w, to + 6)); k++) to += dir * 12;
+      for (let k = 0; k < 12 && (FI.petAt(w, to - 20) || FI.petAt(w, to + 20)); k++) to += dir * 12;
       if (stop?.(to)) return OFF; m.to = to; m.since = w.t; m.pet = FI.petAt(w, (to + me.x) / 2);
     }
     if (w.t - m.since > 75 || w.ln * w.ln > .2) return rest(m, w);
     const high = abs(me.x - m.to) > 24 ? 40 : 16, q = pull(w, i, m, m.to, FI.ground(w, m.to) - high, m.pet ? 4 : 5); return abs(me.x - m.to) < 9 ? rest(m, w, 6) : q;
   }
 
+  // Move one foot sideways to a spot.
+  const walk2 = (w, i, m, x) => { const o = w.lim[i === 2 ? 3 : 2], me = FI.at(w, i + 3); if (!m.on && (!o.at || w.t < (m.till || 0) || abs(w.ln) > .16)) return OFF; return abs(me.x - x) < 9 ? rest(m, w, 6) : pull(w, i, m, x, FI.ground(w, x) - 26, 6); };
   // A surprise comes before the job. Returns nothing when this limb can carry on.
   function interrupt(w, i, m) {
     const q = w.q; if (!q || q.k === 'chappal') return; const leg = FI.isLeg(i);
     if (q.k === 'sneeze' && (leg || w.job === 'climb') && w.t > q.t + 40) { if (!m.on) return OFF; if (w.t > q.end - 60) { m.top = 0; return rest(m, w, 4); } return; }
+    if (q.k === 'quake' && leg) return m.on ? rest(m, w, 4) : OFF;
+    if (q.k === 'itch') { const by = q.p > 3 ? 7 - q.p : q.p === 2 ? 1 : q.p === 3 ? 0 : w.lim[0].at ? 1 : 0; if (w.job === 'climb' || i !== by || w.t < q.t + 60) return; if (leg && !w.lim[q.p - 2].at) return OFF; const s = FI.itchSpot(w, q); return pull(w, i, m, s.x, s.y, 6); }
+    if (q.k === 'gust' && !leg && w.job !== 'climb' && w.job !== 'puri') { const j = FI.joint(w, i); return pull(w, i, m, j.x - q.s * 70, j.y - 10, 5); }
     if (q.k !== 'call' || leg || i !== (q.h < 0 ? q.s > 0 ? 1 : 0 : q.h) || w.t < q.t + 40) return w.job === 'climb' && q.k === 'call' && !m.on ? OFF : undefined;
     if (w.job === 'climb' && w.lim.some((l, k) => k !== i && !l.at)) return m.on ? undefined : OFF;
     const p = q.h < 0 ? FI.pocket(w, q) : FI.ear(w, i); return pull(w, i, m, p.x, p.y, 6);
@@ -37,7 +42,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
 
   const brains = {
     alarm(w, i, m) {
-      const c = FI.CLOCKS[w.s.hit]; if (!c) return OFF;
+      const c = FI.clocks(w)[w.s.hit]; if (!c) return OFF;
       if (FI.isLeg(i)) return walk(w, i, m, c[0] - 46);
       const j = FI.joint(w, i); if (i === 1 && hypot(c[0] - j.x, c[1] - j.y) < 125) return pull(w, i, m, c[0], c[1], 6); return OFF;
     },
@@ -63,6 +68,24 @@ var FI = globalThis.FI || (globalThis.FI = {});
       if (leg) return stomp ? i === p - 2 || !w.lim[p - 2].at ? OFF : pull(w, i, m, q.x, q.y, 6) : walk(w, i, m, p > 5 ? (p === 6 ? -88 : 88) : 0);
       const hand = p === 2 ? 1 : p === 3 ? 0 : p > 5 ? p - 6 : s.i % 2, j = FI.joint(w, i); return stomp || i !== hand || p > 5 && hypot(q.x - j.x, q.y - j.y) > 122 ? OFF : pull(w, i, m, q.x, q.y, 7);
     },
+    goal(w, i, m) {
+      const s = w.s, me = FI.at(w, i + 3), j = FI.joint(w, i); if (!FI.isLeg(i)) return OFF; if (i === 2 || s.fly || s.wait || abs(s.vx) > 1.2) { m.kick = 0; return m.on ? rest(m, w, 10) : OFF; }
+      if (!m.kick && (s.x - j.x > 96 || s.x < j.x + 6)) return walk(w, i, m, s.x - 40);
+      if (!m.kick) { if (m.on) return rest(m, w, 4); if (!w.lim[2].at || w.t < (m.till || 0)) return OFF; m.kick = w.t; m.aim = -20 - random() * 90; }
+      const age = w.t - m.kick; if (age < 26) return pull(w, i, m, s.x - 64, -34, 6); if (age < 50) return pull(w, i, m, s.x + 70, m.aim, 17); m.kick = 0; return rest(m, w, 20);
+    },
+    ball(w, i, m) {
+      const s = w.s, q = s.order[s.i]; if (!q || w.t - s.from < 26) return m.on ? rest(m, w, 2) : OFF; const [x, y] = q, low = y > -100, want = low ? x < 0 ? 2 : 3 : x < 0 ? 0 : 1;
+      if (i !== want) return OFF; return pull(w, i, m, x, y, 7);
+    },
+    bus(w, i, m) {
+      const s = w.s, L = w.lim[i], o = s.o, j = FI.joint(w, i), p = FI.busPush(w); if (FI.isLeg(i)) { const me = FI.at(w, i + 3), spot = FI.side(i) * 50; if (p) return m.on ? rest(m, w, 6) : OFF; return abs(me.x - spot) > 22 ? walk2(w, i, m, spot) : m.on ? rest(m, w) : OFF; }
+      const mine = o.k && (o.x > 0 ? 1 : 0) === i; if (mine && (w.lim[1 - i].at || !p)) return hypot(o.x - j.x, o.y - j.y) < 126 ? pull(w, i, m, o.x, o.y, 7) : OFF;
+      if (L.at) { m.on = 0; return OFF; } const x = FI.HANDLES[i ? 2 : 1] + (s.sw || 0), h = FI.at(w, i + 3); return hypot(h.x - x, h.y - FI.HANDLE_Y) < 22 ? (m.on = 0, OFF) : pull(w, i, m, x, FI.HANDLE_Y, 7);
+    },
+    pot(w, i, m) {
+      if (FI.isLeg(i)) return OFF; const s = w.s, q = FI.pot(w), j = FI.joint(w, i), d = hypot(q.x - j.x, q.y - j.y); if ((q.x > 0 ? 1 : 0) !== i || s.cd) return m.on ? rest(m, w, 4) : OFF; return d < 128 ? pull(w, i, m, q.x, q.y, 15) : pull(w, i, m, j.x + FI.side(i) * 20, j.y - 50, 5);
+    },
     climb(w, i, m) {
       const hs = FI.holds(w.seed), L = w.lim[i], me = FI.at(w, i + 3), leg = FI.isLeg(i);
       if (!m.on) {
@@ -85,6 +108,6 @@ var FI = globalThis.FI || (globalThis.FI = {});
       return abs(me.x - x) < 14 || !o.at || abs(w.ln) > .2 || w.t > s.due - 85 && s.due > w.t + 0 && p.some(q => q[1] < 0) ? OFF : pull(w, i, m, x, -24, 6);
     },
   };
-  FI.think = (w, i, m) => { if (w.limp || w.ph === 'done') { m.on = 0; m.top = 0; return OFF; } if (w.ph !== 'play') { m.on = 0; return OFF; } return interrupt(w, i, m) || brains[w.job]?.(w, i, m) || OFF; };
+  FI.think = (w, i, m) => { if (w.limp || w.ph === 'done') { m.on = 0; m.top = 0; return OFF; } if (w.ph !== 'play') { m.on = 0; return OFF; } const first = interrupt(w, i, m); if (first) { m.by = 1; return first; } if (m.by) { m.by = m.on = m.top = m.kick = 0; } return brains[w.job]?.(w, i, m) || OFF; };
 }
 if (typeof module !== 'undefined') module.exports = FI;

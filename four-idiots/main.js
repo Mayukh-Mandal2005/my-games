@@ -7,7 +7,8 @@
   };
   // Names go in as text, never as markup.
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e && k !== 'style' ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
-  const view = new FI.View(cv), sound = FI.sound, touch = matchMedia('(pointer: coarse)').matches, LIMBS = FI.LIMBS;
+  let view; try { view = new FI.View(cv, $('over')); } catch (e) { $('note').textContent = 'This browser can’t show 3D graphics, which this game needs. Try another browser, or turn on hardware acceleration in its settings.'; for (const b of $('enter').querySelectorAll('button:not(.fb-open)')) b.disabled = true; throw e; }
+  const sound = FI.sound, touch = matchMedia('(pointer: coarse)').matches, LIMBS = FI.LIMBS;
 
   let info = null, me = null, code = null, solo = false, game = null, guest = null, port = null, conns = null, stopLoop = null, clock = 0, carry = 0, prev = null, seenEv = 0, joinTok = null, hopping = false, heard = 0;
   const world = () => game ? game.w : guest?.w, myLimbs = () => me && info ? [0, 1, 2, 3].filter(l => info.own[l].includes(me)) : [];
@@ -35,7 +36,7 @@
     const f = fingers.get(e.pointerId); if (f) { f.cx = e.clientX; f.cy = e.clientY; follow(f); } else if (e.pointerType === 'mouse') { const mine = me && world() ? myLimbs() : []; hover = mine.length > 1 ? nearest(mine, e.clientX, e.clientY) : -1; }
   });
   function follow(f) {
-    const w = world(); if (!w) return; const k = (touch ? 1.25 : 1) / view.scale, j = FI.isLeg(f.l) || ['climb', 'dance', 'puri', 'bite'].includes(w.job) ? FI.joint(w, f.l) : f.j;
+    const w = world(); if (!w) return; const k = (touch ? 1.25 : 1) / view.scale, j = FI.isLeg(f.l) || ['climb', 'dance', 'puri', 'bite', 'goal', 'ball', 'bus', 'pot'].includes(w.job) ? FI.joint(w, f.l) : f.j;
     const x = f.ox + f.j.x - j.x + (f.cx - f.x) * k, y = f.oy + f.j.y - j.y + (f.cy - f.y) * k, d = hold(f.l, x, y), R = FI.reach(f.l) + 12;
     if (d > R) { f.ox = x * R / d; f.oy = y * R / d; f.x = f.cx; f.y = f.cy; f.j = j; } // past the limb's length: turning back answers at once
   }
@@ -77,6 +78,7 @@
   function runHost(p, from) {
     port = p; conns = new Map(); const seen = new Map(), late = new Map(), banned = new Set(), old = guest?.w;
     boot(new FI.Game((id, m) => { if (id === me) onInfo(m.s); else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } }));
+    game.bag = keep.get('bag') || []; game.first = keep.get('first') || []; game.onchoose = q => { keep.set('bag', q.bag); keep.set('first', q.first); }; // so that tomorrow doesn't start like today
     if (from) game.adopt(from, old, me, token()); else me = game.add({ name: myName(), tok: token() }).id;
     seenEv = game.w.evn - 1; const who = c => { for (const [id, x] of conns) if (x === c) return id; }, lose = id => { conns.delete(id); game.leave(id); };
     const mine = game, over = () => game !== mine; // once we have left, late messages must not touch whatever runs next
@@ -166,7 +168,7 @@
 
   // ---------------- screens ----------------
   let shown = 'home', hole = null;
-  function screen(s) { if (shown !== s) { shown = s; app.dataset.screen = s; hole = null; } }
+  function screen(s) { if (shown !== s) { shown = s; app.dataset.screen = s; hole = null; $('hint').classList.remove('on'); } }
   const findHole = () => { if (hole) return hole; const r = document.querySelector(`#${shown} .hole`).getBoundingClientRect(); return hole = { x: r.left, y: r.top, w: Math.max(60, r.width), h: Math.max(60, r.height) }; };
   const player = id => info?.players.find(p => p.id === id), nameOf = id => id === me ? 'You' : player(id)?.name || 'Somebody', plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
   const ownersOf = l => (info?.own[l] || []).map(nameOf), dots = ls => ls.map(l => el('i', { className: 'dot', style: `background:${LIMBS[l].c}` })), limbsOf = id => [0, 1, 2, 3].filter(l => info.own[l].includes(id));
@@ -174,11 +176,11 @@
   const starRow = n => el('span', { role: 'img', 'aria-label': `${n} of 3 stars` }, star(n > 0), star(n > 1), star(n > 2));
   new ResizeObserver(() => { hole = null; }).observe(app); addEventListener('resize', () => { hole = null; view.resize(); });
 
-  const FAULT = { air: 'Both feet in the air', tip: 'Lost the balance', hit: 'Too slow for the traffic', grip: 'One limb is not enough', hands: 'Nobody had a hand on the wall', spill: 'Spilled a chai', mummy: 'Ignored Mummy’s call', sneeze: 'Let go during a sneeze', bite: 'Let the mosquito win' };
+  const FAULT = { air: 'Both feet in the air', tip: 'Lost the balance', hit: 'Too slow for the traffic', grip: 'One limb is not enough', hands: 'Nobody had a hand on the wall', spill: 'Spilled a chai', mummy: 'Ignored Mummy’s call', sneeze: 'Let go during a sneeze', bite: 'Let the mosquito win', itch: 'Nobody scratched the itch', quake: 'Lifted a foot in an earthquake', split: 'Did the splits', edge: 'Stepped off his friends', glass: 'Let the ball through' };
   const jobAt = (s, i) => FI.JOB[s?.plan?.[i]];
   const faultText = (why, job) => why === 'pet' ? job === 'chai' ? 'Stepped on the dog' : 'Stepped on the cat' : FAULT[why] || '';
   // What to do differently, said right after it went wrong.
-  const LESSON = { air: 'One foot down before the other goes up.', tip: 'Tipping over? Stretch an arm out to the other side.', hands: 'One hand holds the wall while the other reaches.', grip: 'On the wall, move one limb at a time.', pet: 'Lift the foot over it and land on the other side.', mummy: 'When Mummy calls, a hand takes the phone and holds it to his ear.', sneeze: 'Before he sneezes: everything down, everybody hold on.' };
+  const LESSON = { air: 'One foot down before the other goes up.', tip: 'Tipping over? Stretch an arm out to the other side.', hands: 'One hand holds the wall while the other reaches.', grip: 'On the wall, move one limb at a time.', pet: 'Lift the foot over it and land on the other side.', mummy: 'When Mummy calls, a hand takes the phone and holds it to his ear.', sneeze: 'Before he sneezes: everything down, everybody hold on.', itch: 'When something itches, another hand or foot has to scratch it.', quake: 'In an earthquake both feet stay on the floor.', split: 'On ice his feet keep sliding. Take small steps.', edge: 'You stand on shoulders. Take small steps.' };
   // The one word everybody waits for.
   function blame(l, why) {
     const s = $('stamp'), names = (info?.own[l] || []).map(id => player(id)?.name || '?'), alone = info?.players.filter(p => p.on).length < 2; s.classList.remove('on'); void s.offsetWidth; s.style.background = LIMBS[l].c; s.style.color = l === 1 ? '#1b1842' : '#fff';
@@ -188,6 +190,7 @@
   function onInfo(s) {
     if (!me || info && s.v < info.v) return; const old = info; info = s; hole = null; if (code) keep.set('last', { code, me, info: s }, 'sessionStorage');
     screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game'); const boss = s.host === me, on = s.players.filter(p => p.on), job = jobAt(s, s.job), people = on.filter(p => !p.bot).length;
+    if (old?.ph === 'play' && s.ph === 'play' && old.job === s.job && on.length > 1) { const was = [0, 1, 2, 3].filter(l => old.own[l].includes(me)).join(), now = limbsOf(me); if (was !== now.join()) { letGo(); flash(`Switch! You are now the ${list(now.map(l => LIMBS[l].name))}.`, 4200); } }
     if (s.job === 0 && s.ph === 'intro' && (old?.job !== 0 || old.ph !== 'intro')) clips.length = 0;
     if (shown === 'lobby') {
       $('codeBig').textContent = code || ''; $('share').hidden = !navigator.share;
@@ -230,7 +233,7 @@
     const ph = shown === 'game' ? info?.ph : '', c = $('card'); $('job').classList.toggle('on', ph === 'play' || ph === 'done'); $('result').classList.toggle('on', ph === 'done'); app.classList.toggle('talk', !solo && info?.players.filter(p => p.on).length > 1); $('shouts').classList.toggle('on', !solo && (shown === 'game' && ph !== 'done' || shown === 'lobby') && info?.players.filter(p => p.on).length > 1);
     $('secret').hidden = !(ph === 'play' && info?.spy); c.classList.toggle('full', !!info?.spies); if (info?.spy) $('secret').textContent = `Psst, traitor: ${info.spy.bad} of ${info.spy.need} disasters`;
     if (ph !== 'intro') { c.replaceChildren(); return; } const job = jobAt(info, info.job), mine = myLimbs(), you = el('p', { className: 'you', style: mine.length === 1 ? `background:${LIMBS[mine[0]].c};color:${mine[0] === 1 ? '#1b1842' : '#fff'}` : '' }, mine.length > 3 ? 'You are all four limbs' : `You are the ${list(mine.map(l => LIMBS[l].name))}`);
-    c.replaceChildren(el('h2', {}, job.name), you, el('p', {}, job.tip)); const mates = mine.length === 1 ? info.own[mine[0]].filter(id => id !== me).map(nameOf) : []; if (mates.length) you.append(`, with ${list(mates)}`);
+    c.replaceChildren(el('h2', {}, job.name), you, el('p', {}, job.tip)); const twist = FI.TWISTS[info.twists?.[info.job]]; if (twist) c.append(el('p', { className: 'twist' }, `Twist: ${twist}`)); const mates = mine.length === 1 ? info.own[mine[0]].filter(id => id !== me).map(nameOf) : []; if (mates.length) you.append(`, with ${list(mates)}`);
     if (info.spy) c.append(el('p', { className: 'psst' }, info.job ? 'Psst! Don’t get caught.' : `Psst! You are the traitor. Cause ${info.spy.need} disasters today with your limb, and don’t get caught.`)); else if (info.spies && !info.job) c.append(el('p', { className: 'psst' }, 'One of you is a traitor. Watch whose fault it is.'));
   }
   let flashT; function flash(t, ms = 3200) { const h = $('hint'); h.textContent = t; h.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => h.classList.remove('on'), ms); }
@@ -244,7 +247,7 @@
     const at = l => [w.b[(l + 3) * 4], w.b[(l + 3) * 4 + 1]], loud = !!me && !again, play = (k, p) => loud && sound.play(k, p), chest = [w.b[4], w.b[5]];
     for (const [n, kind, a, b, c] of evs) {
       if (n <= (again ? film.ev : seenEv)) continue; if (again) film.ev = n; else seenEv = n;
-      if (kind === 'step') { play('step', a); view.burst(...at(a), 3, ['#ffffff'], 2, 4); } if (kind === 'lift') play('lift', a);
+      if (kind === 'step') { play('step', a); view.dust(...at(a), 4, 2); if (w.tw === 'ice') play('slide'); } if (kind === 'lift') play('lift', a);
       if (kind === 'grab') { play('grab'); view.burst(...at(a), 3, ['#fffaf0'], 2, 3); }
       if (kind === 'fall') { play('fall'); if (loud && w.ph === 'play') cut(a, b); if (b === 'pet') { play(w.job === 'chai' ? 'woof' : 'meow'); view.pet = view.time; } view.word(b === 'hit' ? ['', 'Dhishoom!', 'Peee!', 'Dhadaam!', 'Dhadaam!', 'Moooo!'][c] || 'Dhadaam!' : b === 'pet' ? w.job === 'chai' ? 'Woof!' : 'Meow!' : b === 'mummy' ? 'Chappal!' : b === 'sneeze' ? 'Aaachhoo!' : 'Arre!', chest[0], chest[1] - 80, '#fffaf0', 62); if (b === 'hit') { view.burst(...chest, 16, ['#fffaf0', '#ffb81c', '#ee4433'], 9, 8); view.shake = 24; view.punch = .16; } if (loud) { if (w.ph === 'play') blame(a, b); const tell = b === 'hit' ? c > 3 ? 'Buses and cows never stop. Wait until they have passed.' : 'Raise a hand above his head and the cars will stop.' : LESSON[b]; if (tell) flash(tell, 3800); try { navigator.vibrate?.(60); } catch { /* not allowed */ } } }
       if (kind === 'fall' && b === 'mummy') { play('slap'); view.toss('slipper', w.b[8], w.b[9] - 20, 5, -9); view.shake = 20; view.punch = .16; view.burst(w.b[8], w.b[9], 14, ['#3467ea', '#fffaf0', '#ffb81c'], 9, 8); }
@@ -263,17 +266,30 @@
       if (kind === 'sneeze') { play('sneeze'); view.shake = 22; view.word('Aaachhoo!', w.b[8], w.b[9] - 70, '#fffaf0', 64); view.burst(w.b[8], w.b[9] + 14, 16, ['#bff3c9', '#ffffff'], 10, 5); }
       if (kind === 'go' && loud && w.job === 'bite') once('bite', 'Hit the ring with a hand, wherever it is. On his foot: stamp on it with the other foot.', 5200);
       if (kind === 'go' && loud && w.job === 'puri') once('puri', 'Touch a golgappa, then bring that hand to his mouth. Red ones are hot and count double.', 5200);
-      if (kind === 'thud') { play('thud'); view.shake = Math.max(view.shake, 14); view.burst(w.b[0], FI.ground(w, w.b[0]) - 6, 12, ['#fffaf0', '#ffffff'], 6, 7); }
+      if (kind === 'thud') { play('thud'); view.shake = Math.max(view.shake, 14); view.dust(w.b[0], FI.ground(w, w.b[0]) - 6, 16, 7); }
       if (kind === 'smash') { // the whole tray, or one glass over the edge
         const side = a % 2 ? 1 : -1, hx = (w.b[12] + w.b[16]) / 2, hy = (w.b[13] + w.b[17]) / 2; if (b === 9) { view.toss('tray', hx, hy, 3, -11); for (let k = 0; k < Math.max(1, cups); k++) view.toss('glass', hx + (k - 2) * 24, hy - 10, (k - 2) * 2.2 + Math.random() * 2 - 1, -8 - Math.random() * 6); }
         else { view.toss('glass', hx + side * 84, hy, side * 2.4, -4); const who = (info?.own[a] || []).map(id => player(id)?.name); if (loud && w.ph === 'play') view.word(solo || who.length !== 1 ? 'Oops!' : `Oy, ${who[0]}!`, hx + side * 60, hy - 76, LIMBS[a].c, 40); }
       }
       if (kind === 'tray') { if (loud) flash(`The chaiwala gives you ${a === 1 ? 'one glass' : a + ' glasses'}.`); }
-      if (kind === 'slap') { play('slap'); view.shake = 8; view.word(['Dhishoom!', 'Slap!', 'Quiet.'][b - 1] || '', ...FI.CLOCKS[b - 1], '#fffaf0', 54); view.burst(...FI.CLOCKS[b - 1], 12, ['#ffb81c', '#fffaf0'], 7, 6); }
+      if (kind === 'slap') { play('slap'); view.shake = 8; view.word(['Dhishoom!', 'Slap!', 'Quiet.'][b - 1] || '', ...FI.clocks(w)[b - 1], '#fffaf0', 54); view.burst(...FI.clocks(w)[b - 1], 12, ['#ffb81c', '#fffaf0'], 7, 6); }
+      if (kind === 'kick') { play('kick'); view.dust(...at(a), 8, 4); view.shake = Math.max(view.shake, 4); } if (kind === 'bounce') play('bounce');
+      if (kind === 'saved') { play('block'); view.word('Saved!', FI.GOAL.keeper, FI.keeperY(w) - 70, '#fffaf0', 46); } if (kind === 'over') view.word('Over!', FI.GOAL.x - 30, FI.GOAL.top - 40, '#fffaf0', 46);
+      if (kind === 'goal') { play('goal'); view.word('Gooooal!', FI.GOAL.x - 120, FI.GOAL.top - 30, '#ffb81c', 70); view.burst(FI.GOAL.x - 20, -100, 26, LIMBS.map(l => l.c), 10, 8); view.shake = 10; }
+      if (kind === 'block') { const s = w.s.order[c], y = s[1]; play('block'); view.toss('tennis', s[0], y, (s[0] > w.b[4] ? 1 : -1) * (4 + Math.random() * 4), -7); view.shake = Math.max(view.shake, b < 3 ? 14 : 5); view.word(b === 2 ? 'Thak!' : b === 0 ? 'Oof!' : b === 1 ? 'Dhupp!' : 'Saved!', s[0], y - 56, b < 3 ? '#ee4433' : '#fffaf0', 48); view.burst(s[0], y, 7, ['#cfe04a', '#ffffff'], 6, 5); if (!b && loud) once('oof', 'That works too.', 2200); }
+      if (kind === 'glass') { const s = w.s.order[b]; play('smash'); view.shake = 12; view.word('Crash!', s[0], s[1] - 40, '#fffaf0', 54); view.burst(s[0], s[1], 18, ['#e6f4ff', '#ffffff', '#b9d6ea'], 8, 8); const who = (info?.own[a] || []).map(id => player(id)?.name); if (loud && !solo && who.length === 1) view.word(`Oy, ${who[0]}!`, s[0], s[1] + 40, LIMBS[a].c, 36); }
+      if (kind === 'brake!' || kind === 'gas') { play(kind === 'gas' ? 'gas' : 'brake'); if (loud) once('bus', 'The arrow shows which way he will be thrown. Hold a handle, or stand with the feet wide apart.', 4600); } if (kind === 'jolt') { play('thud'); view.shake = Math.max(view.shake, 12); }
+      if (kind === 'ticket') { play('ticket'); view.word(b > 5 ? 'Full!' : 'Ticket!', ...at(a), '#ffb81c', 44); }
+      if (kind === 'crackpot') { play(b > 4 ? 'smash' : 'crack'); const q = FI.pot(w); view.burst(q.x, q.y, b > 4 ? 40 : 10, ['#b5552f', '#fbf8ee', '#8f3d20'], b > 4 ? 11 : 6, 8); view.shake = b > 4 ? 18 : 8; view.word(b > 4 ? 'Govinda!' : ['Thak!', 'Dhum!', 'Harder!', 'Once more!'][b - 1], q.x, q.y - 50, b > 4 ? '#ffb81c' : '#fffaf0', b > 4 ? 76 : 48); }
+      if (kind === 'quake') { play('quake'); if (loud) once('quake', w.job === 'chai' ? 'Earthquake! Both feet down, tray level.' : 'Earthquake! Both feet on the floor until it stops.', 3800); }
+      if (kind === 'gust') { play('wind'); if (loud) once('gust', w.job === 'climb' ? 'Here comes the wind! Hold on to the wall.' : 'Here comes the wind! Stretch an arm out against it, or it blows him over.', 3800); }
+      if (kind === 'itch') { play('tickle'); if (loud) once('itch', w.q?.p > 3 ? 'His foot itches! The other foot has to scratch it.' : 'It itches! Another hand has to scratch it, on the red ring.', 4200); }
+      if (kind === 'aah') { play('hello'); view.word('Aaaah...', w.b[8], w.b[9] - 60, '#fffaf0', 46); }
+      if (kind === 'dark') { play('dark'); view.word('Power cut!', w.b[8], w.b[9] - 80, '#fffaf0', 52); } if (kind === 'mix') { play('mix'); view.word('Switch!', w.b[4], w.b[5] - 130, '#ffb81c', 64); view.burst(w.b[4], w.b[5], 20, LIMBS.map(l => l.c), 9, 8); view.punch = .1; }
       if (kind === 'horn') play('horn', b % 10); if (kind === 'brake') play('brake');
       if (kind === 'crack') { play('crack'); view.burst(...at(a), 9, ['#fbe3d8', '#c97f7c'], 4, 6); if (loud) flash('That brick was loose. The cracked ones only hold for three seconds.'); }
       if (kind === 'slip') play('lift', a); if (kind === 'ledge') { play('go'); if (loud) flash('Halfway. If you fall now, you land here.'); }
-      if (kind === 'pose') { play('pose', a); view.word(a > 7 ? 'Kya baat!' : a > 5 ? 'Nice!' : a > 3 ? 'Okay' : 'Oh no', 0, -330, a > 5 ? '#ffb81c' : '#fffaf0', a > 7 ? 66 : 48); if (a > 5) view.burst(0, -240, 16, LIMBS.map(l => l.c), 8, 6); }
+      if (kind === 'pose') { play('pose', a); view.word(a > 7 ? 'Kya baat!' : a > 5 ? 'Nice!' : a > 3 ? 'Okay' : 'Oh no', 0, -336, a > 5 ? '#ffb81c' : '#fffaf0', a > 7 ? 66 : 48); if (a > 5) view.burst(0, -240, 16, LIMBS.map(l => l.c), 8, 6); }
       if (kind === 'go') play('go'); if (kind === 'win') play('win'); if (kind === 'late') play('lose');
       if (kind === 'say' && a >= 0) { view.says = view.says.filter(q => q.i !== a); view.says.push({ i: a, k: b, t: view.time }); play('say', a); }
     }
@@ -281,7 +297,7 @@
   // ---------------- replays of the worst falls ----------------
   // Every browser keeps the last second or so, and when he falls also what comes after it. Nothing is sent.
   const clips = [], reel = [], film = { i: -1, at: 0, ev: 0, w: null }; let cutting = null, reelAt = 0;
-  const FUN = { mummy: 6, hit: 5, pet: 5, sneeze: 4, tip: 3, hands: 3 };
+  const FUN = { mummy: 6, hit: 5, pet: 5, split: 5, edge: 5, itch: 4, quake: 4, sneeze: 4, tip: 3, hands: 3 };
   const low = t => t.slice(0, 1).toLowerCase() + t.slice(1);
   function cut(l, why) { if (cutting) return; cutting = { frames: reel.slice(), more: 75, why, text: `${(info?.own[l] || []).map(id => player(id)?.name || '?').join(' + ')}: ${low(faultText(why, jobAt(info, info.job)?.id))}` }; if (info?.players.filter(p => p.on).length < 2) cutting.text = `The ${LIMBS[l].name}: ${low(faultText(why, jobAt(info, info.job)?.id))}`; }
   function record(w, now) {
@@ -295,14 +311,15 @@
     const k = Math.min(Math.floor(film.at), c.frames.length - 2); if (!film.w || k !== old) { film.w = FI.unpack(c.frames[k + 1]); film.b = FI.unpack(c.frames[k]).b; if (!k) film.ev = film.w.evn - 1; }
     view.draw(film.w, film.b, Math.min(1, film.at - k), null, { hole: findHole(), mine: [], pulling: [0, 1, 2, 3].filter(l => film.w.lim[l].on), hover: -1, coach: null, names: null }, dt); events(film.w, film.w.ev, true);
   }
-  // In the lobby and the first job, a finger shows how to pull your limb, until you have done it.
+  // A finger shows how to pull your limb: in the lobby, in the first job until you have done it a few times, and
+  // later whenever you have done nothing for a while. In a job it shows what a computer player would do now.
+  const minds = [{}, {}, {}, {}]; let tip = null; // [when, limb, dx, dy], shown long enough to follow with the eyes
   function coach(w, mine, now) {
-    if (!mine.length || w.limp || w.ph === 'done' || w.no > 0 || w.ph === 'over' || fingers.size || keys.size || now - pulledAt < 700) return null; const x = l => FI.at(w, l + 3).x, side = l => l % 2 ? 1 : -1;
-    if (w.ph === 'lobby') return didPull ? null : [mine[0], side(mine[0]) * 46, FI.isLeg(mine[0]) ? 0 : -80];
-    const [cx, cy] = FI.CLOCKS[Math.min(2, w.s.hit || 0)], arm = mine.filter(l => !FI.isLeg(l)).sort((a, b) => b - a)[0];
-    if (arm !== undefined && w.s.hit < 1 && Math.abs(cx - w.b[4]) < 120) { const h = FI.at(w, arm + 3); return [arm, cx - h.x, cy - h.y]; }
-    const turn = x(3) - x(2) < 62 ? 3 : 2; if (mine.includes(turn) && tried[turn] < 2 && w.lim[2].at && w.lim[3].at) { let far = 66; while (far < 150 && [-8, 0, 8].some(d => FI.petAt(w, x(turn) + far + d))) far += 8; return [turn, far, 0]; } // over the cat, not onto it
-    return arm !== undefined && mine.length < 3 && !tried[arm] && !mine.some(FI.isLeg) ? [arm, side(arm) * 50, -90] : null;
+    if (w.ph === 'play' && mine.length) for (const l of mine) { const q = FI.think(w, l, minds[l]); minds[l].tip = q.on ? [l, q.x, q.y] : null; }
+    if (!mine.length || w.limp || fingers.size || keys.size || !['lobby', 'play'].includes(w.ph)) return null; const side = l => l % 2 ? 1 : -1, idle = now - pulledAt;
+    if (w.ph === 'lobby') return didPull || idle < 700 ? null : [mine[0], side(mine[0]) * 46, FI.isLeg(mine[0]) ? 0 : -80];
+    if (idle < (w.no || !mine.some(l => tried[l] < 2) ? 5000 : 700)) return tip = null; if (tip && now - tip[0] < 1600) return tip.slice(1);
+    for (const l of [...mine].sort((a, b) => tried[a] - tried[b])) { const t = minds[l].tip; if (!t) continue; const j = FI.joint(w, l), p = FI.at(w, l + 3), dx = j.x + t[1] - p.x, dy = j.y + t[2] - p.y; if (Math.hypot(dx, dy) > 24) return (tip = [now, l, dx, FI.isLeg(l) && w.job !== 'climb' ? Math.min(0, dy + 24) : dy]).slice(1); } return null;
   }
   let beatWas = -1, secWas = -1, hinted = 0;
   function narrate(w) {
@@ -310,9 +327,9 @@
     if (w.job === 'alarm' && w.ph !== 'done' && w.s.hit < 3 && w.t % 40 < 2) sound.play('ring');
     if (w.ph === 'play' && w.job === 'bite' && w.s.from && w.t - w.s.from < FI.BUG_FLY && w.t % 12 < 2) sound.play('buzz');
     if (w.q?.k === 'call' && (w.t - w.q.t) % 50 < 2) sound.play('phone');
-    const c = $('clock'); let t = ''; if (w.ph === 'play') { if (w.job === 'dance' || w.job === 'bite') t = `${Math.min(w.s.i + 1, w.s.order.length)}/${w.s.order.length}`; else { const s = Math.max(0, Math.ceil(FI.JOB[w.job].secs - (w.t - w.t0) / 60)); t = String(s); c.classList.toggle('late', s <= 10); if (s <= 5 && s !== secWas) sound.play('count'); secWas = s; } } if (c.textContent !== t) c.textContent = t;
+    const c = $('clock'); let t = ''; if (w.ph === 'play') { if (['dance', 'bite', 'ball'].includes(w.job)) t = `${Math.min(w.s.i + 1, w.s.order.length)}/${w.s.order.length}`; else { const s = Math.max(0, Math.ceil(FI.secs(w) - (w.t - w.t0) / 60)); t = String(s); c.classList.toggle('late', s <= 10); if (s <= 5 && s !== secWas) sound.play('count'); secWas = s; } } if (c.textContent !== t) c.textContent = t;
     if (w.ph === 'play' && w.no === 0 && hinted !== w.t0 && tried.every(n => n < 2) && w.t - w.t0 > 20) {
-      hinted = w.t0; const mine = myLimbs(), legs = mine.filter(FI.isLeg).length; flash((legs > 1 ? 'Drag a foot forward and let go. Then the other foot.' : legs ? 'Drag your foot forward and let go. Then let the other leg step.' : 'Drag to reach. Slap the clock when the legs get you there.') + (touch ? '' : mine.length > 1 ? ' Arrow keys work too, and Space changes the limb.' : ' Arrow keys work too.'), 6500);
+hinted = w.t0; const mine = myLimbs(), legs = mine.filter(FI.isLeg).length, walk = ['alarm', 'road', 'chai'].includes(w.job); flash((walk && legs > 1 ? 'Drag a foot forward and let go. Then the other foot.' : walk && legs ? 'Drag your foot forward and let go. Then let the other leg step.' : mine.length > 1 ? 'Drag any hand or foot. The white finger shows what helps.' : `Drag the ${LIMBS[mine[0]].name}. The white finger shows what helps.`) + (touch ? '' : mine.length > 1 ? ' Arrow keys work too, and Space changes the limb.' : ' Arrow keys work too.'), 6500);
     }
   }
 

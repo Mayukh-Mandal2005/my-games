@@ -2,7 +2,7 @@
 const assert = require('node:assert'); let FI;
 for (const f of ['sim', 'bots', 'game', 'sync']) FI = require(`./${f}.js`);
 FI.config = { maxPlayers: 8 };
-const days = Number(process.argv[2]) || 24, total = {}, falls = {}; let biggest = 0;
+const days = Number(process.argv[2]) || 40, total = {}, falls = {}; let biggest = 0;
 for (let d = 0; d < days; d++) {
   const g = new FI.Game(() => {}), n = 1 + d % 8; for (let i = 0; i < n; i++) g.add({ bot: true });
   for (let i = 0; i < 120; i++) g.tick(); g.start(); let t = 0, seen = 0;
@@ -27,7 +27,7 @@ console.log('falls', JSON.stringify(falls), ' largest update', biggest, 'bytes')
   g.input(a, { [l]: ['x', 'NaN', 1e9], 7: [1, 1, 1] }); g.gather(); assert(Math.abs(g.w.lim[l].y) <= 130); }
 
 // Doing nothing is safe, and lifting both feet is not.
-{ const w = FI.newWorld(); FI.startJob(w, 0, 4); for (let i = 0; i < 900; i++) FI.step(w, true); assert(!w.ev.some(e => e[1] === 'fall'), 'standing still is safe');
+{ const w = FI.newWorld(); FI.startJob(w, 0, 4); w.nx = 1e9; for (let i = 0; i < 900; i++) FI.step(w, true); assert(!w.ev.some(e => e[1] === 'fall'), 'standing still is safe');
   for (const l of [2, 3]) w.lim[l].on = 1; for (let i = 0; i < 40; i++) FI.step(w, true); assert(w.limp > 0, 'no feet, no standing'); for (let i = 0; i < 200; i++) { w.lim[2].on = w.lim[3].on = 0; FI.step(w, true); } assert(!w.limp && w.lim[2].at && w.lim[3].at, 'and up again'); assert(w.b[1] < -100); }
 
 // Surprises: answer Mummy or get the slipper; sneeze on two feet or fall.
@@ -48,9 +48,10 @@ for (const right of [true, false]) {
 
 // A guest with lag: how far is the body they see from where the host really has it?
 for (const [lag, jitter] of [[25, 5], [60, 20], [120, 40]]) {
-  const g = new FI.Game(() => {}); g.add({ name: 'Host' }); const me = g.add({ name: 'Guest' }).id; g.add({ bot: true }); g.add({ bot: true }); g.fresh = false; g.bag = ['climb', 'chai', 'road']; g.start(); g.shift = 0; g.deal();
-  const u = new FI.Guest(), wire = [], truth = new Map(), late = []; u.rtt = lag * 2 + jitter; const mine = g.own.findIndex(o => o.includes(me)); let sum = 0, n = 0, jumps = 0, prev = null;
+  const g = new FI.Game(() => {}); g.add({ name: 'Host' }); const me = g.add({ name: 'Guest' }).id; g.add({ bot: true }); g.add({ bot: true }); g.start(); g.job(0); g.w.nx = 1e9; g.shift = 0; g.deal();
+  let jobs = 0; const u = new FI.Guest(), wire = [], truth = new Map(), late = []; u.rtt = lag * 2 + jitter; const mine = g.own.findIndex(o => o.includes(me)); let sum = 0, n = 0, jumps = 0, prev = null;
   for (let now = 0; now < 60000; now += 1000 / 60) {
+    if (g.w.ph === 'done') { g.plan[0] = FI.JOBS[jobs++ % FI.JOBS.length].id; g.job(0); g.shift = 0; g.deal(); g.w.nx = 1e9; } // same limb in every job, or there is nothing to compare
     g.tick(); truth.set(g.w.t, g.w.b.slice()); if (g.w.t % 3 === 0) { const s = FI.pack(g.w); wire.push([now + lag + Math.random() * jitter, x => u.news(s, x)]); }
     for (let i = wire.length; i--;) if (wire[i][0] <= now) wire.splice(i, 1)[0][1](now);
     const a = now / 400, on = now % 1500 < 900 ? 1 : 0, q = { [mine]: [on, Math.round(Math.cos(a) * 60), Math.round(Math.sin(a) * 60)] }; u.pulls = q; if (Math.round(now * .06) % 3 === 0) wire.push([now + lag + Math.random() * jitter, () => g.input(me, q)]);
