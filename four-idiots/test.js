@@ -79,4 +79,8 @@ for (const [lag, jitter] of [[25, 5], [60, 20], [120, 40]]) {
   }
   console.log(`crossing the road alone with one mouse: ${home} of 40 get there`); assert(home > 30);
 }
+{ // Football: a ball lying behind him comes back, wherever he stands.
+  const w = FI.newWorld(); FI.startJob(w, 1, 1, 'goal'); w.ph = 'play'; w.t0 = w.t; w.nx = 1e9; w.s.x = -120; for (let i = 0; i < 260; i++) FI.step(w, true);
+  assert(w.s.x - w.b[0] > 24 && w.s.x - w.b[0] < 118, 'a dead ball is replaced');
+}
 console.log('all good');

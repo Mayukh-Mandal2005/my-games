@@ -69,7 +69,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       const hand = p === 2 ? 1 : p === 3 ? 0 : p > 5 ? p - 6 : s.i % 2, j = FI.joint(w, i); return stomp || i !== hand || p > 5 && hypot(q.x - j.x, q.y - j.y) > 122 ? OFF : pull(w, i, m, q.x, q.y, 7);
     },
     goal(w, i, m) {
-      const s = w.s, me = FI.at(w, i + 3), j = FI.joint(w, i); if (!FI.isLeg(i)) return OFF; if (i === 2 || s.fly || s.wait || abs(s.vx) > 1.2) { m.kick = 0; return m.on ? rest(m, w, 10) : OFF; }
+      const s = w.s, me = FI.at(w, i + 3), j = FI.joint(w, i); if (!FI.isLeg(i)) return OFF; if (s.fly || s.wait || abs(s.vx) > 1.2) { m.kick = 0; return m.on ? rest(m, w, 10) : OFF; } if (i === 2) return s.x - FI.joint(w, 3).x > 96 || m.on ? walk(w, i, m, s.x - 110) : OFF;
       if (!m.kick && (s.x - j.x > 96 || s.x < j.x + 6)) return walk(w, i, m, s.x - 40);
       if (!m.kick) { if (m.on) return rest(m, w, 4); if (!w.lim[2].at || w.t < (m.till || 0)) return OFF; m.kick = w.t; m.aim = -20 - random() * 90; }
       const age = w.t - m.kick; if (age < 26) return pull(w, i, m, s.x - 64, -34, 6); if (age < 50) return pull(w, i, m, s.x + 70, m.aim, 17); m.kick = 0; return rest(m, w, 20);

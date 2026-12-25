@@ -230,7 +230,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
     }
     upper(w); arms(w);
     // Walls at both ends of the stage.
-    const [lo, hi] = { alarm: [-60, 730], road: [-40, ROAD.end + 60], chai: [-40, CHAI_END + 60], goal: [-90, 130], ball: [-90, 90], bus: [-120, 120], pot: [-60, 60], dance: [-170, 170], bite: [-150, 150], puri: [-110, 110], lobby: [-260, 260] }[w.job] || [-1e4, 1e4];
+    const [lo, hi] = { alarm: [-60, 730], road: [-40, ROAD.end + 60], chai: [-40, CHAI_END + 60], goal: [-90, 62], ball: [-90, 90], bus: [-120, 120], pot: [-60, 60], dance: [-170, 170], bite: [-150, 150], puri: [-110, 110], lobby: [-260, 260] }[w.job] || [-1e4, 1e4];
     if (px < lo || px > hi) { const d = clamp(px, lo, hi) - px; b[X(PELVIS)] += d; for (const i of feet) b[X(i + 3)] += d; }
   }
   function upper(w) { const p = at(w, PELVIS); spring(w, CHEST, p.x + sin(w.ln) * TORSO, p.y - cos(w.ln) * TORSO, .2, .7); const c = at(w, CHEST), l = w.ln * 1.35; spring(w, HEAD, c.x + sin(l) * NECK, c.y - cos(l) * NECK, .13, .77); }
@@ -389,11 +389,11 @@ var FI = globalThis.FI || (globalThis.FI = {});
       const s = w.s, g = .42 * G(w); s.kt++; if (s.wait) { if (--s.wait || !real) return; Object.assign(s, { x: Math.round(clamp(w.b[X(PELVIS)], -20, 60) + 62 + Math.random() * 24), y: -BALL - 60, vx: 0, vy: 0, fly: 0 }); return; }
       s.vy += g; s.x += s.vx; s.y += s.vy; s.a += s.vx / BALL; if (s.y > -BALL) { s.y = -BALL; if (s.vy > 2) event(w, 'bounce'); s.vy *= s.vy > 1.5 ? -.55 : 0; s.vx *= .992; }
       for (const i of [2, 3]) { // the faster the foot, the harder the shot
-        const p = i + 3, fx = w.b[X(p)], fy = w.b[Y(p)] - 8, d = hypot(s.x - fx, s.y - fy); if (w.limp || d > BALL + 17 || s.cool > w.t) continue; const vx = w.b[VX(p)], vy = w.b[VY(p)], v = hypot(vx, vy);
+        const p = i + 3, fx = w.b[X(p)], fy = w.b[Y(p)] - 8, d = hypot(s.x - fx, s.y - fy); const vx = w.b[VX(p)], vy = w.b[VY(p)], v = hypot(vx, vy); if (w.limp || d > BALL + (w.lim[i].on && vx > 2 ? 28 : 17) || s.cool > w.t || w.lim[i].on && vx < -.6) continue; // swinging back goes round the ball
         if (w.lim[i].on && v > 2.2 && vx * (s.x - fx) > -1) { const k = clamp(v * 1.75, 13, 21), up = clamp(vy / (abs(vx) + 1), -.9, .1) - .3; s.vx = sign(vx || 1) * k * cos(up); s.vy = k * sin(up); s.fly = 1; s.by = i; s.cool = w.t + 24; event(w, 'kick', i, Math.round(k)); }
         else { s.vx = (s.vx + sign(s.x - fx || 1) * .8) * .9; s.x = fx + sign(s.x - fx || 1) * max(abs(s.x - fx), 14); }
       }
-      const c = at(w, CHEST), h = at(w, HEAD); if (!s.fly) { if (s.x > 170 || s.x < -230) { s.wait = 40; } return; }
+      const c = at(w, CHEST), h = at(w, HEAD); if (!s.fly) { const off = s.x - w.b[X(PELVIS)]; s.dead = abs(s.vx) < 1 && (off < 24 || off > 118) ? (s.dead || 0) + 1 : 0; if (s.x > 170 || s.x < -230 || s.dead > 100) { s.wait = 40; s.dead = 0; } return; } // a ball lying where no foot gets it: somebody throws a new one
       if (s.vx > 0 && s.x > GOAL.keeper - 26 && s.x < GOAL.keeper + 26 && abs(s.y - keeperY(w)) < 36) { s.vx *= -.45; s.vy = -4; event(w, 'saved', s.by); s.fly = 0; s.wait = 55; return; }
       if (s.x > GOAL.x) { const ok = s.y > GOAL.top; if (ok) { s.n++; event(w, 'goal', s.by, s.n); } else event(w, 'over', s.by); s.fly = 0; s.wait = 55; if (s.n > 2 && real) finish(w, speedStars(w)); return; }
       if (s.x < -260 || abs(s.vx) < .5 && s.y > -BALL - 2) { s.fly = 0; s.wait = 40; }
