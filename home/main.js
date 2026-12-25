@@ -1,6 +1,7 @@
 // Connects the grid of games, the "Pick a game for me" button and the crew.
 import { createCrew } from './crew.js';
 import { createFlow } from './flow.js';
+import { createApp } from './app.js';
 
 const root = document.documentElement;
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,8 @@ const crew = createCrew($('crew'), {
   stage: document.querySelector('.stage'), ripples: $('ripples'), cards: flow.boxes, still,
 });
 if (!crew) root.classList.add('no-crew');
+
+createApp({ button: $('install'), help: $('help'), ready: $('ready') });
 
 let picked = null;    // chosen with the button
 let pointedAt = null; // under the mouse, or reached with the keyboard
@@ -114,6 +117,19 @@ pickButton.addEventListener('click', () => {
   pickButton.textContent = 'Pick another';
   pickButton.classList.add('plain');
 });
+
+// Without internet, say what still works. A page that opened from a saved copy has all the games.
+const welcome = [...caption.childNodes];
+function greet() {
+  if (picked) return;
+  if (navigator.onLine !== false) caption.replaceChildren(...welcome);
+  else caption.textContent = navigator.serviceWorker?.controller
+    ? 'You are offline. Every game still works alone or against the computer. Rooms with friends need internet.'
+    : 'You are offline. The games open again when your internet is back.';
+}
+window.addEventListener('online', greet);
+window.addEventListener('offline', greet);
+greet();
 
 // Left alone, the crew rehearses a game now and then.
 let rehearsing = false;

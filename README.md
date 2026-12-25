@@ -6,7 +6,8 @@ Free browser games. The games are plain files, and a small Cloudflare server in 
 | --- | --- |
 | `server/` | The live parts: `worker.js` answers the live addresses, `rooms.js` is one multiplayer room |
 | `pack.mjs` | Runs by itself on every push: puts each page's scripts and styles inside the page |
-| `shared/` | `net.js` connects the players of a room; `version.js` notices when two friends have different versions of a game; `home.js` is the house button that leads back to the main page, and asks first during a game; also the fonts, and PeerJS as a backup. |
+| `shared/` | `net.js` connects the players of a room; `version.js` notices when two friends have different versions of a game; `home.js` is the house button that leads back to the main page, and asks first during a game; `offline.js` rests the buttons for rooms with friends while there is no internet; also the fonts, and PeerJS as a backup. |
+| `sw.js` | Runs in the visitor's browser: saves the games and opens them without internet |
 | `_headers` | Security rules and caching, sent with every file |
 
 | Folder | Game |
@@ -24,7 +25,7 @@ Free browser games. The games are plain files, and a small Cloudflare server in 
 | `drowned-bells/` | Turn-based strategy (single player) |
 | `ring-and-run/` | 3D runner (single player) |
 
-The home page is `index.html`, with everything else in `home/`: `style.css`, `main.js` (buttons and links), `crew.js` (the living symbol), `ripples.js` (the colour rings behind it) and `flow.js` (what happens when the page scrolls or a genre is chosen). To add a game, copy one of the cards in `index.html`, give it a colour (`--c`) and its genres (`data-genres`), put an 800x600 picture in `thumbs/`, and optionally give the crew a scene in `home/crew.js`. For the preview people see when a link is posted, copy the `og:` lines from another game's page and run `node share-pictures.mjs <game>`, which makes `share/<game>.jpg` from the card.
+The home page is `index.html`, with everything else in `home/`: `style.css`, `main.js` (buttons and links), `crew.js` (the living symbol), `ripples.js` (the colour rings behind it), `app.js` (the Install button) and `flow.js` (what happens when the page scrolls or a genre is chosen). To add a game, copy one of the cards in `index.html`, give it a colour (`--c`) and its genres (`data-genres`), put an 800x600 picture in `thumbs/`, and optionally give the crew a scene in `home/crew.js`. For the preview people see when a link is posted, copy the `og:` lines from another game's page and run `node share-pictures.mjs <game>`, which makes `share/<game>.jpg` from the card.
 
 To change the site's name everywhere: `node site-name.mjs "New Name"`. Add the new address at the end if that changes too.
 
@@ -41,6 +42,17 @@ Cloudflare takes about a minute to bring an update everywhere, and for that minu
 - **In the middle of a game:** nothing changes. The page already has all its code, and rooms reconnect by themselves.
 - **Two friends with different versions in one room:** a guest with the old page is refreshed once, back into the same seat. If the host has the old page, the guest sees a short note about it.
 - **Big files** (`*.min.js`, fonts, `doodlejack/eye.bin`) stay outside the page. If you ever change one, give it a new name.
+
+## Installing, and playing without internet
+
+`site.webmanifest` makes the site an app that people can install. The Install button on the main page asks the browser to do it, or shows iPhone and iPad owners where to find it.
+
+A visit to the main page saves all the games in the browser, about 2 MB to download. Without internet every game then works alone or against the computer; only rooms with friends and the shared tower of Pile Up need a connection.
+
+- **Nobody stays on an old version.** The internet always goes first. The saved copy is only used when the site can't be reached, or takes more than 4 seconds to answer.
+- **An update is saved as a whole or not at all.** `pack.mjs` writes a fingerprint of every file into `sw.js`. On the next visit the browser fetches the files that changed, and replaces the old set once every fingerprint is right.
+- **A new game is saved by itself.** If it has rooms, load `shared/offline.js` in its page and give the parts of the start screen that need internet the class `with-friends`.
+- **To take all this away again,** don't delete `sw.js`, because browsers would keep the one they have. Publish one that only says `self.addEventListener('activate', () => self.registration.unregister())`.
 
 ## Branches: the test site and the real site
 

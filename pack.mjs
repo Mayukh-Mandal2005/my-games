@@ -22,7 +22,20 @@ const inside = folder => readdirSync(folder, { withFileTypes: true }).filter(f =
 const files = inside('.'), pages = files.filter(file => file.endsWith('.html')), missing = files.filter(file => !existsSync(join(OUT, file)));
 if (missing.length) throw new Error('Could not copy ' + missing.join(', '));
 for (const page of pages) writeFileSync(join(OUT, page), pack(page));
+writeFileSync(join(OUT, 'sw.js'), withFiles(readFileSync('sw.js', 'utf8')));
 console.log(`Packed ${pages.length} pages into ${OUT}/`);
+
+// Gives sw.js the list of what to save for playing without internet: everything a page can ask for.
+// Left out: code that is already inside the pages, and what is of no use offline.
+function withFiles(worker) {
+  const useless = /^(owner|share)\/|^(404\.html|_headers)$|^home\/icon-|\/peerjs\.min\.js$|(?<!\.min)\.js$|\.(css|txt|webmanifest)$/, list = {};
+  for (const file of files.map(slashes).filter(file => !useless.test(file)).sort()) {
+    list['/' + file.replace(/(index)?\.html$/, '')] = createHash('sha256').update(readFileSync(join(OUT, file))).digest('hex').slice(0, 16);
+  }
+  const filled = worker.replace('const FILES = {};', () => `const FILES = ${JSON.stringify(list, null, 1)};`);
+  if (filled === worker) throw new Error('sw.js has no list to fill in');
+  return filled;
+}
 
 function pack(page) {
   const local = link => link.startsWith('/') ? link.slice(1) : slashes(join(dirname(page), link));

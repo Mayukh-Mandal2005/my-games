@@ -36,10 +36,10 @@
         <div id="drivers" role="radiogroup" aria-label="Your driver"></div>
         <label for="name" class="hide">Your name</label>
         <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
-        <button id="join" class="big hot" type="button" hidden></button>
+        <button id="join" class="with-friends big hot" type="button" hidden></button>
         <button id="solo" class="big hot" type="submit">Play now</button>
-        <div id="ways" class="row"><button id="open" class="big" type="button">Play with friends</button><button id="duo" class="big" type="button">Two on one screen</button></div>
-        <div class="or"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Got a room code?"><button id="go" class="big" type="button">Join</button></div>
+        <div id="ways" class="row"><button id="open" class="with-friends big" type="button">Play with friends</button><button id="duo" class="big" type="button">Two on one screen</button></div>
+        <div class="or with-friends"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Got a room code?"><button id="go" class="big" type="button">Join</button></div>
         <p id="note" role="status"></p>
         <button type="button" class="fb-open fb-link">Send feedback</button>
       </form>
@@ -101,6 +101,7 @@
 <script src="main.js"></script>
 <script src="../shared/qr/qrcode.js"></script>
 <script src="../shared/qr/qr.js"></script>
+<script src="../shared/offline.js"></script>
 <script src="../shared/home.js"></script>
 <script src="../shared/count.js"></script>
 <script src="../shared/feedback.js"></script>

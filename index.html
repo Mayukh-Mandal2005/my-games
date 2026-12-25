@@ -31,7 +31,7 @@
 <canvas id="ripples" aria-hidden="true"></canvas>
 <canvas id="crew" aria-hidden="true"></canvas>
 <header class="hero">
-  <p class="brand"><img src="home/mark.svg" width="32" height="32" alt="">Game Over Bhai</p>
+  <p class="brand"><img src="home/mark.svg" width="32" height="32" alt="">Game Over Bhai<button id="install" type="button" hidden>Install</button></p>
   <h1><span>Send a link,</span> <span>start a fight.</span></h1>
   <div class="stage"><img class="stand-in" src="home/mark.svg" width="64" height="64" alt=""></div>
   <p id="caption" aria-live="polite">Free games for your phone, tablet or computer. No&nbsp;sign&#8209;up, nothing to install.</p>
@@ -132,8 +132,19 @@
     <a href="privacy.html">Privacy</a>
     <button class="fb-open" type="button">Send feedback</button>
     <button id="motion" type="button" hidden>Pause the animation</button>
+    <span id="ready" hidden>Ready to play offline</span>
   </footer>
 </main>
+<!-- Only iPhones and iPads need this. Elsewhere the browser asks by itself (home/app.js). -->
+<dialog id="help" aria-labelledby="help-title">
+  <h2 id="help-title">Put it on your Home Screen</h2>
+  <ol>
+    <li>Tap <b>Share</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg> in your browser. If you don't see it, tap <b>•••</b> first.</li>
+    <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+    <li>Open it once with internet. After that you can also play offline.</li>
+  </ol>
+  <form method="dialog"><button class="button">Got it</button></form>
+</dialog>
 <script src="shared/count.js"></script>
 <script src="shared/feedback.js"></script>
 </body>

@@ -35,10 +35,10 @@
       <p>Each friend moves one arm or leg of the same man. Get him through the day.</p>
       <label for="name" class="hide">Your name</label>
       <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
-      <button id="join" class="big hot" type="button" hidden></button>
-      <button id="open" class="big hot" type="button">Play with friends</button>
+      <button id="join" class="with-friends big hot" type="button" hidden></button>
+      <button id="open" class="with-friends big hot" type="button">Play with friends</button>
       <button id="solo" class="big" type="submit">Play alone, all four limbs</button>
-      <div class="or"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="go" class="big" type="button">Join</button></div>
+      <div class="or with-friends"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="go" class="big" type="button">Join</button></div>
       <p id="note" role="status"></p>
       <button type="button" class="fb-open fb-link">Send feedback</button>
     </form>
@@ -92,6 +92,7 @@
 <script src="main.js"></script>
 <script src="../shared/qr/qrcode.js"></script>
 <script src="../shared/qr/qr.js"></script>
+<script src="../shared/offline.js"></script>
 <script src="../shared/home.js"></script>
 <script src="../shared/count.js"></script>
 <script src="../shared/feedback.js"></script>
