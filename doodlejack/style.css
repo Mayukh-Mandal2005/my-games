@@ -37,6 +37,7 @@ button:disabled { cursor: default; opacity: .45; }
 .big:not(:disabled):hover, .mid:not(:disabled):hover { filter: brightness(.94); } .big:not(:disabled):active, .mid:not(:disabled):active { transform: translateY(1px); }
 .quiet { background: none; white-space: nowrap; font-weight: 600; padding: 6px 10px; } .quiet:not(:disabled):hover { background: var(--deep); }
 input, textarea, select { background: #fff; color: var(--ink); border: 1.5px solid #82938d; border-radius: 8px; padding: 9px 13px; width: 100%; min-height: 46px; }
+[type=search] { appearance: none; } [type=search]::-webkit-search-cancel-button { display: none; }
 ::placeholder { color: #66746f; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; } .stack { display: grid; gap: 10px; }
 .sheet, .paper { background: var(--paper); color: var(--ink); box-shadow: var(--lift); border-radius: 10px; }
@@ -187,7 +188,6 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
 @media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) { /* a tablet held upright: a wide board with the chat under it */
   #app[data-screen=game] { height: var(--vh); min-height: 0; overflow: hidden; } [data-screen=game] #game { display: flex; flex-direction: column; align-items: stretch; min-height: 0; }
   #players { flex: none; display: flex; overflow-x: auto; } #players li { flex: 1 0 auto; } #stage { flex: none; --board: min(100%, calc((var(--vh) - 460px) * 4 / 3)); } #talk { flex: 1; height: auto; max-height: none; min-height: 150px; }
-  .kb header, .kb #players, .kb #deck { display: none; } .kb #board, .kb #bar { width: min(100%, calc((var(--vh) - 240px) * 4 / 3)); }
 }
 @media (max-width: 760px) {
   main { padding: 4px 14px 20px; } header { padding: 4px 14px; }
@@ -204,17 +204,16 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
   .both { display: none; } #colors { grid-template-columns: repeat(13, 1fr); width: 100%; } #colors button { height: 32px; min-height: 32px; } #deck .tools { flex: 5; gap: 3px; } #deck .tools button { width: auto; flex: 1; height: 42px; padding: 8px 4px; } #deck .tools svg { max-width: 26px; }
   .prank { grid-template-columns: 1fr; justify-items: center; text-align: center; width: auto; flex: 1; align-self: stretch; align-content: center; font-size: 12px; padding: 5px 1px; } .prank svg { grid-row: auto; } .prank small { grid-column: 1; } .twist { padding: 9px 12px; font-size: 15px; } .twist b { font-size: 19px; } .sheets { gap: 5px; } #over.wall { padding: 5px; } .sheets span { font-size: 12px; padding: 1px 6px; } .sheets span .pic { width: 18px; height: 18px; } .handIn { padding: 4px 9px; } .prank svg { width: 22px; height: 22px; } .prank small { font-size: 12px; } .under { gap: 10px; } .cheers button { height: 40px; min-height: 40px; }
   #talk { height: auto; max-height: none; flex: 1; min-height: 96px; } #chat li { padding: 3px 10px; }
-  .kb header, .kb #players, .kb #deck { display: none; } .kb #board, .kb #bar { width: min(100%, calc((var(--vh) - 175px) * 4 / 3)); margin: 0 auto; }
   #winner { margin-bottom: 18px; } .galleryTop .big { width: 100%; }
 }
-@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) { #players b { white-space: nowrap; max-width: 78px; font-size: 13px; } #players .plus { margin-top: 0; font-size: 14px; } }
+@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) and (min-width: 534px) { #players b { white-space: nowrap; max-width: 78px; font-size: 13px; } #players .plus { margin-top: 0; font-size: 14px; } }
 @media (max-width: 760px) and (max-height: 640px) and (orientation: portrait) { [data-screen=game] #stage { --board: min(100%, calc((var(--vh) - 284px) * 4 / 3)); } .drawing #say { display: none; } .drawing #talk { min-height: 44px; } }
 @media (max-width: 760px) and (max-height: 640px) { .prank { font-size: 0; min-height: 42px; padding: 2px; } .prank svg { height: 20px; } .under { gap: 8px; } .cheers button { height: 36px; min-height: 36px; padding: 5px 10px; } #talk { min-height: 84px; } #colors button { height: 26px; min-height: 26px; } #deck .tools button { height: 38px; min-height: 38px; } [data-screen=game] header .quiet { min-height: 38px; } }
 @media (max-height: 640px) { #lookFace { width: 92px; height: 92px; margin: 14px auto 8px; } #lookParts button { min-height: 40px; } #look { padding: 14px 20px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } *:not(.bubble):not(#floats span):not(#over) { animation: none !important; } #ink.quake { transform: rotate(1.5deg); } }
 @media (max-height: 520px) { #look[open] { display: block; overflow-y: auto; } .lookTop { grid-template-columns: 60px 1fr; } #lookFace { width: 52px; height: 52px; margin: 14px 0 4px 4px; } #lookNote { display: none; } #look .row { position: sticky; bottom: -14px; background: #fff; padding: 8px 0; margin-top: 4px; } }
 /* Phone held sideways: drawing on the left, everything else beside it, nothing off screen. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 534px) {
   #app[data-screen=game] { height: var(--vh); min-height: 0; overflow: hidden; }
   [data-screen=game] header { padding-block: 0; } [data-screen=game] header .quiet { min-height: 36px; } [data-screen=game] #logo { display: none; }
   [data-screen=game] #game { display: grid; flex: 1; width: 100%; min-height: 0; margin: 0; gap: 4px 10px; padding: 0 10px 8px; align-items: stretch;
@@ -228,6 +227,19 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
   #clock { font-size: 26px; } #word { font-size: 18px; } #word .mask i { width: 13px; height: 20px; }
   #over { gap: 6px; padding: 8px; overflow-y: auto; } #over h2 { font-size: 20px; } #over .cards button { font-size: 17px; padding: 8px 12px; } #over > .pic { width: 48px; height: 48px; } #over p { font-size: 14px; } .result ol { margin-top: 4px; gap: 2px 14px; } .result li .pic { width: 22px; height: 22px; } #over.result h2 { font-size: 26px; }
   .both { display: none; } #colors { grid-template-columns: repeat(13, 1fr); width: 100%; } .tools button, #deck .tools button { height: 38px; min-height: 38px; } .prank { width: 80px; font-size: 12px; } .prank svg { width: 20px; height: 20px; }
-  .kb header, .kb #players, .kb #deck { display: none; } .kb #board { width: auto; margin: 0; }
-  [data-screen=game].kb #game, .kb [data-screen=game] #game { grid-template-columns: min(calc((var(--vh) - 50px) * 4 / 3), 50%) minmax(0, 1fr); }
 }
+/* Typing on a phone or tablet: the word, the drawing, the last guesses and a wide box, all above the keyboard.
+   `kb` and `upright` come from main.js, because an open keyboard can leave an upright page wider than it is tall. */
+.kb header, .kb #app #players, .kb #app #deck, .kb #round { display: none; }
+.kb #app[data-screen=game] { height: var(--vh); min-height: 0; overflow: hidden; }
+.kb #app[data-screen=game] #bar { width: 100%; min-height: 38px; margin: 0; padding: 2px 10px; grid-template-columns: 40px 1fr; border-radius: 0; } .kb #clock { font-size: 25px; }
+.kb #word { display: flex; align-items: center; justify-content: center; gap: 4px 12px; font-size: 19px; padding-right: 8px; } .kb #word .mask { flex: none; max-width: 100%; } .kb #word small { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.kb #app #board { border-radius: 0; } .kb #app #talk { height: auto; max-height: none; min-height: 0; margin: 0; border-radius: 0; }
+.kb #chat { font-size: 14px; } .kb #chat li { padding: 1px 10px; } .kb #say { padding: 4px 6px; } .kb #say :is(input, button) { min-height: 42px; height: 42px; }
+.kb.upright #app[data-screen=game] #game { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; min-height: 0; }
+.kb.upright #app #stage { display: block; flex: none; width: 100%; } .kb.upright #app #talk { flex: 1; } .kb.upright #app #board { width: min(100%, calc((var(--vh) - 136px) * 4 / 3)); margin: 0 auto; }
+@media (max-height: 320px) { .kb.upright #app #board { width: min(100%, calc((var(--vh) - 112px) * 4 / 3)); } }
+@media (max-width: 480px) { .kb #worth span { display: none; } } /* long words need the room */
+/* Sideways: the drawing on the left, the guesses beside it. */
+.kb:not(.upright) #app[data-screen=game] #game { display: grid; max-width: none; margin: 0; padding: 0; gap: 0; grid-template: 38px minmax(0, 1fr) / min(calc((var(--vh) - 38px) * 4 / 3), 60%) minmax(0, 1fr); align-items: stretch; }
+.kb:not(.upright) #app #stage { display: contents; } .kb:not(.upright) #app #bar { grid-area: 1 / 1 / 2 / 3; } .kb:not(.upright) #app #board { grid-area: 2 / 1; width: 100%; align-self: start; margin: 0; } .kb:not(.upright) #app #talk { grid-area: 2 / 2; }

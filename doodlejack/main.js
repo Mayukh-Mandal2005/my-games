@@ -176,6 +176,7 @@
     if (s.ph === 'reveal' && ink.log.length === s.n) arch.set(did, ink.log);
     const fresh = old.ph !== s.ph || old.did !== s.did, now = s.players.find(p => p.id === me);
     if (fresh) {
+      if (s.ph === 'choose' && s.turn === me || s.ph === 'vote' && s.fk.inIt || s.ph === 'steal' && s.fk.who === me) document.activeElement?.blur(); // the keyboard makes way for the buttons
       if (s.ph === 'choose' && s.turn === me) DJ.sound.play('turn');
       if (s.ph === 'brief') DJ.sound.play('faker'); if (s.ph === 'reveal') DJ.sound.play('reveal'); if (s.ph === 'over') DJ.sound.play('win');
       if (s.ph === 'draw' && s.turn !== me && !touch) $('msg').focus({ preventScroll: true });
@@ -286,8 +287,8 @@
   // What a right guess would earn at this moment.
   function worth() {
     const e = $('worth'); if (!e || view.ph !== 'draw') return;
-    const text = `${['', 'Easy word', 'Medium word', 'Hard word'][view.lv]}: ${DJ.worth((endAt - performance.now()) / view.span, view.lv)} points now`;
-    if (e.textContent !== text) e.textContent = text;
+    const kind = `${['', 'Easy word', 'Medium word', 'Hard word'][view.lv]}: `, text = `${DJ.worth((endAt - performance.now()) / view.span, view.lv)} points now`;
+    if (e.textContent !== kind + text) e.replaceChildren(el('span', {}, kind), text);
   }
   function cover(mine, art) {
     const s = view, o = $('over'), fk = s.fk; o.className = ''; o.replaceChildren();
@@ -581,9 +582,12 @@
   $('mute').onclick = () => { DJ.sound.unlock(); DJ.sound.toggle(); muteText(); };
   addEventListener('hashchange', () => { if (shown === 'home') label(); });
   addEventListener('pointerdown', () => DJ.sound.unlock(), { once: true });
-  const fit = () => { const v = window.visualViewport, h = v ? v.height : innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); document.body.classList.toggle('kb', touch && document.activeElement?.id === 'msg' && h < screenMax() * .75); if (document.body.classList.contains('kb')) { scrollTo(0, 0); $('chat').scrollTop = 1e6; } };
-  let tallest = 0; const screenMax = () => (tallest = Math.max(tallest, window.visualViewport?.height || innerHeight));
-  window.visualViewport?.addEventListener('resize', fit); addEventListener('orientationchange', () => { tallest = 0; }); $('msg').addEventListener('blur', () => setTimeout(fit, 200)); screenMax(); fit();
+  const fit = () => { const v = window.visualViewport, h = v ? v.height : innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); document.body.classList.toggle('kb', touch && document.activeElement?.id === 'msg' && h < screenMax() * .75); document.body.classList.toggle('upright', tallest > innerWidth); if (document.body.classList.contains('kb')) { scrollTo(0, 0); $('chat').scrollTop = 1e6; } };
+  // The tallest this page has been at this width. Turning the phone changes the width; a keyboard never does.
+  let tallest = 0, wide = 0; const screenMax = () => { if (wide !== innerWidth) { wide = innerWidth; tallest = 0; } return tallest = Math.max(tallest, window.visualViewport?.height || innerHeight); };
+  // Some browsers tell the page about a new size before they have it, so look once more a moment later.
+  let again; const refit = () => { fit(); clearTimeout(again); again = setTimeout(fit, 150); };
+  window.visualViewport?.addEventListener('resize', refit); addEventListener('resize', refit); $('msg').addEventListener('focus', fit); $('msg').addEventListener('blur', () => setTimeout(fit, 200)); screenMax(); fit();
 
   $('name').value = keep.get('name') || ''; drawFace(); muteText(); label(); startDemo();
   // A refresh in the middle of a game goes straight back in.
