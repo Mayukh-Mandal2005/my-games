@@ -92,6 +92,8 @@ var WY = globalThis.WY || (globalThis.WY = {});
     special(p, x, y, k) { const c = this.body(x, y, false); p.cid = this.chars.push(c) - 1; this.looks.push(p.av); this.sp[p.cid] = { p: p.id, k }; return c; }
     cousin(p, x = GATE.x, y = GATE.y - 30) { p.role = 'cousin'; p.tasks = []; this.special(p, x, y, 'cousin'); }
     toNpc(c) { c.npc = true; c.d = -1; c.wait = this.now() + rnd(500, 4000); }
+    // Every real person is caught or gone, so only computer players are left in this round.
+    idle() { return !this.players.some(p => !p.bot && p.on && (this.hunters.includes(p.id) || (p.role === 'crasher' && !p.st))); }
     active() { return this.players.filter(p => p.role === 'crasher' && !p.st && p.on); }
     stop(why) {
       if (this.phase !== 'play') return; this.why = why; this.ev = null;
@@ -119,6 +121,7 @@ var WY = globalThis.WY || (globalThis.WY = {});
         case 'bot': if (boss && this.phase === 'lobby') WY.addBot(this); return;
         case 'kick': if (boss && m.who !== id && this.get(m.who)) { const q = this.get(m.who); this.leave(q.id); this.players = this.players.filter(x => x !== q); this.onkick?.(q); this.change(); } return;
       }
+      if (m.t === 'skip' && boss && this.phase === 'play' && this.idle()) return this.stop('time');
       if (this.phase !== 'play' || !c || c.gone || c.npc) return;
       if (m.t === 'mv') { // where they turned (p), then either corner points (q) or a direction (d)
         if (c.stun || !Array.isArray(m.p) || !num(m.p[0], 0, WY.W) || !num(m.p[1], 0, WY.H)) return;
@@ -238,7 +241,7 @@ var WY = globalThis.WY || (globalThis.WY = {});
         awards: ph === 'over' ? this.awards : [], why: this.why,
       };
       if (on) Object.assign(v, {
-        looks: this.looks, sp: this.sp, vip: this.vip, patience: this.patience, hunters: this.hunters, ev: this.ev && { k: this.ev.k, left: this.ev.end - now },
+        looks: this.looks, sp: this.sp, vip: this.vip, patience: this.patience, hunters: this.hunters, idle: ph === 'play' && this.idle(), ev: this.ev && { k: this.ev.k, left: this.ev.end - now },
         role: me?.role, cid: me?.cid ?? -1, tasks: me?.role === 'crasher' ? me.tasks : [], mates: this.crew, st: me?.st || '',
         who: show ? this.players.filter(p => p.role === 'crasher' && p.cid >= 0).map(p => ({ p: p.id, c: p.cid })) : [],
       });
