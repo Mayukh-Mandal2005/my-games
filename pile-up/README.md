@@ -15,7 +15,7 @@ The whole site runs on Cloudflare's free plan from the `wrangler.jsonc` file at 
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open Workers & Pages, choose Create application, then GitHub, and pick the `my-games` repository. Make it a Worker, not a Pages project, and name it `gameoverbhai`: it has to match the name in `wrangler.jsonc`.
 2. Leave the build command empty. The deploy command is `npx wrangler deploy`, which runs `pack.mjs` by itself.
-3. In Settings, Build, Branch control, choose the branch to publish. It is `dev` for now. The first build runs on `main`, which has no games yet, so it fails.
+3. In Settings, Build, Branch control, choose the branch to publish: `main`. Every other branch gets a test address of its own (see "Branches" in the main README).
 
 Every push to that branch then publishes the site at `https://gameoverbhai.mandalbuilds.workers.dev`.
 

@@ -42,6 +42,15 @@ Cloudflare takes about a minute to bring an update everywhere, and for that minu
 - **Two friends with different versions in one room:** a guest with the old page is refreshed once, back into the same seat. If the host has the old page, the guest sees a short note about it.
 - **Big files** (`*.min.js`, fonts, `doodlejack/eye.bin`) stay outside the page. If you ever change one, give it a new name.
 
-## Branches
+## Branches: the test site and the real site
 
-`dev` holds the current games. Start each new piece of work from `dev`. `main` is updated only when the owner says the games are ready.
+| Branch | What a push to it does |
+| --- | --- |
+| `dev` | Updates the test site, https://dev-gameoverbhai.mandalbuilds.workers.dev |
+| `main` | Updates the real site, https://gameoverbhai.mandalbuilds.workers.dev |
+
+1. Start each new piece of work from `dev`, and push it to `dev`.
+2. Play it on the test site, on a phone and with friends. The test site has its own rooms, tower, play counts and feedback, so nothing done there reaches the real one.
+3. When the owner says it is ready, bring `main` up to `dev`: `git push origin origin/dev:main`. That is the moment players get it.
+
+The test site is hidden from search engines, but anyone with its address can open it. Its settings are under `previews` in `wrangler.jsonc`: something new the server needs (a binding or a variable) has to be added there as well, and secrets are set separately for it.
