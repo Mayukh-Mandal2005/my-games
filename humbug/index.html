@@ -78,14 +78,16 @@
   <main id="game">
     <div id="time"><span id="round"></span><div class="rock"><i id="rock"></i></div><b id="clock"></b></div>
     <section id="stage">
-      <h2 id="q" class="ask"></h2>
+      <h2 id="todo"></h2>
       <p id="hint"></p>
+      <h3 id="q" class="ask"></h3>
+      <div id="spot" aria-live="polite"></div>
       <form id="write">
         <label for="lie" class="hide">Your answer</label>
         <input id="lie" maxlength="48" autocomplete="off" enterkeyhint="done">
         <button id="hand" class="big">Hand it in</button>
-        <button id="borrow" class="mid pale" type="button">Stuck? Borrow a lie for half points</button>
         <p id="nope" role="status"></p>
+        <div id="ideas"></div>
       </form>
       <div id="answers" class="opts"></div>
       <div id="deck"></div>
@@ -101,6 +103,7 @@
     <div class="row again"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button></div>
   </main>
 
+  <div id="splash" aria-hidden="true"></div>
   <div id="lost" role="alert"><div class="sheet"><h2>Reconnecting</h2><p id="lostText"></p></div></div>
 </div>
 <script src="config.js"></script>

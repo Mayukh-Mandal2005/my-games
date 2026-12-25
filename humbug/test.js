@@ -9,7 +9,7 @@ const run = (g, ms, bots) => { for (let t = 0; t < ms; t += 100) { clock += 100;
 const until = (g, ok, bots, max = 4e6) => { for (let t = 0; t < max && !ok(); t += 100) run(g, 100, bots); assert(ok(), 'timed out in ' + g.phase); };
 let n = 0; const test = (name, fn) => { fn(); n++; console.log('ok   ' + name); };
 const people = (g, ...names) => names.map(name => g.add({ name }));
-const ask = (g, part) => { g.q = { ...g.q, ...HB.questions.find(q => q.q.includes(part)) }; };
+const ask = (g, part) => { g.q = { ...g.q, ...HB.questions.find(q => q.q.includes(part)) }; for (const id in g.q.ideas) g.q.ideas[id] = [g.q.fakes[+id.slice(1)]]; };
 
 test('questions: well formed, no fake is accidentally true or repeated', () => {
   for (const q of HB.questions) {
@@ -23,16 +23,28 @@ test('a true question: truth stays hidden, scoring, being sure, borrowing', () =
   g.handle(b.id, { t: 'start' }); assert.equal(g.phase, 'lobby', 'only the host can start');
   g.handle(a.id, { t: 'start' }); ask(g, '1932'); for (const k in box) box[k] = [];
   for (const t of ['Emus', 'the emu', 'giant emus!', 'a huge bird']) { g.handle(a.id, { t: 'write', text: t }); assert(!g.q.texts[a.id], t); } assert.equal(box[a.id].filter(m => m.why === 'true').length, 4);
-  g.handle(a.id, { t: 'write', text: ' Angry   Koalas. ' }); g.handle(b.id, { t: 'write', text: 'angry koala' }); g.handle(c.id, { t: 'idea' });
-  g.handle(c.id, { t: 'write', text: g.q.ideas[c.id] }); g.handle(d.id, { t: 'write', text: 'sheep' });
+  g.handle(a.id, { t: 'write', text: ' Angry   Koalas. ' }); g.handle(b.id, { t: 'write', text: 'angry koala' }); assert.equal(last(c.id).ideas.length, 1);
+  g.handle(c.id, { t: 'write', text: g.q.ideas[c.id][0] }); g.handle(d.id, { t: 'write', text: 'sheep' });
   assert.equal(g.phase, 'vote'); assert.equal(g.q.opts.length, 4); assert(!/"true"|986|"a":/.test(JSON.stringify(last(b.id))));
   const at = t => g.q.opts.findIndex(o => t === true ? o.true : o.text === t);
   g.handle(a.id, { t: 'vote', i: at('angry koalas') }); assert(!g.q.votes[a.id], 'no voting for yourself'); g.handle(b.id, { t: 'vote', i: at('angry koalas') }); assert(!g.q.votes[b.id]);
-  g.handle(a.id, { t: 'vote', i: at(true), sure: true }); g.handle(b.id, { t: 'vote', i: at(g.q.ideas[c.id]) }); g.handle(c.id, { t: 'vote', i: at('sheep') }); g.handle(d.id, { t: 'vote', i: at('angry koalas'), sure: true });
+  g.handle(a.id, { t: 'vote', i: at(true), sure: true }); g.handle(b.id, { t: 'vote', i: at(g.q.ideas[c.id][0]) }); g.handle(c.id, { t: 'vote', i: at('sheep') }); g.handle(d.id, { t: 'vote', i: at('angry koalas'), sure: true });
   assert.equal(g.phase, 'reveal'); assert.deepEqual([a, b, c, d].map(p => p.score), [300, 100, 25, 0]);
-  g.handle(a.id, { t: 'ready' }); assert(!g.q.ready[a.id], 'nobody can skip the reveal'); run(g, 12000);
+  g.handle(a.id, { t: 'ready' }); assert(!g.q.ready[a.id], 'nobody can skip the reveal'); run(g, 20000);
   g.handle(a.id, { t: 'heart', i: at('sheep') }); g.handle(d.id, { t: 'heart', i: at('sheep') }); assert.equal(Object.keys(g.q.hearts).length, 1);
   for (const p of [a, b, c, d]) g.handle(p.id, { t: 'ready' }); assert.equal(g.phase, 'write'); assert.equal(g.n, 2); assert.equal(d.hearts, 1); assert(g.best.length === 3);
+});
+test('someone new: the first question is only about finding the truth', () => {
+  const g = make(), a = g.add({ name: 'A', fresh: true }), b = g.add({ name: 'B' }); g.handle(a.id, { t: 'start' });
+  assert.equal(g.phase, 'vote'); const s = last(a.id); assert(s.spot && s.num === 0 && s.total === 7 && s.opts.length === 4); assert(!/"true"|"a":/.test(JSON.stringify(s.opts)));
+  g.handle(a.id, { t: 'vote', i: 0 }); g.handle(b.id, { t: 'vote', i: 1 }); assert.equal(g.phase, 'reveal'); until(g, () => g.phase === 'write'); run(g, 100); assert.equal(last(a.id).num, 1);
+  g.lobby(); g.start(); assert.equal(g.phase, 'write', 'only once');
+});
+test('ready-made lies: each person gets their own, and the computer players keep enough', () => {
+  for (const [humans, bots, each] of [[1, 3, 2], [2, 0, 2], [3, 1, 1], [8, 0, 0]]) {
+    const g = make(); people(g, ...Array.from({ length: humans }, (_, i) => 'P' + i)); for (let i = 0; i < bots; i++) HB.addBot(g); g.start();
+    const got = Object.values(g.q.ideas).flat(); assert.equal(got.length, humans * each, `${humans} and ${bots}`); assert.equal(new Set(got).size, got.length);
+  }
 });
 test('a question about a player', () => {
   const g = make(), [a, b, c] = people(g, 'Ann', 'Bo', 'Cy'); g.start(); g.n = 2; g.next(); assert(g.q.about);

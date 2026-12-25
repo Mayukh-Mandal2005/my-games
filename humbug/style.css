@@ -101,7 +101,7 @@ fieldset p { font-size: 15px; margin-top: 6px; }
 #stage { display: grid; gap: 20px; min-height: 300px; align-content: start; }
 #hint { font-weight: 700; margin-top: -8px; }
 #write { display: grid; grid-template-columns: 1fr auto; gap: 12px; max-width: 640px; } #lie { font-size: 22px; font-weight: 700; min-height: 58px; border-radius: 20px; }
-#borrow { justify-self: start; } #nope { grid-column: 1 / -1; background: #fff; padding: 8px 14px; border-radius: 14px; }
+#nope { grid-column: 1 / -1; background: #fff; padding: 8px 14px; border-radius: 14px; }
 #deck { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } #deck .sheet { flex: 1 1 100%; padding: 16px 20px; font-size: 18px; }
 #deck a { color: inherit; font-weight: 700; } #deck > p { font-weight: 700; }
 #deck .big small { display: block; font-size: 15px; font-weight: 500; margin-top: 3px; }
@@ -127,17 +127,50 @@ fieldset p { font-size: 15px; margin-top: 6px; }
 
 #lost { display: none; position: fixed; inset: 0; background: #2b0b1ecc; place-items: center; padding: 20px; z-index: 5; } #lost.on { display: grid; }
 
+/* What to do now, in one big line */
+#todo { font: 400 clamp(40px, 5.4vw, 64px)/.95 var(--fat); overflow-wrap: anywhere; padding-top: .08em; }
+h3 { margin: 0; font-weight: 800; }
+#stage.write #q, #stage.vote #q { margin-top: 6px; }
+#ideas { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } #ideas p { flex: 1 1 100%; font-weight: 700; }
+#stage.vote .sweet { animation: deal .45s cubic-bezier(.3, 1.5, .5, 1) backwards; } #stage.vote #answers > :nth-child(2) .sweet { animation-delay: .12s; } #stage.vote #answers > :nth-child(3) .sweet { animation-delay: .24s; } #stage.vote #answers > :nth-child(n+4) .sweet { animation-delay: .36s; }
+@keyframes deal { from { transform: translateY(40px) scale(.6); opacity: 0; } }
+#time.tense #rock { animation: beat .5s infinite alternate; } #time.tense #clock { color: var(--red); font-size: 30px; line-height: 1; } @keyframes beat { to { filter: invert(1); } }
+#players small { font-size: 13px; font-weight: 500; }
+
+/* Before each question */
+#splash { position: fixed; inset: 0; z-index: 4; display: none; place-content: center; text-align: center; gap: 14px; padding: 24px; background: var(--lemon); pointer-events: none; }
+#splash b { font: 400 clamp(54px, 11vw, 130px)/.9 var(--fat); overflow-wrap: anywhere; } #splash span { font-size: 24px; font-weight: 800; line-height: 1.2; }
+#splash.on { display: grid; animation: curtain 2.1s both; } #splash.last { background: var(--plum); color: var(--lemon); }
+@keyframes curtain { 0% { clip-path: inset(0 100% 0 0); } 14%, 84% { clip-path: inset(0); } 100% { clip-path: inset(0 0 0 100%); } }
+
+/* The reveal: the lights go out */
+body { transition: background-color .5s; } body.night { background: var(--plum); color: #fff; } .night :focus-visible { outline-color: #fff; } .night .quiet:hover { background: #59304a; } .gap, .sweet { color: var(--plum); }
+#stage.show { text-align: center; justify-items: center; align-content: center; gap: 28px; min-height: min(560px, calc(var(--vh) - 130px)); } #stage.show .ask { max-width: 22em; }
+#spot { display: grid; justify-items: center; gap: 18px; width: 100%; max-width: 560px; } #spot .sweet b { font-size: 25px; } #spot .hit { display: grid; width: 100%; }
+#spot .say { font-size: 22px; font-weight: 800; line-height: 1.25; }
+#spot .faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; font-weight: 700; line-height: 1.2; } #spot .faces > div { display: grid; justify-items: center; } .faces .sure .pic { background: var(--lemon); border-radius: 50%; }
+.shake { animation: shake .16s infinite alternate; } @keyframes shake { from { transform: rotate(-1deg) scale(1); } to { transform: rotate(1deg) scale(1.03); } }
+.stamp { justify-self: center; margin-top: -10px; font: 400 clamp(44px, 9vw, 74px)/1 var(--fat); color: #fff; background: var(--red); padding: .16em .3em .02em; border-radius: .25em; rotate: -5deg; animation: slam .3s cubic-bezier(.5, 0, .9, .5) backwards; } @keyframes slam { from { transform: scale(3.4); opacity: 0; } }
+.taunt { display: flex; align-items: center; gap: 10px; background: #fff; color: var(--plum); border-radius: 24px; padding: 6px 18px 6px 10px; font-weight: 700; } .taunt .pic { width: 44px; height: 44px; flex: none; }
+#stage.truth #hint { font-size: 21px; font-weight: 800; } #stage.truth #deck { order: 1; } #stage.truth #answers { order: 2; margin-top: 10px; }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; } .confetti i { position: absolute; top: -20px; width: 12px; height: 20px; border-radius: 4px; animation: fall 2.4s ease-in both; } @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
 @media (max-width: 860px) { #home, #lobby { grid-template-columns: minmax(0, 1fr); } .setup { grid-column: 1; grid-row: auto; } #home { gap: 40px; } }
 @media (max-width: 600px) {
   main { padding: 4px 16px 24px; } header { padding: 6px 16px; } h1 { font-size: 24vw; }
   header { gap: 2px; } #logo { font-size: 27px; } #where, .quiet { font-size: 15px; } .quiet { padding: 6px 8px; } #where { overflow: hidden; }
   .opts { grid-template-columns: minmax(0, 1fr); gap: 9px; } .sweet, .sweet > span { min-height: 58px; } .sweet { grid-template-columns: 28px minmax(0, 1fr) 28px; } .sweet i { height: 50px; } .sweet > span { padding: 7px; } .sweet b { font-size: 18px; min-height: 44px; }
   .under { padding: 4px 28px 0; }
-  #game { gap: 14px; } #stage { gap: 16px; min-height: 0; } #write { grid-template-columns: 1fr; } #borrow { justify-self: stretch; } #deck .big { flex: 1 1 40%; padding: 12px 10px; }
+  #game { gap: 14px; } #stage { gap: 16px; min-height: 0; } #write { grid-template-columns: 1fr; } #ideas button { flex: 1 1 auto; } #todo { font-size: 38px; } #deck .big { flex: 1 1 40%; padding: 12px 10px; }
   #deck.choose { position: sticky; bottom: 0; background: var(--pink); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); z-index: 2; }
   #players { gap: 12px 6px; } #players li { width: 62px; } #players .pic { width: 44px; height: 44px; }
   .jar { width: 84px; } .jar .glass { height: 130px; } #jars { gap: 14px; }
   #best li { grid-template-columns: 1fr; } #best button { grid-column: 1; grid-row: auto; justify-self: start; }
 }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (max-height: 700px) and (max-width: 600px) { #hint { font-size: 15px; line-height: 1.25; } .ask { font-size: 22px; } #todo { font-size: 32px; } #stage { gap: 11px; } }
+@media (max-height: 430px) { /* a phone held sideways */
+  #todo { font-size: 32px; } #stage { gap: 10px; } .night #time, #stage.show #q { display: none; } #stage.show { min-height: calc(var(--vh) - 80px); }
+  #spot { gap: 8px; } .stamp { font-size: 40px; } #spot .pic { width: 44px; height: 44px; } #spot .taunt { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } * { animation: none !important; transition: none !important; } }
 header { position: relative; z-index: 1; } /* the big title must not cover the Sound button */

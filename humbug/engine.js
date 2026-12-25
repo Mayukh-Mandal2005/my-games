@@ -3,8 +3,9 @@
 var HB = globalThis.HB || (globalThis.HB = {});
 {
   HB.DEFAULTS = { count: 7, secs: 45, about: true };
-  // Reveal: a short wait, one step for each fake that fooled somebody, then the truth.
-  const T = { vote: 30000, lead: 1000, step: 3000, truth: 1600, read: 14000, pause: 6000 };
+  // Reveal: a short wait, then one step for each fake that fooled somebody (who picked it, and after `beat`
+  // that it was a lie), then a drum roll and the truth.
+  const T = { vote: 35000, lead: 900, step: 4600, beat: 1900, truth: 2600, read: 22000, pause: 6000 };
   const PTS = { truth: 100, fooled: 50, borrowed: 25, about: 50, slip: 50 };
 
   const words = s => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’']/g, '').replace(/[^\p{L}\p{N}.]+/gu, ' ').replace(/\.(?!\d)/g, ' ').trim()
@@ -48,10 +49,10 @@ var HB = globalThis.HB || (globalThis.HB = {});
     get(id) { return this.players.find(p => p.id === id); }
     active() { return this.players.filter(p => p.on); }
     zero(p) { return Object.assign(p, { score: 0, delta: 0, fooled: 0, right: 0, tricked: 0, hearts: 0 }); }
-    add({ name, av, bot = false, tok = null }) {
+    add({ name, av, bot = false, tok = null, fresh = false }) {
       if (this.players.length >= this.max) this.players = this.players.filter(p => p.on);
       if (this.players.length >= this.max) return null;
-      const p = this.zero({ id: 'p' + this.nextId++, name: this.cleanName(name), av: (Array.isArray(av) ? av : []).slice(0, 4).map(n => (n | 0) & 15), bot, tok, on: true });
+      const p = this.zero({ id: 'p' + this.nextId++, name: this.cleanName(name), av: (Array.isArray(av) ? av : []).slice(0, 4).map(n => (n | 0) & 15), bot, tok, fresh: !!fresh && !bot, on: true });
       this.players.push(p); if (!this.host && !bot) this.host = p.id;
       this.change(); return p;
     }
@@ -74,7 +75,7 @@ var HB = globalThis.HB || (globalThis.HB = {});
     // What one player is allowed to know right now.
     view(id) {
       const ph = this.phase, q = this.q, s = {
-        v: this.v, ph, me: id, host: this.host, cfg: this.cfg, left: Math.max(0, this.end - this.now()), span: this.span, n: this.n, total: this.plan.length,
+        v: this.v, ph, me: id, host: this.host, cfg: this.cfg, left: Math.max(0, this.end - this.now()), span: this.span, n: this.n, num: this.n - this.warm(), total: this.plan.length - this.warm(),
         players: this.players.map(p => ({
           id: p.id, name: p.name, av: p.av, bot: p.bot, on: p.on, score: p.score, delta: p.delta, fooled: p.fooled, right: p.right, tricked: p.tricked, hearts: p.hearts,
           done: ph === 'write' ? !!q.texts[p.id] : ph === 'vote' ? !!q.votes[p.id] || p.id === q.about : ph === 'reveal' ? !!q.ready[p.id] : false,
@@ -83,14 +84,14 @@ var HB = globalThis.HB || (globalThis.HB = {});
         plan: this.plan, seen: [...this.used], best: this.best,
       };
       if (q && ['write', 'vote', 'reveal'].includes(ph)) {
-        s.q = q.q; s.about = q.about; s.last = this.n === this.plan.length;
-        if (ph === 'write') { s.mine = q.texts[id]?.text || null; s.idea = q.ideas[id] || null; }
+        s.q = q.q; s.about = q.about; s.last = this.n === this.plan.length; s.spot = q.spot;
+        if (ph === 'write') { s.mine = q.texts[id]?.text || null; s.ideas = q.ideas[id] || []; }
         else {
           const v = q.votes[id];
           s.opts = q.opts.map(o => ({ text: o.text, mine: o.by.includes(id) }));
           if (v) s.vote = v; s.knew = q.knew.includes(id);
           if (ph === 'reveal') {
-            s.rev = { seq: q.seq, lead: T.lead, step: T.step, truth: T.truth, a: q.a, note: q.note, src: q.src, heart: q.hearts[id] ?? null, knew: q.knew, votes: q.votes };
+            s.rev = { seq: q.seq, lead: T.lead, step: T.step, beat: T.beat, truth: T.truth, a: q.a, note: q.note, src: q.src, heart: q.hearts[id] ?? null, knew: q.knew, votes: q.votes };
             s.opts.forEach((o, i) => { const f = q.opts[i]; Object.assign(o, { true: f.true, by: f.by, house: !f.true && !f.by.length, hearts: Object.values(q.hearts).filter(h => h === i).length }); });
           }
         }
@@ -121,8 +122,11 @@ var HB = globalThis.HB || (globalThis.HB = {});
       this.players.forEach(p => this.zero(p)); this.best = []; this.awards = []; this.n = 0;
       const n = this.cfg.count; this.plan = Array(n).fill('q');
       if (this.cfg.about) for (const i of { 5: [2], 7: [2, 4], 10: [2, 5, 7] }[n]) this.plan[i] = 'about';
+      // Someone here has never played: open with a question where all they do is find the truth.
+      if (this.players.some(p => p.fresh)) { this.plan.unshift('spot'); for (const p of this.players) p.fresh = false; }
       this.next();
     }
+    warm() { return this.plan[0] === 'spot' ? 1 : 0; }
     deal(list) {
       let fresh = list.filter(q => !this.used.has(q.id));
       if (!fresh.length) { for (const q of list) this.used.delete(q.id); fresh = list; }
@@ -131,7 +135,7 @@ var HB = globalThis.HB || (globalThis.HB = {});
     next() {
       if (this.active().length < 2) return this.lobby();
       if (this.n >= this.plan.length) return this.finish();
-      const kind = this.plan[this.n++], people = this.active().filter(p => !p.bot), extra = { texts: {}, ideas: {}, votes: {}, hearts: {}, ready: {}, opts: [], seq: [], knew: [], about: null };
+      const kind = this.plan[this.n++], people = this.active().filter(p => !p.bot), extra = { texts: {}, ideas: {}, votes: {}, hearts: {}, ready: {}, opts: [], seq: [], knew: [], about: null, spot: false };
       for (const p of this.players) p.delta = 0;
       // A question about somebody needs somebody else who can know them.
       if (kind === 'about' && people.length > 1 && this.active().length > 2) {
@@ -139,11 +143,15 @@ var HB = globalThis.HB || (globalThis.HB = {});
         who.asked = low + 1; const d = this.deal(HB.about);
         this.q = { ...extra, id: d.id, q: d.q.replaceAll('@', who.name), a: null, alt: [], fakes: d.fakes, note: '', src: '', about: who.id };
       } else this.q = { ...extra, ...this.deal(HB.questions) };
+      if (kind === 'spot') { this.q.spot = true; return this.collect(); }
+      // Two ready-made fakes each for the people, as long as enough are left for the computer players.
+      const each = this.q.about ? 1 : 2, spare = this.q.fakes.length - (this.active().length - people.length) - Math.max(0, 3 - this.active().length);
+      for (let k = 0; k < each && (k + 1) * people.length <= spare; k++) for (const p of people) if (p.id !== this.q.about) { const f = this.idea(); if (f) (this.q.ideas[p.id] ??= []).push(f); }
       this.phase = 'write'; this.time(this.cfg.secs * 1000); this.change();
     }
 
-    idea(p) { // a ready-made fake that nobody else has
-      const q = this.q, taken = [...Object.values(q.texts).map(t => t.text), ...Object.values(q.ideas)];
+    idea() { // a ready-made fake that nobody else has
+      const q = this.q, taken = [...Object.values(q.texts).map(t => t.text), ...Object.values(q.ideas).flat()];
       const free = q.fakes.map(f => tidy(f, q.q)).filter(f => !taken.some(t => same(f, t)));
       return free.length ? this.any(free) : null;
     }
@@ -152,7 +160,7 @@ var HB = globalThis.HB || (globalThis.HB = {});
       const text = tidy(raw, q.q); if (!text) return;
       const no = why => { if (!p.bot) this.send(p.id, { t: 'nope', why }); };
       if (!q.about && near(text, q)) return no('true');
-      q.texts[p.id] = { text, borrowed: q.ideas[p.id] === text };
+      q.texts[p.id] = { text, borrowed: !!q.ideas[p.id]?.includes(text) };
       this.change(); this.settle();
     }
     collect() { // writing is over: line up the answers
@@ -171,7 +179,7 @@ var HB = globalThis.HB || (globalThis.HB = {});
         else if (twin.true) { q.knew.push(id); q.votes[id] = { i: twin, sure: false }; }  // guessed a friend's real answer
         else { twin.by.push(id); twin.borrowed &&= t.borrowed; }
       }
-      while (opts.length < 4) { const f = this.idea(); if (!f) break; q.ideas['house' + opts.length] = f; if (!opts.some(o => same(o.text, f))) opts.push({ text: f, by: [] }); }
+      while (opts.length < 4) { const f = this.idea(); if (!f) break; q.ideas['house' + opts.length] = [f]; if (!opts.some(o => same(o.text, f))) opts.push({ text: f, by: [] }); }
       q.opts = this.shuffle(opts);
       for (const v of Object.values(q.votes)) v.i = q.opts.indexOf(v.i);
       this.phase = 'vote'; this.time(T.vote); this.change(); this.settle();
@@ -244,7 +252,6 @@ var HB = globalThis.HB || (globalThis.HB = {});
       switch (m.t) {
         case 'write': this.write(p, m.text); break;
         case 'edit': if (this.phase === 'write' && q.texts[id]) { delete q.texts[id]; this.change(); } break;
-        case 'idea': if (this.phase === 'write' && !q.texts[id] && q.about !== id) { const f = this.idea(); if (f) { q.ideas[id] = f; this.change(); } } break;
         case 'vote': this.vote(p, m.i | 0, m.sure); break;
         case 'heart': { const o = this.shown() && q.opts[m.i | 0]; if (o && !o.true && !o.by.includes(id)) { q.hearts[id] = m.i | 0; this.change(); } break; }
         case 'ready': if (this.shown()) { q.ready[id] = true; this.change(); this.settle(); } break;

@@ -35,7 +35,7 @@
     port = p; conns = new Map(); const seen = new Map(), banned = new Set();
     game = new HB.Game({ max: HB.config.maxPlayers, used: keep.get('used') || [], send: (id, m) => { if (id === me) { const c = clone(m); queueMicrotask(() => onMessage(c)); } else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } } });
     bots = new HB.Bots(game);
-    if (from) game.adopt(from, me, token()); else me = game.add({ name: myName(), av: face, tok: token() }).id;
+    if (from) game.adopt(from, me, token()); else me = game.add({ name: myName(), av: face, tok: token(), fresh: !keep.get('played') }).id;
     const who = c => { for (const [id, x] of conns || []) if (x === c) return id; };
     game.onkick = q => { if (q.tok) banned.add(q.tok); const c = conns.get(q.id); if (c !== undefined) p?.send(c, { t: 'no', why: 'removed' }); conns.delete(q.id); };
     if (p) {
@@ -45,7 +45,7 @@
           if (who(c)) return;
           if (banned.has(m.tok)) return p.send(c, { t: 'no', why: 'removed' });
           let q = game.players.find(q => q.tok && q.tok === m.tok) || game.players.find(q => q.id === m.id && !q.tok && !q.bot && !q.on);
-          if (q) q.tok = m.tok; else q = game.add({ name: m.name, av: m.av, tok: m.tok });
+          if (q) q.tok = m.tok; else q = game.add({ name: m.name, av: m.av, tok: m.tok, fresh: m.fresh });
           if (!q) return p.send(c, { t: 'no', why: 'full' });
           conns.set(q.id, c); p.send(c, { t: 'welcome', id: q.id }); if (!q.on) game.back(q.id);
           game.flush(); p.send(c, { t: 'v', s: game.view(q.id) }); return;
@@ -75,7 +75,7 @@
         if (m.t === 'welcome') { clearTimeout(t); me = m.id; p.onmsg = onMessage; ok(); }
       };
       p.onclose = () => { clearTimeout(t); no(Object.assign(new Error(), { code: 'offline' })); };
-      p.send({ t: 'hello', name: myName(), av: face, tok: token(), id: me || (keep.get('room', sessionStorage) === code ? keep.get('me', sessionStorage) : null) });
+      p.send({ t: 'hello', name: myName(), av: face, tok: token(), fresh: !keep.get('played'), id: me || (keep.get('room', sessionStorage) === code ? keep.get('me', sessionStorage) : null) });
     });
     p.onclose = () => { if (port === p) hop(); };
   }
@@ -151,11 +151,12 @@
     screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game');
     if (fresh) {
       step = -1; picked = null;
+      if (s.ph === 'write' || s.spot && s.ph === 'vote') splash();
       if (s.ph === 'write') { $('lie').value = ''; $('nope').textContent = ''; HB.sound.play('ask'); scrollTo(0, 0); }
+      if (s.ph === 'reveal') { scrollTo(0, 0); keep.set('played', true); }
       if (s.ph === 'vote') { document.activeElement?.blur(); HB.sound.play('done'); scrollTo(0, 0); }
       if (s.ph === 'over') HB.sound.play('win');
     }
-    if (s.ph === 'write' && s.idea && s.idea !== (fresh ? null : old.idea)) { $('lie').value = s.idea; HB.sound.play('pop'); }
     if (s.ph === 'lobby') lobby(); else if (s.ph === 'over') finish(); else play();
     if (fresh && s.ph === 'write' && !touch) $('lie').focus({ preventScroll: true });
   }
@@ -163,6 +164,7 @@
   let shown = 'home';
   function screen(s) {
     if (shown !== s) { shown = s; app.dataset.screen = s; scrollTo(0, 0); }
+    if (s !== 'game') night(false);
     $('where').textContent = s === 'home' || s === 'lobby' ? '' : solo ? 'Practice game' : `Room ${code}`;
   }
 
@@ -201,21 +203,82 @@
   // ---------------- playing ----------------
   let picked = null, slots = [], slotKey = '';
   const elapsed = () => view.span - Math.max(0, endAt - performance.now());
-  // Which step of the reveal are we on? One per lie that fooled somebody, then the truth.
-  const stepNow = () => { const r = view.rev, t = elapsed() - r.lead; return t < 0 ? -1 : t >= r.seq.length * r.step + r.truth ? r.seq.length : Math.min(r.seq.length - 1, Math.floor(t / r.step)); };
+  // Where are we in the reveal? Two beats for each lie that fooled somebody (0 and 1, 2 and 3, ...), then two for the truth.
+  const stepNow = () => {
+    const r = view.rev, t = elapsed() - r.lead, n = r.seq.length; if (t < 0) return -1;
+    const i = Math.min(n, Math.floor(t / r.step)); return i * 2 + (t - i * r.step >= (i < n ? r.beat : r.truth) ? 1 : 0);
+  };
+  const night = on => document.body.classList.toggle('night', on);
+  const names = ids => list(ids).replace('You', 'you');
+
+  // A card across the screen before each question: which one it is, and how things stand.
+  let splashT;
+  function splash() {
+    const s = view, top = [...s.players].sort((a, b) => b.score - a.score), mine = player(me).score, gap = top[0].score - mine, lead = mine - (top.find(p => p.id !== me)?.score || 0);
+    const how = s.spot ? 'Just find the truth' : s.num === 1 ? 'Now you tell the lies' : gap > 0 ? `${top[0].name} leads. You are ${gap} behind.` : lead > 0 ? `You lead by ${lead}. Everyone is after you.` : 'It’s a tie at the top.';
+    $('splash').replaceChildren(el('b', {}, s.spot ? 'Warm-up' : s.last ? 'Last question' : s.about ? s.about === me ? 'This one is about you' : `All about ${nameOf(s.about)}` : `Question ${s.num}`), el('span', {}, s.last ? `Double points! ${how}` : how));
+    $('splash').className = s.last ? 'on last' : 'on'; clearTimeout(splashT); splashT = setTimeout(() => { $('splash').className = ''; }, 2100);
+    if (s.last) HB.sound.play('slam');
+  }
 
   function play() {
-    const s = view, w = s.ph === 'write', about = s.about && s.about === me, truth = s.ph === 'reveal' && step >= s.rev.seq.length;
-    $('round').textContent = s.last ? 'Last question, double points' : s.n ? `Question ${s.n} of ${s.total}` : '';
-    $('write').hidden = !w || !!s.mine; $('answers').hidden = !s.opts; $('borrow').hidden = about || !!s.idea;
-    if (s.ph === 'pause') { $('q').textContent = 'The host left'; $('hint').textContent = 'Carrying on with this game in a moment.'; $('deck').replaceChildren(); return people(); }
-    if (w) fill($('q'), s.q, s.mine || $('lie').value); else if (truth) fill($('q'), s.q, s.rev.a, 'true'); else fill($('q'), s.q);
-    $('lie').placeholder = about ? 'The honest answer' : 'Your lie';
-    const who = s.about && nameOf(s.about);
-    $('hint').textContent = w ? s.mine ? '' : about ? 'This one is about you. Answer truthfully.' : s.about ? `Invent an answer that sounds just like ${who}.` : 'This is a real fact. Invent a fake answer that people will believe.'
-      : s.ph === 'vote' ? about ? 'The others are guessing which answer is yours.' : s.vote ? '' : s.about ? `Which one did ${who} really write?` : 'Only one of these is true. Which one?' : '';
-    $('hint').hidden = !$('hint').textContent;
+    const s = view, w = s.ph === 'write', about = s.about && s.about === me, rev = s.ph === 'reveal', truth = rev && step > s.rev.seq.length * 2, who = s.about && nameOf(s.about);
+    night(rev && !truth); $('stage').className = rev ? truth ? 'truth' : 'show' : s.ph;
+    $('round').textContent = s.spot ? 'Warm-up' : s.last ? 'Last question, double points' : s.n ? `Question ${s.num} of ${s.total}` : '';
+    $('write').hidden = !w || !!s.mine; $('answers').hidden = !s.opts || rev && !truth; $('spot').hidden = !rev || truth; $('deck').hidden = $('players').hidden = rev && !truth;
+    if (s.ph === 'pause') { $('todo').textContent = 'The host left'; $('q').replaceChildren(); $('hint').textContent = 'Carrying on with this game in a moment.'; $('deck').replaceChildren(); return people(); }
+    if (w) fill($('q'), s.q, s.mine || $('lie').value); else if (truth) fill($('q'), s.q, s.rev.a, 'true'); else if (!rev) fill($('q'), s.q);
+    $('lie').placeholder = about ? 'The honest answer' : 'Type your lie';
+    $('hand').textContent = about ? 'That’s the truth' : 'Set the trap';
+    if (w) ideas(about);
+    const foes = s.players.some(p => !p.bot && p.id !== me) ? 'your friends' : 'the computer players';
+    const [todo, hint] = w ? s.mine ? [about ? 'Answer sealed' : 'Your trap is set', about ? 'Now the others try to sound like you.' : 'Next, everyone picks the answer they believe.']
+        : about ? ['Tell the truth', 'The others will write fakes. You score for everyone who still finds your real answer.']
+        : s.about ? ['Write a lie', `Make up an answer that sounds just like ${who}. You score when someone believes it.`]
+        : ['Write a lie', 'Fill the gap with something false that sounds true. You score when someone believes it.']
+      : s.ph === 'vote' ? about ? ['Keep a straight face', 'The others are hunting for your real answer.'] : s.vote ? ['Locked in', 'No way back now.']
+        : ['Find the truth', s.about ? `Tap what ${who} really wrote. The rest are fakes.` : s.spot ? 'Tap the answer you believe. Only one is real.' : `Tap the real answer. The others are traps set by ${foes}.`]
+      : truth ? verdict() : ['', ''];
+    $('todo').textContent = todo; $('hint').textContent = hint; $('todo').hidden = !todo; $('hint').hidden = !hint;
+    if (rev && !truth) return spot();
     if (s.opts) answers(); deck(truth); people(truth);
+  }
+
+  // Ready-made lies to tap, so nobody has to face an empty box.
+  function ideas(about) {
+    const list = about ? [] : view.ideas;
+    $('ideas').replaceChildren(...list.length ? [el('p', {}, 'No idea? Use a ready-made lie for half points:'), ...list.map(t => el('button', { type: 'button', className: 'mid pale', onclick: () => { $('lie').value = t; $('lie').oninput(); HB.sound.play('pop'); } }, t))] : []);
+  }
+
+  // The reveal, one answer at a time: who believed it, then what it was.
+  const TAUNTS = ['Got you!', 'Too easy.', 'I am so sorry. No, I’m not.', 'Works every time.', 'You believed THAT?', 'Mmm, delicious.'];
+  let spotKey = '';
+  function spot() {
+    const s = view, r = s.rev, box = $('spot'), key = s.n + s.q + step; if (key === spotKey && box.children.length) return; spotKey = key;
+    const i = r.seq[step >> 1], open = step % 2 === 1;
+    if (step < 0) { fill($('q'), s.q); return box.replaceChildren(el('p', { className: 'say' }, 'The votes are in…')); }
+    if (i === undefined) { // all that is left is the truth
+      fill($('q'), s.q, '?'); const b = sweet('?'); b.disabled = true; b.classList.add('shake');
+      return box.replaceChildren(b, el('p', { className: 'say' }, r.seq.length ? 'So the truth is…' : 'Nobody was fooled! The truth is…'));
+    }
+    const o = s.opts[i], voters = Object.keys(r.votes).filter(id => r.votes[id].i === i), sure = voters.filter(id => r.votes[id].sure), b = sweet(o.text); b.disabled = true; fill($('q'), s.q, o.text);
+    const faces = el('div', { className: 'faces' }, ...voters.map(id => el('div', { className: r.votes[id].sure ? 'sure' : '' }, pic(player(id)), id === me ? 'You' : player(id)?.name)));
+    if (!open) { b.classList.add('shake'); return box.replaceChildren(b, faces, el('p', { className: 'say' }, `${list(voters)} believed this${sure.length ? sure.length === voters.length ? ', and felt certain' : `, and ${names(sure)} felt certain` : ''}…`)); }
+    unwrap(b, 'lie', true); const bot = o.by.map(player).find(p => p?.bot);
+    box.replaceChildren(el('div', { className: 'hit' }, b, el('strong', { className: 'stamp' }, 'Humbug!')), faces,
+      el('p', { className: 'say' }, o.house ? 'It was a trap by the shopkeeper.' : `${list(o.by)} made that up!`), ...bot ? [el('p', { className: 'taunt' }, pic(bot), `“${TAUNTS[(o.text.length + s.n) % TAUNTS.length]}”`)] : []);
+  }
+
+  // What the question meant for this player, in one headline.
+  function verdict() {
+    const s = view, r = s.rev, v = r.votes[me], o = v && s.opts[v.i], d = player(me).delta, got = Object.values(r.votes).filter(v => s.opts[v.i].true).length;
+    const own = s.opts.findIndex(o => !o.true && o.by.includes(me)), fooled = Object.keys(r.votes).filter(id => r.votes[id].i === own);
+    const head = s.about === me ? got ? `${got} saw through the fakes` : 'Nobody knows you!' : !v ? 'You didn’t vote' : o.true ? v.sure ? 'You knew it!' : 'You found the truth!' : o.house ? 'You fell for a trap!' : `${list(o.by)} fooled you!`;
+    return [head, [fooled.length ? `You fooled ${names(fooled)}.` : own >= 0 ? 'Nobody believed your lie.' : '', d ? `${d > 0 ? '+' : '−'}${Math.abs(d)} points for you.` : 'No points this time.'].filter(Boolean).join(' ')];
+  }
+  function confetti() {
+    const box = el('div', { className: 'confetti' }, ...Array.from({ length: 36 }, (_, i) => el('i', { style: `left:${Math.random() * 100}%;animation-delay:${Math.random() * .5}s;background:${['#ffe14a', '#8fe8cb', '#fff', '#2b0b1e'][i % 4]}` })));
+    app.append(box); setTimeout(() => box.remove(), 3200);
   }
 
   function answers() {
@@ -230,18 +293,16 @@
       b.classList.toggle('mine', o.mine); b.disabled = !voting || o.mine;
       if (s.ph === 'vote') { b.classList.toggle('pick', mine); press(b, mine); under.hidden = !o.mine; if (o.mine) under.replaceChildren(s.about === me ? 'Your real answer' : 'Your own lie'); return; }
       if (s.ph !== 'reveal') return;
-      const at = s.rev.seq.indexOf(i), end = step >= s.rev.seq.length, open = end || (at >= 0 && at <= step);
-      if (!open) { b.classList.toggle('pick', mine); under.hidden = true; return; }
-      const already = b.classList.contains('lie') || b.classList.contains('true'); unwrap(b, o.true ? 'true' : 'lie', !already);
+      const already = b.classList.contains('lie') || b.classList.contains('true'); unwrap(b, o.true ? 'true' : 'lie', !already && o.true);
       if (o.true) b.querySelector('b').textContent = s.rev.a;
-      if (!already && innerWidth < 860 && (at === step || o.true)) b.scrollIntoView({ block: 'center', behavior: 'smooth' });
       const voters = Object.keys(s.rev.votes).filter(id => s.rev.votes[id].i === i), sure = voters.filter(id => s.rev.votes[id].sure);
-      const author = o.house ? 'The shop slipped this one in.' : `${list(o.by)} made this up.`;
+      const author = o.house ? s.spot ? 'Made up.' : 'A trap by the shopkeeper.' : `${list(o.by)} made this up.`;
       const all = sure.length && sure.length === voters.length ? ', and felt certain' : '';
-      const text = o.true ? voters.length ? `${list(voters)} found the truth${all}.` : 'Nobody found the truth.' : voters.length ? `${list(voters)} fell for it${all}. ${author}` : author;
+      const some = sure.length && !all ? ` ${list(sure)} ${sure.length > 1 || sure[0] === me ? 'were' : 'was'} certain!` : '';
+      const text = o.true ? voters.length ? `${list(voters)} found the truth${all}.${some}` : 'Nobody found the truth.' : voters.length ? `${list(voters)} fell for it${all}.${some} ${author}` : author;
       under.hidden = false; under.replaceChildren(...[voters.length ? el('div', { className: 'faces' }, ...voters.map(id => pic(player(id)))) : null,
-        el('p', {}, text + (sure.length && !all ? ` ${list(sure)} ${sure.length > 1 || sure[0] === me ? 'were' : 'was'} certain!` : '')),
-        end && !o.true && !o.house ? press(el('button', { type: 'button', className: 'laugh', disabled: o.mine, ariaLabel: `Funny: ${o.text}`, onclick: () => { HB.sound.play('pop'); toHost({ t: 'heart', i }); }, pic: HB.laugh }, o.hearts ? String(o.hearts) : ''), s.rev.heart === i) : null].filter(Boolean));
+        el('p', {}, text),
+        !o.true && !o.house ? press(el('button', { type: 'button', className: 'laugh', disabled: o.mine, ariaLabel: `Funny: ${o.text}`, onclick: () => { HB.sound.play('pop'); toHost({ t: 'heart', i }); }, pic: HB.laugh }, o.hearts ? String(o.hearts) : ''), s.rev.heart === i) : null].filter(Boolean));
     });
   }
 
@@ -251,7 +312,7 @@
     if (s.ph === 'write' && s.mine) {
       out.push(el('button', { type: 'button', className: 'mid pale', onclick: () => { $('lie').value = s.mine; toHost({ t: 'edit' }); } }, 'Change my answer')); hold();
     } else if (s.ph === 'vote') {
-      if (s.vote || s.about === me) { if (s.knew) say('You guessed the real answer, so you score already.'); hold(); }
+      if (s.vote || s.about === me) { if (s.vote && !s.knew) say(`You picked “${s.opts[s.vote.i].text}”${s.vote.sure ? ', and you are certain' : ''}.`); if (s.knew) say('You guessed the real answer, so you score already.'); hold(); }
       else if (picked != null) {
         const go = sure => () => { HB.sound.play('done'); toHost({ t: 'vote', i: picked, sure }); }, x = s.last ? 2 : 1;
         out.push(el('button', { type: 'button', className: 'big', onclick: go(false) }, 'I think so', el('small', {}, `${100 * x} points if it’s true`)),
@@ -259,7 +320,7 @@
       }
     } else if (truth) {
       if (s.rev.knew.length) say(`${list(s.rev.knew)} wrote the real answer without knowing it!`);
-      if (s.rev.note) out.push(el('p', { className: 'sheet' }, s.rev.note + ' ', el('a', { href: s.rev.src, target: '_blank', rel: 'noopener' }, 'Read more')));
+      if (s.rev.note) out.push(el('p', { className: 'sheet' }, el('b', {}, 'True story. '), s.rev.note + ' ', el('a', { href: s.rev.src, target: '_blank', rel: 'noopener' }, 'Read more')));
       const done = player(me)?.done, left = waiting.filter(id => !player(id).bot);
       out.push(done ? el('p', {}, left.length ? `Waiting for ${list(left)}.` : 'Here we go.') : el('button', { type: 'button', className: 'big', onclick: () => toHost({ t: 'ready' }) }, s.last ? 'See the results' : 'Next question'));
       if (!done && s.opts.some(o => !o.true && !o.house && !o.mine)) say('Tap the laughing face on the funniest lie.');
@@ -276,7 +337,6 @@
 
   $('lie').oninput = () => { $('nope').textContent = ''; if (view?.ph === 'write') fill($('q'), view.q, $('lie').value); };
   $('write').onsubmit = e => { e.preventDefault(); const text = $('lie').value.trim(); if (!text) return $('lie').focus(); HB.sound.play('done'); toHost({ t: 'write', text }); if (touch) $('lie').blur(); };
-  $('borrow').onclick = () => toHost({ t: 'idea' });
   const nope = () => { $('nope').textContent = 'That’s too close to the real answer! Keep it to yourself and invent something false.'; $('lie').select(); };
 
   // ---------------- clock, and the steps of the reveal ----------------
@@ -285,8 +345,12 @@
     if (!view || shown !== 'game') return;
     const left = Math.max(0, endAt - performance.now()), s = Math.ceil(left / 1000), timed = ['write', 'vote'].includes(view.ph);
     $('rock').style.width = `${view.span ? left / view.span * 100 : 0}%`; $('rock').parentElement.style.visibility = $('clock').style.visibility = timed ? '' : 'hidden';
-    if (s !== lastSec) { lastSec = s; $('clock').textContent = s; if (timed && s <= 5 && s > 0) HB.sound.play('tick'); }
-    if (view.ph === 'reveal') { const n = stepNow(); if (n > step) { step = n; HB.sound.play('crinkle'); HB.sound.play(n >= view.rev.seq.length ? 'truth' : 'humbug'); play(); } }
+    if (s !== lastSec) { lastSec = s; $('clock').textContent = s; const tense = timed && s <= 10 && s > 0 && !player(me)?.done; $('time').classList.toggle('tense', tense); if (tense) HB.sound.play(s <= 5 ? 'tick' : 'heart'); if (tense && s <= 5) HB.sound.play('heart'); }
+    if (view.ph === 'reveal') { const n = stepNow(); if (n > step) {
+      step = n; const end = n > view.rev.seq.length * 2, open = n % 2 === 1; HB.sound.play(open ? end ? 'truth' : 'slam' : 'drum'); if (open) HB.sound.play('crinkle'); if (open && !end) HB.sound.play('humbug');
+      if (open && !HB.sound.off) try { navigator.vibrate?.(end ? [40, 60, 40] : 70); } catch { /* not allowed */ }
+      play(); if (end) { scrollTo(0, 0); const v = view.rev.votes[me]; if (v && view.opts[v.i].true) confetti(); }
+    } }
   }, 100);
 
   // ---------------- the end ----------------

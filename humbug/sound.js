@@ -15,6 +15,9 @@ var HB = globalThis.HB || (globalThis.HB = {});
     ask: () => { note(392, 0, .14); note(587, .13, .22); },
     crinkle: () => [0, .04, .07, .12, .15, .2].forEach((t, i) => note(1800 + i % 3 * 700, t, .03, 'sawtooth', .035, 900)),
     humbug: () => { note(311, .22, .16, 'sawtooth', .09, 294); note(233, .4, .42, 'sawtooth', .09, 156); },
+    heart: () => { note(70, 0, .12, 'sine', .5, 45); note(62, .2, .14, 'sine', .4, 40); },
+    drum: () => { for (let t = 0, gap = .11; t < 1.7; t += gap, gap = Math.max(.045, gap * .95)) note(120, t, .05, 'triangle', .08 + t * .09, 70); },
+    slam: () => { note(150, 0, .3, 'square', .2, 40); note(90, 0, .35, 'sine', .5, 35); },
     truth: () => [523, 659, 784, 1047].forEach((f, i) => note(f, .15 + i * .08, i === 3 ? .5 : .2, 'triangle', .22)),
     win: () => [523, 523, 523, 698, 880, 784, 880, 1047].forEach((f, i) => note(f, [0, .12, .24, .36, .5, .66, .78, .92][i], i === 7 ? .7 : .16, 'triangle', .2)),
   };
