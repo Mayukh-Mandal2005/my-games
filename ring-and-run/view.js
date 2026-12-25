@@ -227,12 +227,12 @@ const View = (() => {
     // Camera: in front on the title, behind while running, round to the front when the sea wins
     const tall = W / H < .8, front = mode === 'title' ? 1 : mode === 'caught' ? 1 : mode === 'won' ? 1 : 0;
     swing += (front - swing) * (snap ? 1 : Math.min(1, dt * (front ? 2.6 : 2.4)));
-    const back = tall ? 7.6 : 6.6, up = tall ? 4.5 : 3.7, follow = tall ? .85 : .7;
+    const back = tall ? 6.5 : 6.6, up = tall ? 4 : 3.7, follow = tall ? .85 : .7;
     const angle = swing * (Math.PI - .55), r = back + swing * (mode === 'title' ? -.6 : 2.5) + (g.pony > 0 ? .8 : 0) + danger * 3.2;
     const lift = up + (mode === 'title' ? swing * (tall ? -2.2 : -1.9) : swing * .6) + danger * 1.5, ground = mode === 'caught' ? .5 : Math.max(.5, g.y * .55 + (.5 + Game.hill(s)) * .45);
     v1.set(g.x * follow + Math.sin(angle) * r, ground + lift, z + Math.cos(angle) * r);
     const ahead = 5.5 * Math.cos(angle), aside = mode === 'title' && !tall ? -2.4 : 0;
-    v2.set(g.x * (follow + .08) + Math.sin(angle) * -1 - aside, ground + (mode === 'title' ? (tall ? 1.5 : 1.6) : 1.0), z - ahead * (tall ? 1.15 : 1));
+    v2.set(g.x * (follow + .08) + Math.sin(angle) * -1 - aside, ground + (mode === 'title' ? (tall ? 1.5 : 1.6) : tall ? 1.7 : 1.0), z - ahead * (tall ? 1.15 : 1));
     const ease = snap ? 1 : 1 - Math.exp(-dt * 11); camPos.x += (v1.x - camPos.x) * ease; camPos.y += (v1.y - camPos.y) * ease; camPos.z = v1.z; camLook.x += (v2.x - camLook.x) * ease; camLook.y += (v2.y - camLook.y) * ease; camLook.z = v2.z; snap = false;
     shake = Math.max(0, shake - dt * 1.4); const sh = calm ? 0 : shake * .45 + danger * .035;
     cam.position.copy(camPos); cam.position.x += Math.sin(clock * 61) * sh; cam.position.y += Math.sin(clock * 47 + 1) * sh; cam.lookAt(camLook);
