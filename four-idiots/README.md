@@ -4,7 +4,7 @@ A co-op browser game for 1 to 8 friends. Each friend moves one arm or leg of the
 
 - **Controls:** drag anywhere to pull your limb, let go to put it down. With a mouse it is the same. On a keyboard, use the arrow keys or WASD, and Space for the next limb if you have several.
 - **Legs** take turns: with both feet in the air he falls. **Arms** reach, carry, stop traffic, and keep the balance when stretched to the other side.
-- **The day** is five jobs out of eleven, drawn from a shuffled bag, so any job can come first and none comes back until all have been played: slap the alarm, cross the road, eat golgappas from two sellers at once, carry the chai, climb a wall for the kite, slap the mosquito (which likes to sit on him), score three goals, save the window from the cricket ball, ride the local bus, break the dahi handi, survive the wedding. Up to three stars each.
+- **The day** is five jobs out of eleven, drawn from a shuffled bag, so any job can come first and none comes back until all have been played: slap the alarm, cross the road, eat golgappas from two sellers at once, carry the chai, climb a wall for the kite, slap the mosquito (which likes to sit on him), score three goals (a full swing takes the keeper with it), save the window from the cricket ball (swing at the last moment for four or six), ride the local bus, break the dahi handi, survive the wedding. Up to three stars each.
 - **Twists:** from the second job on, about every second one is different: the floor is ice, gravity is on holiday, there is a power cut, his hands are huge, or the limbs keep changing hands.
 - **Surprises** come at random moments in every job: Mummy calls (a hand has to hold the phone to his ear before she throws her slipper), he has to sneeze, an earthquake, a gust of wind, an itch that another limb has to scratch, a power cut, everybody's limbs swapped.
 - **Secret traitor:** with three or more people, the host can switch it on. One of them secretly has to cause three disasters. At the end everybody votes.
@@ -42,7 +42,7 @@ The host's browser decides everything, so a technical host could cheat. That is 
 | `kit.js` | Building blocks for the 3D picture: painted surfaces, simple shapes, bystanders. |
 | `man.js` | The man: turns the seven points into a body with bones, hands and a face. |
 | `stage.js` | The camera, the light and the eleven places. |
-| `view.js` | Where the camera looks, and the rings, words and names on top. |
+| `view.js` | Where the camera looks (`FRAME`, and `SLIM` for upright screens), what he does with his arms after a job, and the rings, words and names on top. |
 | `sound.js` | Sounds and the wedding band, made in code. |
 | `main.js` | Menus, pulling limbs, the frame loop, the replays, and running the room as host. |
 | `config.js` | Settings: player limit. |
