@@ -4,7 +4,10 @@ A multiplayer drawing and guessing game for 2 to 12 friends. One draws, the rest
 
 - **Pranks:** guess right to earn ink, then flip the artist's canvas, shake it, hide the ink, mix up the colours or swap the pen for a fat marker.
 - **Faker round:** everyone adds one line to the same drawing, but one player only knows the category.
-- **Gallery:** every drawing replays at the end and can be saved as a GIF.
+- **Gallery:** every drawing replays at the end and can be saved as a GIF, and so can the whole game at once.
+- **Drawing tools:** 26 colours, eraser, fill, undo and five pen sizes. Keys: B pen, E eraser, F fill, U undo, C clear, 1 to 5 or the mouse wheel for the size. The right mouse button draws in a second colour.
+- **Room settings:** rounds, drawing time, how many words to choose from, how many letters appear, hidden word length, and Desi words.
+- **People:** make your own face, like a drawing while it is being made, mute somebody, or vote them out.
 - **Computer players** fill empty seats, or play a whole game with you. They look at the drawing, the letters and what has already been guessed, so they can be wrong but never repeat a wrong word. When one of them draws, it watches the guesses: if nobody gets it, it points out the part that matters, adds colour, or draws the word another way. Pranks spoil its drawings too. Alone with them, you watch one draw first, and once you have guessed, the clock jumps ahead.
 - **Words get harder** from the first round to the last. The artist picks one of three, and medium and hard words pay 1.5 and 2 times the points.
 - **Quick guesses pay more:** the points fall as the clock runs, while letters appear one by one.
@@ -26,7 +29,7 @@ The host's browser knows the secret word, so a technical host could peek. That i
 | File | Job |
 | --- | --- |
 | `engine.js` | The rules: turns, guesses, scores, pranks, faker rounds, and what each player may see. |
-| `words.js` | Over 900 words in easy, medium and hard, grouped by category (only the faker is told the category). |
+| `words.js` | Over 900 words in easy, medium and hard, grouped by category (only the faker is told the category), and 120 Desi words. |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `ink.js` | The canvas: drawing, fill, undo, replays and the GIF maker. |
 | `bots.js` | Computer players: when they speak, what they guess, how they draw, and what they do when nobody gets it. |

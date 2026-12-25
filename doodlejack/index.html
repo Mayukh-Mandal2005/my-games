@@ -12,9 +12,9 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#ffc91f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 8c10 14 38 28 36 52-2 18-16 28-36 28S16 78 14 60C12 36 40 22 50 8Z' fill='%23ffc91f' stroke='%2317206b' stroke-width='6'/%3E%3Cpath d='M22 40h56v12q-14 8-26-2-12 10-30 2Z' fill='%2317206b'/%3E%3C/svg%3E">
-<link rel="preload" href="../shared/fonts/darumadrop-one.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#12493f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 8c10 14 38 28 36 52-2 18-16 28-36 28S16 78 14 60C12 36 40 22 50 8Z' fill='%23ffc93c' stroke='%2314211e' stroke-width='6'/%3E%3Cpath d='M22 40h56v12q-14 8-26-2-12 10-30 2Z' fill='%2314211e'/%3E%3C/svg%3E">
+<link rel="preload" href="../shared/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,7 +22,7 @@
 
   <header>
     <button id="logo" type="button">Doodlejack</button>
-    <span id="where"></span>
+    <button id="where" class="quiet" type="button"></button><span class="gap"></span>
     <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
     <button id="leave" class="quiet go-home" type="button" aria-label="Main page"></button>
   </header>
@@ -30,10 +30,10 @@
   <main id="home">
     <section class="intro">
       <h1>Doodlejack</h1>
-      <p class="lead">One of you draws. Everyone else guesses, or wrecks the drawing.</p>
+      <p class="lead">One of you draws. The rest guess it, or wreck it.</p>
       <form id="enter" class="sheet">
         <div class="you">
-          <button id="face" type="button" aria-label="Change your face"></button>
+          <button id="face" type="button" aria-label="Change your look"></button>
           <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Type a name"></label>
         </div>
         <button id="go" class="with-friends big" type="submit">Start a room</button>
@@ -77,7 +77,7 @@
     <ol id="players"></ol>
     <section id="stage">
       <div id="bar"><span id="clock">0</span><div id="word"></div><span id="round"></span></div>
-      <div id="board"><canvas id="ink" aria-label="The drawing"></canvas><div id="flash" role="status"></div><div id="over"></div></div>
+      <div id="board"><canvas id="ink" aria-label="The drawing"></canvas><div id="tip" hidden></div><div id="floats" aria-hidden="true"></div><div id="flash" role="status"></div><div id="over"></div></div>
       <div id="deck"></div>
     </section>
     <section id="talk">
@@ -87,19 +87,28 @@
   </main>
 
   <main id="end">
+    <h1 id="winner"></h1>
     <section id="podium"></section>
     <ol id="rest" aria-label="Everyone else"></ol>
     <section id="awards"></section>
     <div class="row again"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button></div>
-    <section><h2>The gallery</h2><p>Tap a drawing to watch it being made and save it as a GIF.</p><div id="gallery"></div><p class="credit">Some of the computer players’ drawings are by real people, from <a href="https://github.com/googlecreativelab/quickdraw-dataset">Quick, Draw!</a> by Google (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p></section>
+    <section><div class="galleryTop"><div><h2>The gallery</h2><p>Tap a drawing to watch it being made and save it as a GIF.</p></div><button id="allGif" class="big" type="button">Whole game as one GIF</button></div><div id="gallery"></div><p class="credit">Some of the computer players’ drawings are by real people, from <a href="https://github.com/googlecreativelab/quickdraw-dataset">Quick, Draw!</a> by Google (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p></section>
   </main>
 
   <dialog id="show">
-    <div class="paper"><canvas id="film"></canvas></div>
+    <div class="paper"><canvas id="film"></canvas><img id="filmAll" alt="Every drawing of this game" hidden></div>
     <h2 id="showWord"></h2><p id="showBy"></p>
     <div class="row"><button id="gifShare" class="big" type="button">Share GIF</button><button id="gifSave" class="big" type="button">Save GIF</button><button id="shut" class="big pale" type="button">Close</button></div>
     <p id="gifNote" role="status"></p>
   </dialog>
+  <dialog id="look">
+    <h2>Your look</h2>
+    <div id="lookFace"></div>
+    <div id="lookParts"></div>
+    <div class="row"><button id="lookAny" class="big pale" type="button">Surprise me</button><button id="lookOk" class="big" type="button">Done</button></div>
+  </dialog>
+  <dialog id="card"><div id="cardFace"></div><h2 id="cardName"></h2><p id="cardNote"></p><div class="stack"><button id="cardMute" class="big pale" type="button"></button><button id="cardOut" class="big pale" type="button"></button><button id="cardShut" class="big" type="button">Close</button></div></dialog>
+  <div id="bubbles" aria-hidden="true"></div>
   <div id="lost" role="alert"><div class="sheet"><h2>Reconnecting</h2><p id="lostText"></p></div></div>
 </div>
 <script src="config.js"></script>

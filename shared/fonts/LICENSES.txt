@@ -10,10 +10,10 @@ Baloo 2
   ﻿Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2)
 Barlow Semi Condensed
   Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+Bricolage Grotesque
+  Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
 Chango
   Copyright (c) 2011 Fontstage (info@fontstage.com), with Reserved Font Names, 'Chango'
-Darumadrop One
-  Copyright 2020 The Darumadrop One Project Authors (https://github.com/ManiackersDesign/darumadrop)
 Figtree
   Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 Gabarito

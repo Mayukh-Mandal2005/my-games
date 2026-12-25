@@ -23,7 +23,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
 
   DJ.addBot = game => {
     const name = any(NAMES.filter(n => !game.players.some(p => p.name.startsWith(n)))) || 'Bot';
-    return game.add({ name, av: [0, 0, 0, 0].map(() => Math.floor(Math.random() * 10)), bot: true });
+    return game.add({ name, av: [6, 10, 6, 6, 14].map((n, i) => { const v = Math.floor(Math.random() * n); return i === 4 && v > 6 ? 0 : v; }), bot: true });
   };
 
   // Rounds off gentle bends, as a hand does. Sharp corners stay sharp.
@@ -255,8 +255,8 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     // Returns the words it could be, each with how likely it looks. The answer itself is never used.
     ideas(mind) {
       const g = this.g, eye = this.look(), mask = g.mask;
-      const fits = w => w.length === mask.length && [...mask].every((c, i) => c === '_' ? /[\p{L}\p{N}]/u.test(w[i]) : c === w[i]);
-      const list = DJ.words.filter(w => fits(w.word) && mind.has(w.word) && !this.heard.has(DJ.plain(w.word)));
+      const fits = w => g.cfg.hide || w.length === mask.length && [...mask].every((c, i) => c === '_' ? /[\p{L}\p{N}]/u.test(w[i]) : c === w[i]);
+      const list = g.words().filter(w => fits(w.word) && mind.has(w.word) && !this.heard.has(DJ.plain(w.word)));
       const blind = list.filter(w => !eye?.has(w.word)).length;
       return list.map(w => ({ word: w.word, p: eye?.has(w.word) ? eye.get(w.word) : 0.12 / blind })).sort((a, b) => b.p - a.p);
     }
@@ -266,7 +266,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const t = any(TALK[kind].filter(t => !this.talked.has(t))); if (t) { this.talked.add(t); g.handle(b.id, { t: 'say', text: t }); }
       };
       // Nobody thinks of every word. Things they have often seen drawn come to mind easily, clever phrases less so.
-      const mind = new Set(DJ.words.filter(w => Math.random() < (Object.hasOwn(DJ.sketches, w.word) ? 0.88 : [0, 0.6, 0.45, 0.3][w.lv])).map(w => w.word));
+      const mind = new Set(g.words().filter(w => Math.random() < (Object.hasOwn(DJ.sketches, w.word) ? 0.88 : [0, 0.6, 0.45, 0.3][w.lv])).map(w => w.word));
       let mask = g.mask;
       const think = () => {
         if (b.got) return;

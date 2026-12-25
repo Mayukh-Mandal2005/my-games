@@ -56,4 +56,24 @@ DJ.words = Object.entries({
     'wedding,New Year,Christmas,Diwali,Halloween,surprise party,nightmare,treasure,passport,newspaper,flag,fireworks,photo album,first kiss,homework,graduation,ticket,sale,recycling,diamond,lottery,queue,calendar,hourglass,bomb,balance',
     'jealousy,déjà vu,blind date,bankruptcy,karma,awkward silence,beginner’s luck,Monday morning,peer pressure,guilty pleasure,writer’s block,white lie,elephant in the room,piece of cake,raining cats and dogs,time flies,long distance relationship,bad idea,last minute,second chance,revenge,freedom,infinity,midlife crisis,nostalgia,win-win,lost in translation,needle in a haystack,cherry on top,house of cards'],
 }).flatMap(([cat, levels]) => levels.flatMap((list, i) => list.split(',').map(word => ({ word, cat, lv: i + 1 }))));
+
+// Desi words, for rooms that turn them on. They are mixed in with the others.
+DJ.desi = Object.entries({
+  'Desi food': [
+    'chai,samosa,roti,laddu,jalebi,papad,mango lassi,ice gola',
+    'pani puri,vada pav,masala dosa,idli,biryani,paneer tikka,gulab jamun,kulfi,butter chicken,pav bhaji,paan,tiffin box,sugarcane juice,coconut water,pickle jar,momos',
+    'extra mirchi,free dhaniya,cutting chai,fighting over the last samosa,wedding buffet,maa ke haath ka khana'],
+  'Desi life': [
+    'cricket,sari,turban,bangles,diya,rangoli,kite fight,ludo,carrom,pressure cooker',
+    'auto rickshaw,mehendi,dhol,hand pump,charpai,kurta,lungi,bindi,steel glass,mosquito racket,gully cricket,ceiling fan on five,chappal,agarbatti,rakhi,garland,scooter with four people',
+    'load shedding,joint family,arranged marriage,flying chappal,nosy aunty,sharma ji ka beta,board exams,plastic on the sofa,biscuit tin full of thread,missed call,jugaad,last bench'],
+  'Desi places and days': [
+    'Taj Mahal,Holi,Diwali,monsoon,temple,mela',
+    'Red Fort,India Gate,local train,Himalayas,houseboat,railway platform,chai stall,Ganesh Chaturthi,Navratri,Durga Puja,Eid,snake charmer,cow on the road,camel ride,tea garden,toll booth',
+    'baraat,Mumbai rain,Delhi winter,Bengaluru traffic,IRCTC website,sleeping on the top berth,speed breaker,sale on Diwali,chain pulling,horn OK please'],
+  'Bollywood and cricket': [
+    'bat and ball,film star,umpire,microphone stand,sunglasses',
+    'item song,villain,hero entry,sixer,wicket,helicopter shot,film poster,stadium wave,slow motion run,item dance,World Cup',
+    'dancing in the rain,running around trees,Mogambo,long lost brother,twin brothers separated at birth,super over,duck out,third umpire,interval popcorn'],
+}).flatMap(([cat, levels]) => levels.flatMap((list, i) => list.split(',').map(word => ({ word, cat, lv: i + 1, desi: true })))).filter(w => !DJ.words.some(o => o.word === w.word));
 if (typeof module !== 'undefined') module.exports = DJ;

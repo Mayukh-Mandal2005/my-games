@@ -120,10 +120,30 @@ test('lost messages are noticed and repaired', () => {
   box[a.id] = []; g.handle(a.id, { t: 'op', d: g.did, n: 7, o: { k: 'u' } }); assert.equal(box[a.id][0].n, 5); assert.equal(g.log.length, 5);
 });
 test('the host can change the settings, but not the words', () => {
-  const g = make(), a = g.add({ name: 'A' }), b = g.add({ name: 'B' }), c = { rounds: 3, secs: 50, pranks: true, faker: false }, custom = 'one, two, three, four, five, six, seven';
+  const g = make(), a = g.add({ name: 'A' }), b = g.add({ name: 'B' }), c = { rounds: 3, secs: 50, pick: 4, hints: 1, hide: false, desi: true, pranks: true, faker: false }, custom = 'one, two, three, four, five, six, seven';
   g.handle(a.id, { t: 'cfg', c: { ...c, custom } }); g.flush(); assert.deepEqual(last(a.id).cfg, c); assert.deepEqual(last(b.id).cfg, c);
-  g.handle(a.id, { t: 'start' }); assert(g.choices.every(w => DJ.words.includes(w)));
+  g.handle(a.id, { t: 'start' }); assert(g.choices.length === 4 && g.choices.every(w => DJ.words.includes(w) || DJ.desi.includes(w)));
   const v = last(b.id), h = make(); h.adopt({ ...v, cfg: { ...c, custom } }, b.id, 't'); assert.deepEqual(h.cfg, c, 'an old saved room brings no words either');
+});
+test('a hidden word shows no length and no letters, and the letters setting is kept', () => {
+  const play = c => { const g = make(), [a, b] = ['A', 'B'].map(name => g.add({ name })); g.handle(a.id, { t: 'cfg', c: { ...g.cfg, ...c } }); g.start(); g.choices = [{ word: 'strawberry', cat: 'Food and drink', lv: 1 }]; g.pick(0); g.flush(); run(g, 78000); return { a: last(a.id), b: last(b.id) }; };
+  const h = play({ hide: true }); assert(h.b.hid && !h.b.mask && !h.b.word); assert.equal(h.a.word, 'strawberry');
+  const shown = n => play({ hints: n }).b.mask.replace(/_/g, '').length; assert.deepEqual([0, 1, 2, 3].map(shown), [0, 2, 4, 6]);
+});
+test('desi words come up only when the room asks for them', () => {
+  const seen = desi => { const g = make(); g.add({ name: 'A' }); g.add({ name: 'B' }); g.cfg.desi = desi; g.round = 1; let n = 0; for (let i = 0; i < 60; i++) n += g.offer(false).filter(w => w.desi).length; return n; };
+  assert.equal(seen(false), 0); const n = seen(true); assert(n > 50 && n < 130, 'about half: ' + n); assert(DJ.desi.length > 100);
+});
+test('voting somebody out takes half of the others and at least two; the host can not be voted out', () => {
+  const g = make(), [a, b, c, d] = ['A', 'B', 'C', 'D'].map(name => g.add({ name })); g.start();
+  g.handle(b.id, { t: 'kick', who: a.id }); g.handle(c.id, { t: 'kick', who: a.id }); assert(g.get(a.id));
+  g.handle(b.id, { t: 'kick', who: d.id }); g.handle(b.id, { t: 'kick', who: d.id }); assert(g.get(d.id), 'one person has one vote');
+  g.handle(c.id, { t: 'kick', who: d.id }); assert(!g.get(d.id));
+});
+test('liking a drawing while it is being made counts for the awards, but not your own', () => {
+  const g = make(), [a, b] = ['A', 'B'].map(name => g.add({ name })); g.start(); g.pick(0); g.handle(a.id, { t: 'op', d: g.did, n: 0, o: { k: 'b', c: 40, w: 9, p: [1, 1] } }); assert.equal(g.log[0].c, 40);
+  g.handle(a.id, { t: 'react', k: 'love' }); g.handle(b.id, { t: 'react', k: 'love' }); assert.deepEqual(g.cheers, { [b.id]: 'love' });
+  assert(box[a.id].some(m => m.t === 'cheer')); g.handle(b.id, { t: 'say', text: g.word.word }); assert.deepEqual(g.gallery[0].react, { [b.id]: 'love' });
 });
 test('leaving, coming back, and handing over a room', () => {
   const g = make(), ps = ['A', 'B', 'C'].map(name => g.add({ name })); g.start(); g.pick(0); ps[1].score = 70;
