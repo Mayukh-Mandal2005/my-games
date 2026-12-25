@@ -28,7 +28,7 @@ console.log(`Packed ${pages.length} pages into ${OUT}/`);
 // Gives sw.js the list of what to save for playing without internet: everything a page can ask for.
 // Left out: code that is already inside the pages, and what is of no use offline.
 function withFiles(worker) {
-  const useless = /^(owner|share)\/|^(404\.html|_headers)$|^home\/icon-|\/peerjs\.min\.js$|(?<!\.min)\.js$|\.(css|txt|webmanifest)$/, list = {};
+  const useless = /^(owner|share)\/|^(404\.html|_headers)$|^home\/icon-|^thumbs\/.*\.mp4$|\/peerjs\.min\.js$|(?<!\.min)\.js$|\.(css|txt|webmanifest)$/, list = {};
   for (const file of files.map(slashes).filter(file => !useless.test(file)).sort()) {
     list['/' + file.replace(/(index)?\.html$/, '')] = createHash('sha256').update(readFileSync(join(OUT, file))).digest('hex').slice(0, 16);
   }

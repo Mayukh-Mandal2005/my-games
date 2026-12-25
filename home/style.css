@@ -142,6 +142,9 @@ section:has(.games) { min-height: 100vh; min-height: 100svh; }
   --corner: 20px;
 }
 .picture img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--c); transform: scale(calc(1 + var(--shut) * .3)); }
+/* A few seconds of real play over the picture (clips.js) */
+.picture video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.picture.moving video { opacity: 1; }
 .picture::before { content: ''; position: absolute; z-index: 1; inset: 0; background: var(--c); opacity: calc(1.7 - var(--open) * 2.4); }
 .picture::after {
   content: '';
