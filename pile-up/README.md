@@ -17,7 +17,7 @@ The whole site runs on Cloudflare's free plan from the `wrangler.jsonc` file at 
 2. Leave the build command empty. The deploy command is `npx wrangler deploy`, which runs `pack.mjs` by itself.
 3. In Settings, Build, Branch control, choose the branch to publish: `main`. Every other branch gets a test address of its own (see "Branches" in the main README).
 
-Every push to that branch then publishes the site at `https://gameoverbhai.mandalbuilds.workers.dev`.
+Every push to `main` then publishes the real site at `https://gameoverbhai.mandalbuilds.workers.dev`.
 
 On your own computer: `npx wrangler dev` at the top of the repository.
 
