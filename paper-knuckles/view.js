@@ -170,7 +170,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
         case 'q': S?.play(e[4] ? 'cannon' : 'shot'); this.pops.push({ x: e[2], y: e[3], s: e[4] ? 5 : 1.6, t: 0, c: '#7fb0ff' }); break;
         case 'y': S?.play(['spin', 'charge', 'none', 'dash'][e[2]]); break;
         case 'r': if (f?.id === this.me) this.pops.push({ x: f.x, y: this.top(f) - 10, s: 0, t: 0, text: 'refilling ink', c: '#fff' }); break;
-        case 'z': this.zap.push({ x: e[1], until: now + 260 }); this.flash = now + 90; this.shake = Math.max(this.shake, 12); S?.play('thunder'); for (let i = 0; i < 10; i++) this.scrap(e[1], PK.FLOOR - 20, i % 2 ? '#ffe14d' : '#fff', 1.4); break;
+        case 'z': this.zap.push({ x: e[1], until: now + 480 }); this.flash = now + 90; this.shake = Math.max(this.shake, 12); S?.play('thunder'); for (let i = 0; i < 10; i++) this.scrap(e[1], PK.FLOOR - 20, i % 2 ? '#ffe14d' : '#fff', 1.4); break;
         case 'w': this.scrap(e[1], e[2], '#ff9fb8'); break;
         case 'k': if (f && !f.out) { f.out = true; f.hp = 0; this.last = { x: f.x, y: f.y, until: now + 1100 }; for (const l of f.rig.limbs) { const left = l.runs.flat().filter(j => f.on[j]); if (left.length) this.chunk(f, l, left, now, 1.8); }
           f.beads.forEach((b, j) => { if (!f.on[j]) return; const [x, y] = this.world(f, j, now); if (b.c === 4) this.bits.push({ x, y, vx: Math.random() * 700 - 350, vy: -800, r: PK.EYE * f.k, eye: 1, t: 3 }); else if (b.limb < 0) this.scrap(x, y, j % 2 ? f.tint : PK.INKS[b.c].hex, 2); }); f.fin = [...f.on]; f.on = f.on.map((v, j) => v && f.beads[j].c < 4);
@@ -235,7 +235,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       for (const [x, p] of this.bolts) { // lightning is coming down here
         const k = p / 100, y = PK.FLOOR; g.globalAlpha = .25 + .35 * k; g.fillStyle = '#ffe14d'; g.beginPath(); g.moveTo(x - 20, this.top0); g.lineTo(x + 20, this.top0); g.lineTo(x + 70, y); g.lineTo(x - 70, y); g.fill(); g.globalAlpha = 1; g.strokeStyle = now % 160 < 80 ? '#fff' : '#ffe14d'; g.lineWidth = 8; g.beginPath(); g.ellipse(x, y, 74 * (1.5 - .5 * k), 17, 0, 0, TAU); g.stroke();
       }
-      this.zap = this.zap.filter(q => q.until > now); for (const q of this.zap) PK.bolt(g, q.x, this.top0 - 20, PK.FLOOR, 18);
+      this.zap = this.zap.filter(q => q.until > now); for (const q of this.zap) PK.bolt(g, q.x, this.top0 - 20, PK.FLOOR, 26);
       for (const [x, y, big, by] of this.shots) { const r = big ? 32 : 14, s = Math.sin(now / 40) * r * .12; dot(g, x, y, r + 5, '#fff'); dot(g, x, y, r + s, '#3a7bff'); dot(g, x - r * .3, y - r * .35, r * .24, '#fff'); }
       if (this.wall > -80) for (const s of [1, -1]) { g.save(); g.translate(s > 0 ? this.wall : W - this.wall, 0); g.scale(s, 1); g.fillStyle = '#ff86a6'; g.beginPath(); g.roundRect(-900, 120, 900, PK.FLOOR - 120, [0, 46, 14, 0]); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(-34, 170, 10, PK.FLOOR - 230); g.fillStyle = '#2f6fe4'; g.fillRect(-900, 120, 780, PK.FLOOR - 120); g.fillStyle = '#fff'; g.fillRect(-150, 120, 14, PK.FLOOR - 120); g.restore(); }
       this.effects(g, dt, now);
