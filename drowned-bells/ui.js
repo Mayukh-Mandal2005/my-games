@@ -102,14 +102,17 @@
   }
   async function nextHero(want) {
     const n = gameNo, live = S.units.filter(mayAct); hero = null;
-    if (!live.length) { View.ride(null); View.setGoal(null); const k = S.settle.find(s => s.owner === S.cur && s.type === 'keep'); if (k) View.watch(k.h, 7); if (shopped !== S.round && canShop()) { shopped = S.round; tray = 'muster'; } drawFoot(); drawTray(); drawMarks(); drawActs(); drawInfo(); return; }
+    if (!live.length) { View.ride(null); View.setGoal(null); const k = S.settle.find(s => s.owner === S.cur && s.type === 'keep'); if (k) View.watch(k.h, 7); if (shopped !== S.round && canShop()) { shopped = S.round; tray = 'muster'; } if (canShop()) suggest(); drawFoot(); drawTray(); drawMarks(); drawActs(); drawInfo(); return; }
     asking = true; let plan = null; try { plan = await Promise.race([advise(), new Promise(r => setTimeout(r, 1100))]); } catch (e) {} asking = false;
     if (n !== gameNo || !mine() || !onFoot()) return;
     const at = (plan || []).find(a => a.u != null && live.some(u => u.id === a.u) && (want == null || a.u === want)), u = live.find(u => u.id === (want != null ? want : at ? at.u : live[0].id)) || live[0]; let tip = null;
     if (at && at.u === u.id) { const i = plan.indexOf(at); tip = [at]; if (at.k === 'move' && plan[i + 1] && plan[i + 1].k === 'hit' && plan[i + 1].u === u.id) tip.push(plan[i + 1]); }
     const r = E.reach(S, u), ok = new Set([u.h, ...r.keys(), ...(r.cost ? r.cost.keys() : [])]); hero = { id: u.id, r, ok, tip }; sel = u.id; tray = null;
-    View.ride(u.id, ok, onHex); const g = tipHex(); if (g != null) View.faceTo(g); drawFoot(); drawTray(); drawMarks(); drawInfo(); drawActs();
+    View.ride(u.id, ok, onHex); const g = tipHex(); View.faceTo(g != null ? g : S.bells[0].h); drawFoot(); drawTray(); drawMarks(); drawInfo(); drawActs();
   }
+  // Which soldier the computer would buy now. It gets a "Good buy" label.
+  let buy = null;
+  async function suggest() { const n = gameNo, plan = await advise().catch(() => null); if (n !== gameNo || !mine()) return; buy = (plan || []).find(a => a.k === 'recruit') || null; if (tray === 'muster') { if (buy) musterAt = buy.s; drawTray(); } }
   const canShop = () => S.settle.some(st => st.owner === S.cur && Object.keys(E.UNITS).some(t => E.canRecruit(S, st, t) != null));
   const advise = () => ask(E.clone(S), 'choppy', 700);
   function tipHex() { if (!hero || !hero.tip) return null; const a = hero.tip[0]; return a.k === 'move' ? a.h : a.k === 'hit' ? (E.byId(S, a.v) || {}).h : null; }
@@ -195,9 +198,11 @@
     show('tray', !!tray); if (!tray) return; const P = S.P[S.cur], dis = !mine();
     if (tray === 'muster') {
       const own = S.settle.filter(s => s.owner === S.cur); if (!own.some(s => s.h === musterAt)) musterAt = (own.find(s => !s.used) || own[0] || {}).h; const st = own.find(s => s.h === musterAt);
-      let vn = 0; $('tray').innerHTML = `<header><h2>Muster</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="seg">${own.map(s => `<button data-at="${s.h}" aria-pressed="${s.h === musterAt}">${s.type === 'keep' ? 'Keep' : 'Village ' + ++vn}${s.used ? ', used' : ''}</button>`).join('')}</div><div class="cards">${Object.keys(E.UNITS).map(t => `<button data-t="${t}" ${dis || !st || E.canRecruit(S, st, t) == null ? 'disabled' : ''} title="${E.UNITS[t].note}"><img src="${View.portrait(t, S.cur)}" alt=""><b>${E.UNITS[t].name}</b><span>${E.costOf(S, S.cur, t)} salt</span></button>`).join('')}</div><p id="tnote">${st && st.used ? 'This settlement has already mustered this turn.' : E.armySize(S, S.cur) >= E.UNIT_CAP ? 'Your army is full at eight figures.' : `You have ${P.salt} salt. New figures can act next turn. A Cog needs water beside the settlement.`}</p>`;
+      const good = t => !!buy && buy.t === t && buy.s === musterAt && !dis && E.canRecruit(S, st, t) != null;
+      let vn = 0; $('tray').innerHTML = `<header><h2>Buy soldiers</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="seg">${own.map(s => `<button data-at="${s.h}" aria-pressed="${s.h === musterAt}">${s.type === 'keep' ? 'Keep' : 'Village ' + ++vn}${s.used ? ', used' : ''}</button>`).join('')}</div><div class="cards">${Object.keys(E.UNITS).map(t => `<button data-t="${t}" class="${good(t) ? 'best' : ''}" ${dis || !st || E.canRecruit(S, st, t) == null ? 'disabled' : ''} title="${E.UNITS[t].note}"><img src="${View.portrait(t, S.cur)}" alt="">${good(t) ? '<em>Good buy</em>' : ''}<b>${E.UNITS[t].name}</b><span>${ROLE[t]}</span><span>${E.costOf(S, S.cur, t)} salt</span></button>`).join('')}</div><p id="tnote">${st && st.used ? 'This settlement has already mustered this turn.' : E.armySize(S, S.cur) >= E.UNIT_CAP ? 'Your army is full at eight figures.' : `You have ${P.salt} salt. New figures can act next turn. A Cog needs water beside the settlement.`}</p>`;
     } else $('tray').innerHTML = `<header><h2>Rites of the sea</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="rites">${Object.entries(E.RITES).map(([r, d]) => `<button data-r="${r}" ${dis || !E.canRite(S, r) ? 'disabled' : ''}>${RICON[r]}<b>${d.name}</b><em>${E.riteCost(S, S.cur, r)}</em><span>${d.note}</span></button>`).join('')}</div><p id="tnote">${P.rited ? 'You have used your rite for this turn.' : `You have ${P.salt} salt. One rite a turn, and each one makes the next cost 1 more.`}</p>`;
   }
+  const ROLE = { reeve: 'Tough', stilter: 'Walks in water', harpoon: 'Hits from afar', cog: 'A boat', bombard: 'Slow big gun' };
   const CLOSE = '<svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>', wv = y => `<path d="M4 ${y}q4-5 8 0t8 0 8 0 8 0"/>`, svg = s => `<svg viewBox="0 0 40 40" fill="none" stroke="#8fe0c4" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round">${s}</svg>`;
   const RICON = { hold: svg(wv(27) + wv(34) + '<path d="M9 14h22M9 8h22"/>'), call: svg(wv(27) + wv(34) + '<path d="M20 20V6M14 11l6-6 6 6"/>'), raise: svg('<path d="M20 20l12 6-12 7-12-7zM20 14V4M15 8l5-5 5 5"/>'), sink: svg('<path d="M20 20l12 6-12 7-12-7zM20 3v11M15 10l5 5 5-5"/>') };
   function closeTray() { tray = null; rite = null; drawTray(); }
@@ -284,7 +289,7 @@
   // ---------- Buttons and keys ----------
   $('tray').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; if (school && !may('card', b)) return nudge(); if ('x' in b.dataset) { closeTray(); return refresh(); } if (b.dataset.at) { musterAt = +b.dataset.at; return drawTray(); }
-    if (b.dataset.t) act([{ k: 'recruit', s: musterAt, t: b.dataset.t }]).then(() => { if (!onFoot() || !mine() || tray !== 'muster') return; if (!canShop()) closeTray(); else { const o = S.settle.find(s => s.owner === S.cur && Object.keys(E.UNITS).some(t => E.canRecruit(S, s, t) != null)); if (o) musterAt = o.h; drawTray(); } drawActs(); drawFoot(); });
+    if (b.dataset.t) buy = null, act([{ k: 'recruit', s: musterAt, t: b.dataset.t }]).then(() => { if (!onFoot() || !mine() || tray !== 'muster') return; if (!canShop()) closeTray(); else { const o = S.settle.find(s => s.owner === S.cur && Object.keys(E.UNITS).some(t => E.canRecruit(S, s, t) != null)); if (o) musterAt = o.h; drawTray(); } drawActs(); drawFoot(); });
     if (b.dataset.r) { const r = b.dataset.r; sel = null; tray = null; if (E.riteTargets(S, r)) { rite = r; hoverHex = null; refresh(); } else act([{ k: 'rite', r }]); }
   });
   $('info').addEventListener('click', e => { if (e.target.id === 'land') { const c = E.cargoOf(S, E.byId(S, sel)); sel = c.id; refresh(); } });
@@ -357,9 +362,9 @@
   // ---------- The end ----------
   function finish() {
     if (!S.school) store.set('save', null); show('coach', false); const w = S.winner, won = human(w), n = gameNo, seed = S.seed; Sound(won ? 'win' : 'lose');
-    const me = S.P.findIndex((p, i) => human(i)), head = hotseat() ? `${lordName(w)} wins` : won ? 'The bells are yours' : room ? 'Your friend wins' : 'The sea keeps its bells', why = S.how === 'keep' ? `${caller(w)} took the last rival keep in round ${S.round}.` : `${caller(w)} reached ${S.P[w].renown} renown in round ${S.round}.`;
+    const me = S.P.findIndex((p, i) => human(i)), head = hotseat() ? `${lordName(w)} wins` : won ? 'The bells are yours' : room ? 'Your friend wins' : 'The sea keeps its bells', why = S.how === 'keep' ? `${caller(w)} took the last rival keep in round ${S.round}.` : `${caller(w)} reached ${S.P[w].renown} points in round ${S.round}.`;
     const tip = won || hotseat() ? '' : S.P[me].stats.drowned > 2 ? `The tide drowned ${S.P[me].stats.drowned} of your soldiers. Check the clock before you step onto sand.` : 'Bells only count at high tide, so save a fast figure to steal one back in the last round before it.';
-    $('finish').firstElementChild.innerHTML = `<h2>${head}</h2><p>${why} ${tip}</p><table class="num"><thead><tr><th>House</th><th>Renown</th><th>Bells rung</th><th>Slain</th><th>Drowned</th></tr></thead><tbody>${S.P.map((p, i) => `<tr><td><span style="display:inline-block;width:12px;height:12px;background:${View.TEAM[i]};margin-right:8px"></span>${E.HOUSES[p.house].name}${room ? human(i) ? ' (you)' : ' (friend)' : ''}</td><td>${p.renown}</td><td>${p.stats.rung}</td><td>${p.stats.slain}</td><td>${p.stats.drowned}</td></tr>`).join('')}</tbody></table><p id="fnote" role="status"></p><div class="row"><button class="go" data-a="new">New map</button><button data-a="same">Same map again</button><button data-a="title">Title screen</button><button data-a="main">Main page</button></div>`;
+    $('finish').firstElementChild.innerHTML = `<h2>${head}</h2><p>${why} ${tip}</p><table class="num"><thead><tr><th>House</th><th>Points</th><th>Bells rung</th><th>Slain</th><th>Drowned</th></tr></thead><tbody>${S.P.map((p, i) => `<tr><td><span style="display:inline-block;width:12px;height:12px;background:${View.TEAM[i]};margin-right:8px"></span>${E.HOUSES[p.house].name}${room ? human(i) ? ' (you)' : ' (friend)' : ''}</td><td>${p.renown}</td><td>${p.stats.rung}</td><td>${p.stats.slain}</td><td>${p.stats.drowned}</td></tr>`).join('')}</tbody></table><p id="fnote" role="status"></p><div class="row"><button class="go" data-a="new">New map</button><button data-a="same">Same map again</button><button data-a="title">Title screen</button><button data-a="main">Main page</button></div>`;
     setTimeout(() => { if (n === gameNo) { show('finish', true); aside(); $('finish').querySelector('.go').focus(); } }, 1500);
     $('finish').onclick = e => { const a = e.target.dataset.a; if (room && (a === 'new' || a === 'same')) room.again(a === 'same' ? seed : 0); else if (a === 'new') fresh(); else if (a === 'same') fresh(seed); else if (a === 'title') title(); else if (a === 'main') location.assign('../'); };
   }

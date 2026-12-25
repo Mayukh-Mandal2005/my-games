@@ -45,7 +45,7 @@ const School = (() => {
       { say: 'They hit back a little. Now strike with your other soldier. Two together hit harder.', free: 1, ok: S => u(S, 2).act, bad: S => u(S, 2).mvd && !E.targets(S, u(S, 2)).length && 'Too far away. Tap the enemy with the red ring instead.' },
       { say: 'One more. This enemy is weak: the number over them is their health. Finish them off.', set: { units: [[0, 'reeve', RIGHT], [0, 'reeve', LEFT], [1, 'reeve', MID, 3]] }, free: 1, ok: S => !foes(S).length, bad: S => [1, 2].every(i => u(S, i).act || u(S, i).mvd && !E.targets(S, u(S, i)).length) && 'They got away. Tap your soldier, then the red-ringed enemy.' }] },
     { name: 'New soldiers', ui: ['lords', 'muster'], set: { salt: 14, units: [[0, 'reeve', LEFT]] }, steps: [
-      { say: 'You earn salt every turn, and salt buys soldiers. Tap Muster.', el: '#bmuster', ok: (S, x) => x.tray === 'muster' },
+      { say: 'You earn salt every turn, and salt buys soldiers. Tap Buy.', el: '#bmuster', ok: (S, x) => x.tray === 'muster' },
       { say: 'Reeves are cheap and tough. Tap to buy one.', el: '#tray [data-t=reeve]', ok: S => S.units.length === 2 },
       { say: 'They appear at your keep and can move next turn. Now tap Village and buy one there too.', free: 1, use: ['muster'], ok: S => S.units.length === 3 }] },
   ];
