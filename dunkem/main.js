@@ -154,7 +154,7 @@
     if (shown === 'game') {
       $('scores').replaceChildren(...on.map(p => el('li', { className: mark(p), title: p.name, 'aria-label': `${p.name}, ${p.pts} points` }, DK.face(p.k, 32), String(p.pts)))); hole = null;
       $('round').textContent = `Round ${s.round} of ${s.cfg.rounds}`;
-      if (s.ph === 'done' && old?.ph !== 'done') { const w = player(s.win); if (w) sound.play(ours(s.win) ? 'win' : 'lose'); say(!w ? 'Everybody sank' : s.win === me && !mate ? 'You win!' : `${w.name} wins!`, w ? '3 points for staying dry' : 'No points for anyone'); }
+      if (s.ph === 'done' && old?.ph !== 'done') { const w = player(s.win); if (w) sound.play(ours(s.win) ? 'win' : 'lose'); say(!w ? 'Everybody sank' : s.win === me && !mate ? 'You win!' : `${w.name} wins!`, w ? `${s.round === s.cfg.rounds ? 5 : 3} points for staying dry` : 'No points for anyone'); }
     } else if (shown === 'lobby') {
       $('codeBig').textContent = code || '';
       $('roomTitle').hidden = solo && !mate; $('roomTitle').textContent = mate ? 'Two on one screen' : 'Invite your friends'; $('codeBig').hidden = $('inviteText').hidden = $('inviteRow').hidden = solo; $('pair').hidden = !mate; if (mate) showPair(); $('share').hidden = !navigator.share;
@@ -206,22 +206,24 @@
   function events(w) {
     for (const [n, kind, a, b] of w.ev) {
       if (n <= seenEv) continue; seenEv = n; const c = w.cars.find(c => c.id === a); if (!c) continue;
-      if (kind === 'out') { view.splash(c.x, c.y); if (loud()) { sound.play('splash'); if (!DK.free(w)) { feed(b ? `${nameOf(b)} dunked ${a === me ? 'you' : nameOf(a)}` : `${nameOf(a)} fell in`); if (mate) continue; if (a === me) say('Dunked!', touch ? 'Float around the cup. Tap Flick to throw sugar at them.' : 'Float around the cup. Press Space to flick sugar at them.'); if (b === me) say('Dunk! +1', ''); if (a === me || b === me) sayTill = w.t + 110; } } }
+      if (kind === 'out') { view.splash(c.x, c.y); if (loud()) { sound.play('splash'); if (!DK.free(w)) { feed(b ? `${nameOf(b)} dunked ${a === me ? 'you' : nameOf(a)}` : `${nameOf(a)} fell in`); if (mate) continue; if (a === me) say('Dunked!', touch ? 'Float around the cup. Tap Flick to throw sugar at them.' : 'Float around the cup. Press Space to flick sugar at them.'); if (b === me) say(a === crowned ? 'Crown dunked! +2' : 'Dunk! +1', ''); if (a === me || b === me) sayTill = w.t + 110; } } }
       if (kind === 'get') { view.word(c.x, c.y, DK.ITEMS[b] || '', 1); if (b === 'blast') { view.burst(c.x, c.y, 34, ['#ff7a00', '#ffe45e', '#fff'], 420, 9); view.rings.push({ x: c.x, y: c.y, l: 1 }); if (!view.calm) view.shake = 10; if (loud()) sound.play('blast'); } else if (loud() && ours(a)) sound.play('get'); }
       if (kind === 'save') { view.word(c.x, c.y, 'Boing!', 1.1); if (loud()) sound.play('save'); }
     }
   }
-  let sayTill = 0, count = 0, drove = false;
+  let sayTill = 0, count = 0, drove = false, crowned = 0; // crowned: who began this round with the crown
   function narrate(w) {
-    if (shown !== 'game') { if (saidAt) say(''); $('hint').classList.remove('on'); count = 0; return; }
+    if (shown !== 'game') { if (saidAt) say(''); for (const h of ['hint', 'pad']) $(h).classList.remove('on'); count = 0; return; }
     if (w.ph === 'ready') {
-      const left = Math.ceil((w.end - w.t) / 50); if (left !== count) { count = left; if (left <= 3) sound.play('count'); } const [t, sub] = DK.TWISTS[w.tw] || DK.TWISTS.plain; say(t, sub); sayTill = 0; if (info?.round === 1 && !mate) $('hint').classList.add('on');
+      const left = Math.ceil((w.end - w.t) / 50); if (left !== count) { count = left; if (left <= 3) sound.play('count'); } const [t, sub] = DK.TWISTS[w.tw] || DK.TWISTS.plain; crowned = info?.crown || 0;
+      say(t, info?.round === info?.cfg.rounds ? `Last round. The winner gets 5 points. ${sub}` : crowned && !DK.free(w) ? (ours(crowned) && !mate ? 'You wear the crown now. They all want you out.' : `${nameOf(crowned)} wears the crown. Dunk them for 2 points.`) : sub);
+      sayTill = 0; if (info?.round === 1 && !mate) $(touch ? 'pad' : 'hint').classList.add('on');
     } else if (w.ph === 'play') {
       if (count) { count = 0; sound.play('go'); say('Go!'); sayTill = w.t + 45; } if (w.t > sayTill && saidAt) say('');
-      if (ctl.x || ctl.y) drove ||= w.t; if (drove && w.t - drove > 90 || info?.round > 1) $('hint').classList.remove('on');
+      if (ctl.x || ctl.y) drove ||= w.t; if (drove && w.t - drove > (touch ? 10 : 90) || info?.round > 1) for (const h of ['hint', 'pad']) $(h).classList.remove('on');
     }
   }
-  $('hint').append(el('span', {}, touch ? 'Drag anywhere to drive. Tap Ram to charge.' : 'Arrow keys or WASD to drive. Space to ram.'));
+  $('hint').append(el('span', {}, 'Arrow keys or WASD to drive. Space to ram.'));
 
   // ---------------- the frame loop ----------------
   let lastT = performance.now();
@@ -230,7 +232,7 @@
     let w, a = 1;
     if (game) { runWorld(); if (!game) return; w = game.w; a = Math.min(1, carry); } else if (guest) { guest.input = { x: ctl.x, y: ctl.y, r: ctl.r }; tellHost(now); guest.advance(now, fx); guest.ease(dt); w = guest.w; a = guest.a; }
     if (!w) return; if (seenEv >= 0) events(w); if (me) narrate(w); if (mate) tips(w);
-    view.draw(w, a, guest?.err, { hole: findHole(), rings: mate ? { [me]: ['#ffe45e', '#ffe45e'], [mate]: ['#8be9ff', '#8be9ff'] } : { [me]: ['#fff', '#ffe45e'] }, names: me ? names : null, sound: q => loud() && sound.play(q) }, dt);
+    view.draw(w, a, guest?.err, { hole: findHole(), rings: mate ? { [me]: ['#ffe45e', '#ffe45e'], [mate]: ['#8be9ff', '#8be9ff'] } : { [me]: ['#fff', '#ffe45e'] }, names: me ? names : null, crown: shown === 'game' ? info?.crown : 0, sound: q => loud() && sound.play(q) }, dt);
     if (touch) [me, mate].forEach((id, i) => { // each ram button fills up again, and turns into Flick once you are out
       const c = id && w.cars.find(c => c.id === id), b = hands.all[i].ram; if (!c) return;
       const f = c.cd ? Math.round(100 - c.cd / 1.3) + '%' : '100%', t = c.out && !DK.free(w) ? 'Flick' : 'Ram';
@@ -257,7 +259,9 @@
   addEventListener('hashchange', () => { const c = tidy(location.hash.slice(1)); if (c.length === 5 && c !== code) { if (me) quit(); invited(c); } });
 
   $('leave').onclick = () => quit(); $('start').onclick = $('again').onclick = () => { sound.unlock(); document.activeElement?.blur(); toHost({ t: 'start' }); }; $('toLobby').onclick = () => toHost({ t: 'lobby' }); $('addBot').onclick = () => toHost({ t: 'bot' });
-  const muted = () => { $('mute').textContent = sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', sound.off); }; $('mute').onclick = () => { sound.unlock(); sound.toggle(); muted(); }; muted();
+  const muted = () => {
+    $('mute').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path d="${sound.off ? 'M16 9.500l5 5M21 9.500l-5 5' : 'M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11'}"/></svg>`;
+    $('mute').title = sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', $('mute').title); $('mute').setAttribute('aria-pressed', sound.off); }; $('mute').onclick = () => { sound.unlock(); sound.toggle(); muted(); }; muted();
   const link = () => (DK.config.shareBase || location.href.split('#')[0]) + '#' + code;
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; } setTimeout(() => { $('copy').textContent = 'Copy the link'; }, 2500); };
   $('share').onclick = () => navigator.share({ title: 'Dunkem', text: 'Come and get dunked in my chai', url: link() }).catch(() => {});

@@ -99,7 +99,7 @@ var DK = globalThis.DK || (globalThis.DK = {});
     rim(g, R, n = 240) { g.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * TAU, r = R + 7 * abs(sin(a * 22)); g.lineTo(cos(a) * r, sin(a) * r); } }
     // The biscuit as it is now, with its bites and its thickness. Rebuilt only when it changes.
     biscuit(w) {
-      const gone = w.bites.filter(b => w.t >= b.t), key = [w.R0, round(w.R / 2.5), gone.length, round(this.s * 12), this.d, DK.fontReady].join(); if (key === this.key) return this.bis; this.key = key;
+      const gone = w.bites.filter(b => w.t >= b.t), key = [w.R0, round(w.R / 2.5), gone.length, round(this.s * 12), this.q, this.d, DK.fontReady].join(); if (key === this.key) return this.bis; this.key = key;
       const tex = this.tex?.R0 === w.R0 && this.tex.f === DK.fontReady ? this.tex : Object.assign(this.texture(w.R0), { f: DK.fontReady }), ext = w.R + 16, p = min(1000 / ext / 2, this.s * this.d), S = Math.ceil(ext * 2 * p); if (S < 8) return this.bis = null;
       const a = this.ca ||= canvas(8), b = this.cb ||= canvas(8), c = this.cc ||= canvas(8); a.width = a.height = b.width = b.height = S; c.width = S; c.height = Math.ceil(S * this.q + 40 * p);
       const g = a.getContext('2d'); g.translate(S / 2, S / 2); g.scale(p, p); this.rim(g, w.R); g.save(); g.clip(); g.drawImage(tex.c, -tex.c.width / 2 / tex.p, -tex.c.height / 2 / tex.p, tex.c.width / tex.p, tex.c.height / tex.p); g.restore();
@@ -125,7 +125,8 @@ var DK = globalThis.DK || (globalThis.DK = {});
     // ---- one frame ----
     draw(w, a, err, o, dt) {
       const g = this.g, d = this.d; this.t += dt;
-      const hole = o.hole, view = max(255, w.R + 108), want = min(hole.w / 2 / view, hole.h / 2 / view / this.q / 1.04), k = this.s ? 1 - Math.exp(-dt * 5) : 1;
+      const hole = o.hole, tall = hole.h > hole.w * 1.05, view = max(255, w.R + (tall ? 88 : 108)); this.q = tall ? 1 : .88; // an upright screen looks straight down, which fills more of it
+      const want = min(hole.w / 2 / view, hole.h / 2 / view / this.q / 1.04), k = this.s ? 1 - Math.exp(-dt * 5) : 1;
       this.s += (want - this.s) * k; this.cx += (hole.x + hole.w / 2 - this.cx) * k; this.cy += (hole.y + hole.h / 2 + 8 * want - this.cy) * k; if (abs(want - this.s) < .0005) this.s = want;
       this.shake *= Math.exp(-dt * 9); const tilt = w.tw === 'tilt' && !DK.free(w) && w.ph !== 'ready' ? DK.tiltAt(w) : [0, 0]; this.lean = this.lean || [0, 0]; this.lean = this.lean.map((v, i) => v + (tilt[i] - v) * min(1, dt * 6));
       this.ox = this.cx + (random() - .5) * this.shake + this.lean[0] * 26 * this.s; this.oy = this.cy + (random() - .5) * this.shake + this.lean[1] * 26 * this.s;
@@ -167,6 +168,9 @@ var DK = globalThis.DK || (globalThis.DK = {});
       if (w.tw === 'spoon' && !DK.free(w)) this.spoon(w, a, flat, g);
 
       this.bits = this.bits.filter(b => (b.l -= dt * 1.5) > 0); for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vz -= 760 * dt; if (b.z < 0) { b.z = 0; b.vx *= .8; b.vy *= .8; } const [X, Y] = this.at(b.x, b.y, b.z), r = b.r * s * min(1, b.l * 2); g.setTransform(d, 0, 0, d, X * d, Y * d); g.fillStyle = b.c; g.fillRect(-r, -r, r * 2, r * 2); }
+
+      // whoever is ahead wears a crown: dunking them counts double
+      const king = o.crown && cars.find(v => v.c.id === o.crown && !v.c.out); if (king) { up(king.x - cos(king.a) * 7, king.y - sin(king.a) * 7, 64 * (king.f || 1) + sin(this.t * 5) * 3, 1.15); g.lineJoin = 'round'; g.beginPath(); for (const [x, y] of [[-15, 0], [-18, -18], [-8, -10], [0, -22], [8, -10], [18, -18], [15, 0]]) g.lineTo(x, y); g.closePath(); both(g, '#ffd21f', 3); for (const x of [-7, 0, 7]) { oval(g, x, -5, 2); g.fillStyle = '#e3262b'; g.fill(); } }
 
       // names, then comic words
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';

@@ -5,7 +5,7 @@ var DK = globalThis.DK || (globalThis.DK = {});
   const clean = s => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 12) || '';
   DK.Game = class {
     // send(id, message) reaches one player. The host sends pack(world) to everyone itself.
-    constructor(send) { this.send = send; this.w = DK.newWorld(); this.players = []; this.cfg = { rounds: 5 }; this.host = 0; this.round = 0; this.v = 1; this.last = 0; this.win = 0; this.bag = []; this.dirty = true; this.minds = {}; this.stepOn = null; }
+    constructor(send) { this.send = send; this.w = DK.newWorld(); this.players = []; this.cfg = { rounds: 5 }; this.host = 0; this.round = 0; this.v = 1; this.last = 0; this.win = 0; this.crown = 0; this.bag = []; this.dirty = true; this.minds = {}; this.stepOn = null; }
     get(id) { return this.players.find(p => p.id === id); }
     car(id) { return this.w.cars.find(c => c.id === id); }
 
@@ -38,6 +38,7 @@ var DK = globalThis.DK || (globalThis.DK = {});
     next() {
       this.resume = 0; this.players = this.players.filter(p => p.on);
       const w = this.w, n = this.players.length; this.round++; this.win = 0;
+      const top = Math.max(...this.players.map(p => p.pts)), lead = this.players.filter(p => p.pts === top); this.crown = top > 0 && lead.length === 1 && n > 2 ? lead[0].id : 0; // whoever is ahead wears the crown
       if (!this.bag.length) this.bag = Object.keys(DK.TWISTS).filter(k => k !== 'plain').sort(() => random() - .5);
       const R0 = 265 + 22 * Math.max(3, n);
       Object.assign(w, { ph: 'ready', end: w.t + (this.round === 1 ? 230 : 170), age: 0, fast: 0, R0, R: R0, tw: this.round === 1 ? 'plain' : this.bag.pop(), dir: random() < .5 ? -1 : 1, bites: [], items: [], pud: [], cubes: [] });
@@ -46,7 +47,8 @@ var DK = globalThis.DK || (globalThis.DK = {});
       if (w.tw === 'butter') for (let i = 0; i < 9; i++) { const a = random() * 7, r = Math.sqrt(random()) * R0 * .85; w.pud.push({ x: round(cos(a) * r), y: round(sin(a) * r), r: 58 + round(random() * 34), till: w.t + 1e5 }); }
       this.nextBite = 430; this.nextItem = w.tw === 'sugar' ? 30 : 150; this.dirty = true;
     }
-    lobby() { Object.assign(this.w, { ph: 'lobby', R0: 400, R: 400, tw: 'plain', bites: [], items: [], pud: [], cubes: [], fast: 0 }); this.round = 0; this.freed(); }
+    prize() { return this.round === this.cfg.rounds ? 5 : 3; } // the last round is worth more, so nobody is out of it
+    lobby() { this.crown = 0; Object.assign(this.w, { ph: 'lobby', R0: 400, R: 400, tw: 'plain', bites: [], items: [], pud: [], cubes: [], fast: 0 }); this.round = 0; this.freed(); }
     freed() { for (const p of this.players) if (p.on && !this.car(p.id)) this.enter(p); for (const c of this.w.cars) if (c.out) DK.land(this.w, c); this.dirty = true; }
     tick() {
       const w = this.w;
@@ -54,7 +56,7 @@ var DK = globalThis.DK || (globalThis.DK = {});
       for (const p of this.players) if (p.bot && p.on) { const c = this.car(p.id); if (c) DK.think(w, c, this.minds[p.id] ||= {}, this.round < 2, spare); }
       const from = w.n, was = w.ph; DK.step(w, true, this.stepOn);
       if (w.ph !== was) this.dirty = true;
-      if (!DK.free(w)) for (const [n, k, a, b] of w.ev) if (n >= from && k === 'out' && b && this.get(b)) { this.get(b).pts++; this.get(b).dunks++; this.dirty = true; }
+      if (!DK.free(w)) for (const [n, k, a, b] of w.ev) if (n >= from && k === 'out' && b && this.get(b)) { const p = this.get(b); p.pts += a === this.crown ? 2 : 1; p.dunks++; if (a === this.crown) this.crown = 0; this.dirty = true; }
       if (this.resume && w.t > this.resume) this.players.filter(p => p.on).length > 1 ? this.next() : this.lobby();
       if (w.ph === 'play') this.play(w);
       else if (w.ph === 'done' && w.t >= w.end) {
@@ -68,7 +70,7 @@ var DK = globalThis.DK || (globalThis.DK = {});
     play(w) {
       const live = w.cars.filter(c => !c.out);
       if (live.length < 2) {
-        const p = live[0] && this.get(live[0].id); this.win = p ? p.id : 0; if (p) { p.pts += 3; p.wins++; }
+        const p = live[0] && this.get(live[0].id); this.win = p ? p.id : 0; if (p) { p.pts += this.prize(); p.wins++; }
         w.ph = 'done'; w.end = w.t + 190; w.fast = 0; this.dirty = true; return;
       }
       w.fast = live.some(c => !this.get(c.id)?.bot) ? 0 : 1; // only computers left: hurry up
@@ -98,7 +100,7 @@ var DK = globalThis.DK || (globalThis.DK = {});
       if (m.t === 'kick' && m.id !== this.host) { const p = this.get(m.id); if (p) { this.onkick?.(p); this.drop(p.id); } }
     }
     paint(p, k) { p.k = k; const c = this.car(p.id); if (c) c.k = k; }
-    view() { return { v: this.v, host: this.host, cfg: this.cfg, ph: this.w.ph, round: this.round, win: this.win, soon: !!this.resume, players: this.players.map(({ id, name, k, bot, on, pts, dunks, wins }) => ({ id, name, k, bot, on, pts, dunks, wins })) }; }
+    view() { return { v: this.v, host: this.host, cfg: this.cfg, ph: this.w.ph, round: this.round, win: this.win, crown: this.crown, soon: !!this.resume, players: this.players.map(({ id, name, k, bot, on, pts, dunks, wins }) => ({ id, name, k, bot, on, pts, dunks, wins })) }; }
     flush() { this.dirty = false; this.v++; const s = this.view(); for (const p of this.players) if (p.on && !p.bot) this.send(p.id, { t: 'v', s }); }
   };
 }
