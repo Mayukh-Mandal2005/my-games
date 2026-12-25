@@ -274,7 +274,7 @@
       m.append(el('span', { className: 'long' }, s.mask.split(/[^\p{L}\p{N}_]+/u).filter(Boolean).map(t => t.length).join(' ')));
       w.append(m);
     } else if (s.hid) w.append('Hidden word');
-    const sub = s.ph === 'draw' ? (mine ? s.run ? 'Get the computer to say it' : 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : s.du && s.ph !== 'reveal' ? DJ.TWISTS[s.du.tw].name : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : s.ph === 'vote' && fk.inIt ? 'Who was faking? Vote under the drawing' : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
+    const sub = s.ph === 'draw' ? (mine ? s.run ? 'Get the computer to say it' : 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : s.du && s.ph !== 'reveal' ? DJ.TWISTS[s.du.tw].name : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : s.ph === 'vote' && fk.inIt ? 'Who was faking?' : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
     const done = s.ph === 'reveal' && !s.du; $('bar').classList.toggle('done', done); if (done) w.append(el('small', {}, outcome(s))); else if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
     worth();
 
@@ -282,7 +282,7 @@
     c.className = [canDraw() && 'mine', s.ph === 'duel' && !handed && s.du.tw === 'blind' && 'ghost', s.ph === 'draw' && mine && ['flip', 'ghost', 'quake'].includes(pk) && pk].filter(Boolean).join(' ');
     if (fresh || old.turn !== s.turn || s.ph === 'reveal') cover(mine, art); else if (s.ph === 'judge') hangWall();
     deck(mine, art); pack(); if (fresh) $('chat').scrollTop = 1e6;
-    app.classList.toggle('drawing', canDraw()); $('game').classList.toggle('crowded', s.ph === 'vote' && s.fk.order.length > 5); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
+    app.classList.toggle('drawing', canDraw()); $('game').classList.toggle('crowded', s.ph === 'vote' && s.fk.order.length > 5); $('game').style.setProperty('--row', s.ph === 'vote' ? 116 + 50 * Math.ceil((s.fk.order.length - 1) / 4) + 'px' : '166px'); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
   }
 
   // Something to read while somebody else picks a word. It teaches the parts of the game that nothing else explains.
@@ -336,7 +336,7 @@
         const c = el('canvas', { width: 480, height: 360 }); scratch.set(log); c.getContext('2d').drawImage(scratch.el, 0, 0, 480, 360);
         const who = open && player(du.who[i]), v = open && du.votes[i];
         return el('button', { type: 'button', className: open && top && v === top ? 'top' : '', disabled: open || i === du.mine, 'aria-label': i === du.mine ? 'Your drawing' : `Drawing ${i + 1}`, onclick: () => toHost({ t: 'fav', i }) }, c,
-          open ? el('span', {}, who ? pic(who) : null, el('b', {}, who?.id === me ? 'You' : who?.name || 'Someone'), `${v} vote${v === 1 ? '' : 's'}`) : i === du.mine ? el('span', {}, el('b', {}, 'Yours')) : null);
+          open ? el('span', {}, who ? pic(who) : null, el('b', {}, who?.id === me ? 'You' : who?.name || 'Someone'), el('i', {}, v, el('span', {}, ` vote${v === 1 ? '' : 's'}`))) : i === du.mine ? el('span', {}, el('b', {}, 'Yours')) : null);
       }));
       box.style.setProperty('--n', n < 5 ? 2 : n < 10 ? 3 : 4); o.replaceChildren(box);
     }
@@ -359,7 +359,7 @@
       if (tw === 'fat') all.pop(); if (tw === 'line') all[2].replaceChildren(all[2].firstChild);
       d.append(...all);
     } else if (s.ph === 'duel' || s.ph === 'gather') { const late = s.players.filter(p => p.on && !p.in && p.id !== me).map(p => p.name); say(late.length ? `Handed in. Still drawing: ${late.join(', ')}` : 'Handed in.');
-    } else if (s.ph === 'judge') say(s.du.my == null ? 'Tap your favourite. Nobody sees who drew what until the end.' : 'Vote counted. You can still change it.');
+    } else if (s.ph === 'judge') say(s.du.my == null ? 'Tap your favourite. The names come at the end.' : 'Vote counted. You can still change it.');
     else if (s.ph === 'ready') say(s.run ? '' : 'Get your pen ready.');
     else if (s.ph === 'reveal' && s.du) { const v = s.du.votes, top = Math.max(...v), won = s.du.who.filter((_, i) => top && v[i] === top); say(!won.length ? 'Nobody voted, so nobody wins.' : won.length > 1 ? `${won.sort((a, b) => (b === me) - (a === me)).map(nameOf).join(' and ')} share the win.` : `${nameOf(won[0])} win${won[0] === me ? '' : 's'} the draw-off!`);
     } else if (s.ph === 'draw' && !s.cfg.pranks) cheers(d);
@@ -371,7 +371,7 @@
     } else if (s.ph === 'stroke') {
       say(mine ? (sent === s.fk.step ? 'Nice line.' : 'Your turn. Draw one line, then lift.') : `${art?.name || 'Someone'} is adding a line (${s.fk.step + 1} of ${s.fk.steps})`);
     } else if (s.ph === 'vote') {
-      say(s.fk.inIt ? 'Who was faking?' : 'The artists are voting.');
+      say(s.fk.inIt ? 'Tap the one you suspect.' : 'The artists are voting.');
       if (s.fk.inIt) d.append(...s.fk.order.filter(id => id !== me && player(id)).map(id => press(el('button', { type: 'button', className: 'vote', onclick: () => toHost({ t: 'vote', who: id }) }, pic(player(id)), player(id).name, el('i', { style: `background:${DJ.COLORS[20 + player(id).slot]}` })), s.fk.my === id)));
     } else if (s.ph === 'steal') say(s.fk.who === me ? '' : `It was ${nameOf(s.fk.who)}! They get one chance to name the word.`);
     else if (s.ph === 'reveal') {

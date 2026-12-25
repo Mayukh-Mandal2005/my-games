@@ -148,6 +148,7 @@ html[data-at=game] body { --mat: #343b3a; --deep: #262c2b; background: var(--mat
 .sheets button { background: #fff; padding: 0; min-height: 0; position: relative; overflow: hidden; display: grid; place-items: center; opacity: 1; } .sheets canvas { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
 .sheets [aria-pressed=true], .sheets .top { box-shadow: 0 0 0 5px var(--tape); } @media (hover: hover) { .sheets button:not(:disabled):hover { box-shadow: 0 0 0 4px var(--biro); } .sheets button[aria-pressed=true]:hover { box-shadow: 0 0 0 5px var(--tape); } }
 .sheets span { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 6px; max-width: 100%; background: #fffe; padding: 3px 9px; border-radius: 0 8px 0 0; font-size: 14px; } .sheets .top span { background: var(--tape); } .sheets span .pic { width: 24px; height: 24px; flex: none; } .sheets b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheets i { font-style: normal; white-space: nowrap; } .sheets i span { all: unset; } .sheets:has(button:nth-child(10)) i span { display: none; }
 .handIn { min-height: 40px; padding: 4px 14px; }
 
 /* End */
@@ -218,10 +219,11 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
    Everything under the board fits on one row, so nothing is ever cut off at the bottom. */
 @media (min-width: 981px) and (min-height: 521px) {
   body:not(.kb) #app[data-screen=game] { height: max(var(--vh), 480px); min-height: 0; overflow: hidden; }
-  #game { --row: 166px; --board: max(420px, min(100vw - 460px, (var(--vh) - var(--row)) * 4 / 3)); } #game.crowded { --row: 216px; }
+  #game { --board: max(420px, min(100vw - 460px, (var(--vh) - var(--row)) * 4 / 3)); }
   body:not(.kb) #game { grid-template-columns: minmax(170px, 1fr) var(--board) minmax(230px, 1.35fr); } body:not(.kb) #stage { --board: 100%; position: relative; }
   #players b { font-size: 17px; } #players em { white-space: nowrap; } #players { max-height: calc(var(--vh) - 52px); overflow-y: auto; }
-  #deck { flex-wrap: nowrap; } .crowded #deck { flex-wrap: wrap; } #deck > p { width: auto; } .prank { flex: 0 1 auto; max-width: none; white-space: nowrap; padding-inline: 8px; } .under { width: auto; margin: 0; } .under p { max-width: none; white-space: nowrap; font-size: 14px; } .under b { display: block; } #deck:has(.vote) > p { display: none; }
+  #players:has([data-id]:nth-child(10)) button { min-height: 44px; padding-block: 3px 1px; } #players:has([data-id]:nth-child(10)) .pic { width: 32px; height: 32px; }
+  #deck { flex-wrap: nowrap; } .crowded #deck { flex-wrap: wrap; } .crowded .vote { width: calc(25% - 8px); font-size: 13px; padding: 3px 6px 2px; gap: 4px; justify-content: center; } .crowded .vote .pic { width: 24px; height: 24px; flex: none; } #deck > p { width: auto; } .prank { flex: 0 1 auto; max-width: none; white-space: nowrap; padding-inline: 8px; } .under { width: auto; margin: 0; } .under p { max-width: none; white-space: nowrap; font-size: 14px; } .under b { display: block; } #deck:has(.vote) > p { display: none; }
   #deck .cheers { position: absolute; top: 60px; right: 10px; } #deck .cheers button { background: #eaf1eed9; } #flash { z-index: 1; }
 }
 @media (min-width: 981px) and (max-width: 1190px) and (min-height: 521px), (min-width: 981px) and (min-height: 521px) and (max-height: 760px) { /* a narrow board: the prank's name goes under its picture */
