@@ -91,7 +91,8 @@ var PU = globalThis.PU || (globalThis.PU = {});
     resize() {
       const d = Math.min(2, devicePixelRatio || 1); this.w = innerWidth; this.h = innerHeight; this.d = d;
       this.canvas.width = this.w * d; this.canvas.height = this.h * d;
-      this.scale = Math.max(12, Math.floor(Math.min(this.w / (W - .6), this.h / 13.5) * d)); painted.clear(); sprites.clear();
+      const short = this.h < 480 && this.w > this.h; // a phone on its side: closer, with a thumb's width free on both sides
+      this.scale = Math.max(12, Math.floor((short ? Math.min((this.w - 230) / (W - 1), this.h / 10.5) : Math.min(this.w / (W - .6), this.h / 13.5)) * d)); painted.clear(); sprites.clear();
     }
     burst(x, y, look, n = 14) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, v = 2 + Math.random() * 6; this.bits.push({ x, y: y + .4, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 3, t: .5 + Math.random() * .4, r: .05 + Math.random() * .09, look }); } }
 
@@ -99,8 +100,8 @@ var PU = globalThis.PU || (globalThis.PU = {});
     draw(s, dt) {
       const { g, d } = this, { tower } = s, k = this.scale, vw = this.w * d, vh = this.h * d, tall = vh / k;
       // where to look
-      const anchor = s.touch && !s.home ? .5 : .44, low = s.touch && !s.home ? -Math.min(8, 190 * d / k) : -1.2;
-      const goal = Math.max(low + tall * anchor, s.focus + .6);
+      const pads = s.touch && !s.home && this.h > this.w * .8, low = pads ? -(this.w > 700 ? 170 : 122) * d / k : -1.2; // room for the thumbs
+      const anchor = pads ? .5 : .44, goal = Math.max(low + tall * anchor, s.focus + .6);
       this.camera += (goal - this.camera) * (1 - Math.exp(-dt * (s.home ? 2 : 7)));
       const right = s.home && this.w > 860 ? .17 : 0; this.shift += (right - this.shift) * (1 - Math.exp(-dt * 6));
       this.shake = Math.max(0, this.shake - dt * 2.4); const sh = s.calm ? 0 : this.shake * this.shake * 14 * d;
@@ -110,7 +111,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
       const date = new Date(), [skyTop, skyLow, inside] = skyAt(date.getHours() + date.getMinutes() / 60);
       const sky = g.createLinearGradient(0, 0, 0, vh); sky.addColorStop(0, skyTop); sky.addColorStop(1, skyLow); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = sky; g.fillRect(0, 0, vw, vh);
       this.clouds(vw, vh, s.time);
-      if (bottom < 0) { g.fillStyle = '#fbfbff'; g.fillRect(0, Y(0), vw, vh); g.fillStyle = '#d5d8ee'; g.fillRect(0, Y(0), vw, k * .2); }
+      if (bottom < 0) { g.fillStyle = skyLow; g.fillRect(0, Y(0), vw, vh); g.fillStyle = '#1b123066'; g.fillRect(0, Y(0), vw, vh); g.fillStyle = '#ffffff30'; g.fillRect(0, Y(0), vw, k * .22); }
 
       const r0 = level.roomAt(tower, bottom), r1 = level.roomAt(tower, topY);
       g.fillStyle = inside; g.fillRect(X(.5), Y(Math.min(tower.height, topY + 1)), (W - 1) * k, (Math.min(tower.height, topY + 1) - Math.max(0, bottom - 1)) * k);

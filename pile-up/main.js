@@ -51,7 +51,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
   const left = () => { const m = Math.max(0, Math.ceil((level.endOf(day) / 1000 - clock()) / 60)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
   function news() {
     if (!tower) return;
-    $('facts').textContent = `Tower ${day}, camp ${open() + 1} of ${tower.rooms.length}, ${many(deaths, 'death')}`;
+    $('facts').textContent = `Room ${open() + 1} of ${tower.rooms.length}, ${many(deaths, 'death')}`;
     const s = [];
     if (mode === 'alone') s.push('The shared tower can’t be reached right now, so you are climbing alone on this device.');
     s.push(deaths ? `Tower ${day} has seen ${many(deaths, 'death')}.` : `Tower ${day} is empty. Someone has to go first.`);
@@ -81,7 +81,10 @@ var PU = globalThis.PU || (globalThis.PU = {});
   };
   $('leave').onclick = () => { me = null; show('home'); news(); };
   $('again').onclick = () => { show('game'); spawn(); };
-  $('mute').onclick = () => { sound.unlock(); label(sound.toggle()); }; const label = off => { $('mute').textContent = off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', off); }; label(sound.off);
+  $('mute').onclick = () => { sound.unlock(); label(sound.toggle()); }; const label = off => {
+    $('mute').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path d="${off ? 'M16 9.500l5 5M21 9.500l-5 5' : 'M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11'}"/></svg>`;
+    $('mute').title = off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', $('mute').title); $('mute').setAttribute('aria-pressed', off);
+  }; label(sound.off);
 
   function die(cause) {
     const at = { x: me.x, y: me.y }, spot = sim.lay(tower, piles, at, cause);
