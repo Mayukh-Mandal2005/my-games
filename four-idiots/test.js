@@ -83,4 +83,8 @@ for (const [lag, jitter] of [[25, 5], [60, 20], [120, 40]]) {
   const w = FI.newWorld(); FI.startJob(w, 1, 1, 'goal'); w.ph = 'play'; w.t0 = w.t; w.nx = 1e9; w.s.x = -120; for (let i = 0; i < 260; i++) FI.step(w, true);
   assert(w.s.x - w.b[0] > 24 && w.s.x - w.b[0] < 118, 'a dead ball is replaced');
 }
+{ // Computer players and the pointing finger forget the last job when a new one starts, whatever they were doing.
+  for (const a of FI.JOBS) for (const b of FI.JOBS) { const w = FI.newWorld(), minds = [{}, {}, {}, {}]; for (const id of [a.id, b.id]) { FI.startJob(w, 1, 1, id); w.ph = 'play'; w.t0 = w.t; for (let i = 0; i < 150; i++) { for (const l of [0, 1, 2, 3]) FI.think(w, l, minds[l]); FI.step(w, true); } } }
+  const w = FI.newWorld(); FI.startJob(w, 1, 1, 'chai'); w.b[12] = NaN; FI.step(w, true); for (let i = 0; i < 60; i++) FI.step(w, true); assert(w.b.every(Number.isFinite) && w.s.cups.every(c => Number.isFinite(c.x)), 'he comes back');
+}
 console.log('all good');

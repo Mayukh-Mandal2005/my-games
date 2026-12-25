@@ -14,7 +14,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
 
   // On an upright screen the width decides how big he can be, so there each job shows only what he can reach. And how much
   // to show beside a form, where only he matters.
-  const SLIM = { climb: 370, dance: 345, bite: 452, puri: 432, lobby: 330, road: 385, chai: 400, alarm: 385, goal: 545, ball: 398, bus: 372, pot: 395 }, CLOSE = [330, 330];
+  const SLIM = { climb: 370, dance: 345, bite: 452, puri: 432, lobby: 330, road: 425, chai: 400, alarm: 385, goal: 545, ball: 398, bus: 372, pot: 395 }, CLOSE = [330, 330];
 
   FI.View = class {
     constructor(cv, over) { this.cv = over; this.g = over.getContext('2d'); this.stage = new FI.Stage(cv); this.cam = null; this.bits = []; this.props = []; this.words = []; this.pet = 0; this.punch = 0; this.print = null; this.talk = null; this.says = []; this.shake = 0; this.time = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.resize(); }
@@ -34,20 +34,26 @@ var FI = globalThis.FI || (globalThis.FI = {});
     // ---- one frame ----
     draw(w, prev, a, err, o, dt) {
       const g = this.g, b = w.b.map((v, i) => i % 4 < 2 ? (prev ? prev[i] + (v - prev[i]) * a : v) + (err?.[i] || 0) : v), q = w.q; this.time += dt;
-      if (!w.limp) { const up = sin(this.time * 2.6) * 1.6; b[5] -= up; b[9] -= up * 1.7; } /* he breathes */ this.b = b; this.w = w; this.o = o; this.aim(w, b, o.hole, dt);
+      if (!w.limp) { const up = sin(this.time * 2.6) * 1.6; b[5] -= up; b[9] -= up * 1.7; } /* he breathes */ this.react(w, b, dt); this.b = b; this.w = w; this.o = o; this.aim(w, b, o.hole, dt);
       if (q?.k === 'quake') this.shake = max(this.shake, w.t < q.t + 80 ? 3 : 13); if (w.job === 'bus' && !w.limp) this.shake = max(this.shake, 1.2);
       const c = this.cam, j = this.shake > .3 && !this.calm ? this.shake : 0; this.shake *= Math.exp(-7 * dt); if (this.punch > .002) this.punch *= Math.exp(-5 * dt); else this.punch = 0;
       const k = 1 + (this.calm ? 0 : this.punch), s = c.s * k, x = b[0] + (c.x - b[0]) / k, y = b[1] + (c.y - b[1]) / k, ox = c.ox + (random() - .5) * j, oy = c.oy + (random() - .5) * j, l = x - ox / s, t = y - oy / s; this.see = { l, t, r: l + this.W / s, b: t + this.H / s, w: this.W / s, h: this.H / s };
       if (this.pet > 0) { this.stage.petAt = this.pet; this.pet = 0; } this.stage.man.printed = this.print; this.things(w, b, dt); this.stage.draw(w, b, o, dt, this.time, this.see, x, y); this.stage.show();
       g.setTransform(this.r, 0, 0, this.r, 0, 0); g.clearRect(0, 0, this.W, this.H); g.translate(ox, oy); g.scale(s, s); g.translate(-x, -y); g.lineJoin = g.lineCap = 'round';
-      this.job(w, b); this.face(w, b); this.pulling(w, b, o); this.extras(w, b); this.signpost(w); if (o.coach) this.coach(b, ...o.coach); this.labels(w, b, o); this.effects(dt);
+      this.job(w, b); this.face(w, b); this.pulling(w, b, o); this.extras(w, b); this.signpost(w); if (o.coach) this.coach(b, ...o.coach); this.labels(w, b, o); this.effects(dt, w);
+    }
+    // A job won: arms in the air. Lost: hands on his head. Only a picture, the game itself does not know.
+    react(w, b, dt) {
+      const on = w.ph === 'done' && !w.limp && !['climb', 'chai'].includes(w.job); this.mood = on ? min(1, (this.mood || 0) + dt * 3.4) : 0; const m = this.mood; if (!m) return; const k = m * m * (3 - 2 * m), t = this.time;
+      if (w.stars) { const hop = abs(sin(t * 7)) * 9 * k * min(1, w.stars / 2); for (const p of [0, 1, 2]) b[p * 4 + 1] -= hop; }
+      for (const s of [-1, 1]) { const p = s < 0 ? 12 : 16, x = w.stars ? b[4] + s * (62 + sin(t * 7 + s) * 14) : b[8] + s * 33, y = w.stars ? b[5] - 92 - cos(t * 7 + s) * 8 : b[9] - 12 + sin(t * 3) * 2; b[p] += (x - b[p]) * k; b[p + 1] += (y - b[p + 1]) * k; }
     }
     aim(w, b, hole, dt) {
       let [vw, vh, dx, y0, at] = FRAME[w.job] || [470, 440, 60, 0, .8], y = w.job === 'climb' ? b[1] - 70 : y0; const tall = hole.h > hole.w * 1.15;
-      if (this.o.close) { [vw, vh] = CLOSE; if (dx) dx = 20; if (w.job === 'goal') dx = b[0] + 30; if (w.job === 'climb') y = b[1] - 30; else { y = min(0, b[1] + 130); at = .95; } } else if (tall) { vw = SLIM[w.job] || vw; dx = w.job === 'goal' ? 178 : dx * .6; if (w.ph === 'intro') at += .08; if (w.job !== 'climb') vh = min(vh, 440); }
-      const s = min(hole.h / vh, hole.w / vw), x = STILL.includes(w.job) ? dx : b[0] + dx, to = { x, y, s, ox: hole.x + hole.w / 2, oy: hole.y + hole.h * (at - (w.job !== 'climb' && tall && !this.o.close ? .07 : 0)) }, c = this.cam;
+      if (this.o.close) { [vw, vh] = CLOSE; if (this.o.names) vh = 372; if (dx) dx = 20; if (w.job === 'goal') dx = b[0] + 30; if (w.job === 'climb') y = b[1] - 30; else { y = min(0, b[1] + 130); at = this.o.names ? .87 : .95; } } else if (tall) { vw = SLIM[w.job] || vw; dx = w.job === 'goal' ? w.s.fly || w.s.ko ? 212 : 178 : w.job === 'road' ? dx : dx * .6; if (w.ph === 'intro') at += .08; if (w.job !== 'climb') vh = min(vh, 440); }
+      const s = min(hole.h / vh, hole.w / vw), x = STILL.includes(w.job) ? dx : b[0] + dx, to = { x, y, s, ox: hole.x + hole.w * (w.ph === 'intro' && !tall && !this.o.close ? .4 : .5), oy: hole.y + hole.h * (at - (w.job !== 'climb' && tall && !this.o.close ? .07 : 0)) }, c = this.cam;
       if (!c || this.was !== w.job || this.no !== w.no || abs(c.x - x) > 700 || !dt) { this.cam = to; this.was = w.job; this.no = w.no; this.says = []; this.bits = []; this.props = []; this.words = []; this.pet = 0; this.print = this.talk = null; return; }
-      const f = 1 - Math.exp(-6 * dt); c.x += (to.x - c.x) * f; c.y += (to.y - c.y) * f; c.s = to.s; c.ox = to.ox; c.oy += (to.oy - c.oy) * f;
+      const f = 1 - Math.exp(-6 * dt); c.x += (to.x - c.x) * f; c.y += (to.y - c.y) * f; c.s = to.s; c.ox += (to.ox - c.ox) * f; c.oy += (to.oy - c.oy) * f;
     }
 
     // ---- small 3D things that he carries or that fly about ----
@@ -76,7 +82,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       if (w.job === 'puri') { this.count(`${min(s.pts, FI.PURIS)} of ${FI.PURIS}`); for (const o of s.o) if (o.k) { const late = o.till - w.t < 90; this.aimed(o.x, o.y - 14, 32, (o.till - w.t) / (o.till - o.t), late ? HOT : '#fff'); if (o.k === 2) for (const n of [-1, 0, 1]) { const f = sin(t * 12 + n) * 3; this.shape([[o.x + n * 11 - 6, o.y - 50], [o.x + n * 11 + 6, o.y - 50], [o.x + n * 11 + f, o.y - 66 - (n ? 0 : 7)]], n ? '#ffb81c' : HOT, INK, 2.5); } } if (!w.limp && s.h.some(k => k) && !s.chew) { const k = 24 + sin(t * 10) * 4; g.setLineDash([5, 8]); this.oval(b[8], b[9] + FI.MOUTH, k + 14, k + 14, null, '#fff', 4); g.setLineDash([]); } }
       if (w.job === 'bite') { const a = FI.bugNow(w); if (a?.sat && !w.limp) this.ring(a.x, a.y, a.left, HOT, 34); }
       if (w.job === 'goal') { this.count(`${s.n} of 3 goals`); if (!s.fly && !s.wait && abs(s.x - b[0]) > 100) this.aimed(s.x, s.y, 27 + sin(t * 8) * 3, 1, '#fff'); }
-      if (w.job === 'ball') { const a = FI.ballNow(w); if (a && !w.limp) { const near = [3, 4, 5, 6, 2, 1, 0].some(p => hypot(b[p * 4] - a.tx, b[p * 4 + 1] - a.ty) < 40); this.aimed(a.tx, a.ty, 34, 1 - a.k, near ? '#5fe08a' : HOT); if (near) this.oval(a.tx, a.ty, 34, 34, 'rgba(95,224,138,.3)'); this.oval(a.tx, a.ty, 34 + (1 - a.k) * 70, 34 + (1 - a.k) * 70, null, 'rgba(255,255,255,.75)', 3); } }
+      if (w.job === 'ball') { this.count(s.runs === 1 ? '1 run' : `${s.runs} runs`); const a = FI.ballNow(w); if (a && !w.limp) { const near = [3, 4, 5, 6, 2, 1, 0].some(p => hypot(b[p * 4] - a.tx, b[p * 4 + 1] - a.ty) < 40); this.aimed(a.tx, a.ty, 34, 1 - a.k, a.k * FI.ballFly(w) > FI.ballFly(w) - 18 ? '#ffb81c' : near ? '#5fe08a' : HOT); if (near) this.oval(a.tx, a.ty, 34, 34, 'rgba(95,224,138,.3)'); this.oval(a.tx, a.ty, 34 + (1 - a.k) * 70, 34 + (1 - a.k) * 70, null, 'rgba(255,255,255,.75)', 3); } }
       if (w.job === 'bus') { this.count(`${s.got} of 8 tickets`); if (s.o.k) this.aimed(s.o.x, s.o.y, 36, (s.o.till - w.t) / (s.o.till - s.o.t), s.o.till - w.t < 90 ? HOT : '#fff'); const p = FI.busPush(w); if (p) { const go = p.n >= 0, k = go ? 1 : .8 + sin(t * 18) * .12, x = b[4] + p.d * 118, y = b[5] + 10; this.arrow(x, y, p.d, (go ? 1.5 : 1.15) * k, go ? HOT : '#ffb81c'); if (!go) this.text(p.d > 0 ? 'Brake!' : 'Hold on!', x, y - 34, 26, PAPER, INK, 9); } }
       if (w.job === 'pot') { this.count(`${s.hits} of 5 hits`); if (!w.limp && s.hits < 5) { const q = FI.pot(w); if (q.y > b[5] - 104) this.oval(q.x, q.y, 40 + sin(t * 12) * 4, 40 + sin(t * 12) * 4, null, '#fff', 4); } }
       if (w.job === 'dance') this.poses(w, b);
@@ -132,17 +138,18 @@ var FI = globalThis.FI || (globalThis.FI = {});
       if (!w.limp && w.air > 7) this.text(w.job === 'climb' ? 'Grab on!' : 'Foot down!', b[8], b[9] - 58 + sin(this.time * 30) * 3, 40, '#fff', INK, 10); // there is still time to save him
       this.says = this.says.filter(s => this.time - s.t < 1.7); for (const s of this.says) { const [x, y0] = spot(s.i), k = min(1, (this.time - s.t) * 9), y = y0 - (s.i > 1 ? 70 : 26); g.save(); g.translate(x, y); g.scale(k, k); g.font = '30px Modak, sans-serif'; const W = g.measureText(SHOUTS[s.k]).width + 30; this.shape([[-6, 18], [12, 18], [4, 34]], '#fff', INK, 5); this.box(-W / 2, -24, W, 46, '#fff', INK, 10, 5); g.fillStyle = '#fff'; g.fillRect(-4, 14, 12, 9); g.textAlign = 'center'; g.fillStyle = INK; g.fillText(SHOUTS[s.k], 0, 11); g.restore(); }
     }
-    word(t, x, y, c = PAPER, size = 54) { if (this.words.some(p => p.t === t && p.l > .6)) return; this.words.push({ t, x, y, c, size, l: 1, r: (random() - .5) * .2 }); if (this.words.length > 6) this.words.shift(); }
+    wordTop(job, size) { return this.see.t + ((this.o.hole.y || 0) + (/^(goal|bus|pot|puri|ball)$/.test(job) ? 56 : 8)) / this.cam.s + size * .75; }
+    word(t, x, y, c = PAPER, size = 54) { if (this.see) y = max(y, this.wordTop(this.w?.job, size)); if (this.words.some(p => p.t === t && p.l > .6)) return; for (const p of this.words) if (p.l > .35 && abs(p.y - y) < (p.size + size) * .5 && abs(p.x - x) < (p.t.length * p.size + t.length * size) * .26) y = p.y + (p.size + size) * .5; /* below the one that is there */ this.words.push({ t, x, y, c, size, l: 1, r: (random() - .5) * .2 }); if (this.words.length > 6) this.words.shift(); }
     burst(x, y, n, cs, v = 6, size = 6) { for (let k = 0; k < (this.calm ? n / 3 : n); k++) { const a = random() * TAU, s = v * (.4 + random()); this.bits.push({ x, y, vx: cos(a) * s, vy: sin(a) * s - v * .6, c: cs[k % cs.length], r: size * (.5 + random() * .8), l: 1, a: random() * 6, q: random() * 6 }); } if (this.bits.length > 160) this.bits.splice(0, this.bits.length - 160); }
     dust(x, y, n = 5, v = 2) { for (let k = 0; k < (this.calm ? 2 : n); k++) this.bits.push({ soft: 1, x: x + (random() - .5) * 24, y, vx: (random() - .5) * v * 2, vy: -random() * v * .5, r: 7 + random() * 9, l: .55 + random() * .3 }); }
-    effects(dt) {
+    effects(dt, w) {
       const g = this.g, f = dt * 60; this.bits = this.bits.filter(p => (p.l -= dt * 1.1) > 0);
       for (const p of this.bits) {
         if (p.puddle) { const k = min(1, (2.4 - p.l) * 6); g.globalAlpha = min(1, p.l) * .85; this.oval(p.x, p.y, 28 * k, 6 * k, '#8f5424'); this.oval(p.x - 6, p.y - 1, 12 * k, 2 * k, '#c08a55'); g.globalAlpha = 1; continue; } p.x += p.vx * f; p.y += p.vy * f;
         if (p.soft) { p.r += dt * 26; p.vx *= .95; g.globalAlpha = p.l * .42; this.oval(p.x, p.y, p.r, p.r * .7, '#d9cdb8'); g.globalAlpha = 1; continue; }
         p.vy += .3 * f; p.a += .1 * f; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, .35 + abs(cos(p.a * 2 + p.q)) * .65); g.globalAlpha = min(1, p.l * 2); this.shape([[-p.r, -p.r * .6], [p.r, -p.r], [p.r * .6, p.r]], p.c); g.restore();
       }
-      this.words = this.words.filter(p => (p.l -= dt * .8) > 0); for (const p of this.words) { p.y -= dt * 34; const k = min(1, (1 - p.l) * 8); const v = this.see, room = min(v.w / 2, p.t.length * p.size * .3 + 12); g.save(); g.translate(FI.clamp(p.x, v.l + room, v.r - room), p.y); g.rotate(p.r); g.scale(k, k); g.globalAlpha = min(1, p.l * 3); this.text(p.t, 0, 0, p.size, p.c, INK, 12); g.restore(); }
+      this.words = this.words.filter(p => (p.l -= dt * .8) > 0); for (const p of this.words) { p.y -= dt * 34; const k = min(1, (1 - p.l) * 8); const v = this.see, room = min(v.w / 2, p.t.length * p.size * .3 + 12); g.save(); g.translate(FI.clamp(p.x, v.l + room, v.r - room), max(p.y, this.wordTop(w.job, p.size))); g.rotate(p.r); g.scale(k, k); g.globalAlpha = min(1, p.l * 3); this.text(p.t, 0, 0, p.size, p.c, INK, 12); g.restore(); }
     }
   };
 }

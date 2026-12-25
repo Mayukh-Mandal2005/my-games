@@ -110,7 +110,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       if (kind === 'lift' || kind === 'step' || kind === 'grab') each(p => p.moves++); // sent with the next change, nobody needs it live
       if (kind === 'bite' || kind === 'glass') { this.blame.push([limb, kind]); this.dirty = true; }
       if (this.blame.length > before && kind !== 'bite' && kind !== 'glass' && this.own[limb]?.includes(this.spy)) this.bad++;
-      if (['slap', 'splat', 'gup', 'hello', 'phew', 'goal', 'block', 'ticket', 'crackpot', 'aah'].includes(kind)) each(p => p.hits++);
+      if (['slap', 'splat', 'gup', 'hello', 'phew', 'goal', 'block', 'smack', 'ticket', 'crackpot', 'aah'].includes(kind)) each(p => p.hits++);
       if (kind === 'pose') this.w.s.last.forEach((v, l) => { if (v === 2) for (const id of this.own[l]) { const p = this.get(id); if (p) p.hits++; } });
     }
 

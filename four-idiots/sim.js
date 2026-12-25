@@ -24,8 +24,8 @@ var FI = globalThis.FI || (globalThis.FI = {});
     { id: 'chai', name: 'Carry the chai', tip: 'Arms: keep the tray level. Legs: slowly!', secs: 90 },
     { id: 'climb', name: 'Get the kite', tip: 'Let go one at a time. Always keep a hand on the wall.', secs: 120, stars: [50, 85] },
     { id: 'bite', name: 'Slap the mosquito', tip: 'It sits on him? Slap him. On a foot? Stamp on it with the other one.', secs: 999 },
-    { id: 'goal', name: 'Score three goals', tip: 'Legs: kick the ball. Swing back first. Arms: keep the balance.', secs: 100, stars: [36, 62] },
-    { id: 'ball', name: 'Save the window', tip: 'Kids are playing cricket. Block the ball with anything, anywhere on the ring.', secs: 999 },
+    { id: 'goal', name: 'Score three goals', tip: 'Legs: swing back, then kick. A really hard one takes the keeper with it.', secs: 100, stars: [36, 62] },
+    { id: 'ball', name: 'Save the window', tip: 'Stop every ball with anything. Swing hard as it arrives and it goes for six!', secs: 999 },
     { id: 'bus', name: 'Ride the local bus', tip: 'Arms: hold a handle, and take the tickets. Legs: stand firm when the driver brakes.', secs: 100, stars: [32, 50] },
     { id: 'pot', name: 'Break the pot', tip: 'You stand on your friends. When the pot comes down, hit it hard.', secs: 100, stars: [26, 46] },
     { id: 'dance', name: 'Survive the wedding', tip: 'Put your hand or foot on its ring before it closes.', secs: 999 },
@@ -111,7 +111,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
     if (w.job === 'puri') w.s = { o: [0, 1].map(i => ({ k: 0, x: 0, y: 0, t: 0, till: 0, wait: 20 + i * 70 })), h: [0, 0], pts: 0, chew: 0, hot: 0 };
     if (w.job === 'bite') w.s = { i: 0, from: 0, far: 0, pts: 0, up: [0, 0, 0, 0, 0, 0], order: bugOrder(rnd) };
     if (w.job === 'goal') w.s = { n: 0, x: 74, y: -BALL, vx: 0, vy: 0, a: 0, fly: 0, wait: 0, kt: Math.floor(rnd() * 200), kv: 1 };
-    if (w.job === 'ball') w.s = { i: 0, from: 0, pts: 0, broke: [], order: ballOrder(rnd) };
+    if (w.job === 'ball') w.s = { i: 0, from: 0, runs: 0, broke: [], order: ballOrder(rnd) };
     if (w.job === 'bus') w.s = { t: 0, a: 0, plan: busPlan(rnd), got: 0, o: { k: 0, x: 0, y: 0, t: 0, till: 0, wait: 150 } };
     if (w.job === 'pot') w.s = { hits: 0, th: .2, v: 0, len: 150, cd: 0, p: Math.floor(rnd() * 400) };
     if (w.job === 'climb') w.s = { ck: 0, cr: {}, won: 0 };
@@ -130,7 +130,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
   const BALL = 17, GOAL = { x: 430, top: -190, keeper: 372 }, keeperY = w => -62 - 46 * sin(w.s.kt * .034) * (1 + w.s.n * .12);
   // Cricket: where each ball would hit the window behind him, seen from the front.
   const ballOrder = rnd => Array.from({ length: 12 }, (_, i) => { const low = i % 4 === 3, sd = (i + (rnd() < .3)) % 2 ? 1 : -1; return low ? [sd * (60 + rnd() * 60), -40 - rnd() * 40] : [sd * (rnd() < .2 ? 10 : 70 + rnd() * 90), -140 - rnd() * 150]; }).map(p => p.map(Math.round));
-  const ballFly = w => (w.n === 1 ? 170 : w.n === 2 ? 140 : 118) - w.s.i * 4, BALL_GAP = 34;
+  const ballFly = w => (w.n === 1 ? 170 : w.n === 2 ? 140 : 118) - w.s.i * 4, BALL_GAP = 34, SMACK = 7, RUNS = [6, 20, 38];
   // The bus: [when, how hard, which way]. You see the driver's foot a second before you feel it.
   const HANDLES = [-128, -44, 44, 128], HANDLE_Y = -282, busPlan = rnd => { const l = []; for (let t = 200; t < 6200; t += 120 + rnd() * 110) l.push([Math.round(t), rnd() < .5 ? -1 : 1, Math.round(50 + rnd() * 50) / 100]); return l; };
   const busPush = w => { for (const [t, d, k] of w.s.plan || []) { const n = w.s.t - t; if (n >= -60 && n < 26) return { n, d, k }; } return null; };
@@ -159,6 +159,9 @@ var FI = globalThis.FI || (globalThis.FI = {});
     if (w.ph === 'intro' && w.t >= w.end) { w.ph = 'play'; w.t0 = w.t; event(w, 'go'); }
     if (w.ph === 'play') { jobs[w.job]?.(w, real); surprise(w, real); if (real && w.ph === 'play' && w.t - w.t0 > secs(w) * 60) finish(w, 0); }
     else if (w.job === 'chai') cups(w, false); else if (w.job === 'pot') { const s = w.s; s.p++; s.v = (s.v - sin(s.th) * .0042) * .996; s.th += s.v; }
+    // Sums of a thousand steps: should one ever stop being a number, he stands up again instead of vanishing.
+    if (!w.b.every(Number.isFinite) || !Number.isFinite(w.lv + w.ln) || !w.lim.every(l => Number.isFinite(l.x + l.y))) { const x = [w.b[X(PELVIS)], w.b[X(5)], w.b[X(6)], w.b[X(HEAD)]].find(Number.isFinite) ?? 0; w.lim.forEach((l, i) => { l.x = REST[i][0]; l.y = REST[i][1]; l.on = 0; }); w.lv = w.ln = w.limp = 0; stand(w, x); }
+    if (w.job === 'chai') for (const c of w.s.cups) if (!Number.isFinite(c.x + c.v)) c.x = c.v = 0;
   }
   const secs = w => JOB[w.job].secs * (w.n < 3 ? 1.4 : 1); // two hands have to do the work of eight
   function finish(w, stars) { w.ph = 'done'; w.q = null; w.end = w.t + 330; w.stars = stars; w.took = w.t - w.t0; event(w, stars ? 'win' : 'late', stars); }
@@ -386,23 +389,25 @@ var FI = globalThis.FI || (globalThis.FI = {});
       if (age > bugStay(w)) { if (p < WALL) s.up[p]++; event(w, 'bite', p === 2 ? 1 : p === 3 ? 0 : p === 4 ? 3 : p === 5 ? 2 : p === WALL ? 0 : p > WALL ? 1 : s.i % 2, p); next(); }
     },
     goal(w, real) {
-      const s = w.s, g = .42 * G(w); s.kt++; if (s.wait) { if (--s.wait || !real) return; Object.assign(s, { x: Math.round(clamp(w.b[X(PELVIS)], -20, 60) + 62 + Math.random() * 24), y: -BALL - 60, vx: 0, vy: 0, fly: 0 }); return; }
+      const s = w.s, g = .42 * G(w); s.kt++; if (s.wait) { if (--s.wait || !real) return; Object.assign(s, { x: Math.round(clamp(w.b[X(PELVIS)], -20, 60) + 62 + Math.random() * 24), y: -BALL - 60, vx: 0, vy: 0, fly: 0, ko: 0 }); return; }
       s.vy += g; s.x += s.vx; s.y += s.vy; s.a += s.vx / BALL; if (s.y > -BALL) { s.y = -BALL; if (s.vy > 2) event(w, 'bounce'); s.vy *= s.vy > 1.5 ? -.55 : 0; s.vx *= .992; }
       for (const i of [2, 3]) { // the faster the foot, the harder the shot
         const p = i + 3, fx = w.b[X(p)], fy = w.b[Y(p)] - 8, d = hypot(s.x - fx, s.y - fy); const vx = w.b[VX(p)], vy = w.b[VY(p)], v = hypot(vx, vy); if (w.limp || d > BALL + (w.lim[i].on && vx > 2 ? 28 : 17) || s.cool > w.t || w.lim[i].on && vx < -.6) continue; // swinging back goes round the ball
-        if (w.lim[i].on && v > 2.2 && vx * (s.x - fx) > -1) { const k = clamp(v * 1.75, 13, 21), up = clamp(vy / (abs(vx) + 1), -.9, .1) - .3; s.vx = sign(vx || 1) * k * cos(up); s.vy = k * sin(up); s.fly = 1; s.by = i; s.cool = w.t + 24; event(w, 'kick', i, Math.round(k)); }
+        if (w.lim[i].on && v > 2.2 && vx * (s.x - fx) > -1) { const k = clamp(v * 1.75, 13, 21), up = clamp(vy / (abs(vx) + 1), -.9, .1) - .3; s.vx = sign(vx || 1) * k * cos(up); s.vy = k * sin(up); s.fly = 1; s.pow = v; s.by = i; s.cool = w.t + 24; event(w, 'kick', i, Math.round(k)); }
         else { s.vx = (s.vx + sign(s.x - fx || 1) * .8) * .9; s.x = fx + sign(s.x - fx || 1) * max(abs(s.x - fx), 14); }
       }
       const c = at(w, CHEST), h = at(w, HEAD); if (!s.fly) { const off = s.x - w.b[X(PELVIS)]; s.dead = abs(s.vx) < 1 && (off < 24 || off > 118) ? (s.dead || 0) + 1 : 0; if (s.x > 170 || s.x < -230 || s.dead > 100) { s.wait = 40; s.dead = 0; } return; } // a ball lying where no foot gets it: somebody throws a new one
-      if (s.vx > 0 && s.x > GOAL.keeper - 26 && s.x < GOAL.keeper + 26 && abs(s.y - keeperY(w)) < 36) { s.vx *= -.45; s.vy = -4; event(w, 'saved', s.by); s.fly = 0; s.wait = 55; return; }
+      if (s.vx > 0 && s.x > GOAL.keeper - 26 && s.x < GOAL.keeper + 26 && abs(s.y - keeperY(w)) < 36 && !s.ko) { if (s.pow > 10.8) { s.ko = w.t; event(w, 'bowled', s.by); return; } s.vx *= -.45; s.vy = -4; event(w, 'saved', s.by); s.fly = 0; s.wait = 55; return; }
       if (s.x > GOAL.x) { const ok = s.y > GOAL.top; if (ok) { s.n++; event(w, 'goal', s.by, s.n); } else event(w, 'over', s.by); s.fly = 0; s.wait = 55; if (s.n > 2 && real) finish(w, speedStars(w)); return; }
       if (s.x < -260 || abs(s.vx) < .5 && s.y > -BALL - 2) { s.fly = 0; s.wait = 40; }
     },
     ball(w, real) {
-      const s = w.s; if (!s.from) s.from = w.t + 20; if (s.i >= s.order.length) { if (real && w.t - s.from > 40) finish(w, s.pts > 9 ? 3 : s.pts > 6 ? 2 : s.pts > 3 ? 1 : 0); return; }
-      if (w.t - s.from < ballFly(w)) return; const [tx, ty] = s.order[s.i], next = () => { s.i++; s.from = w.t + BALL_GAP; };
-      if (w.limp) return next(); const d = p => hypot(w.b[X(p)] - tx, w.b[Y(p)] - ty); let hit = -1, best = 1e9; for (const [p, r] of [[3, 40 + big(w)], [4, 40 + big(w)], [5, 40], [6, 40], [2, 38], [1, 44], [0, 40]]) if (d(p) < r && d(p) < best) { best = d(p); hit = p; }
-      if (hit >= 0) { s.pts++; event(w, 'block', hit > 2 ? hit - 3 : -1, hit, s.i); w.b[VX(hit)] += (w.b[X(hit)] - tx) * .3; w.b[VY(hit)] -= 9; if (hit < 3) w.lv += (tx > w.b[X(PELVIS)] ? -1 : 1) * .02; }
+      const s = w.s; if (!s.from) s.from = w.t + 20; if (s.i >= s.order.length) { if (real && w.t - s.from > 40) finish(w, s.runs >= RUNS[2] ? 3 : s.runs >= RUNS[1] ? 2 : s.runs >= RUNS[0] ? 1 : 0); return; }
+      const early = ballFly(w) - (w.t - s.from); if (early > 16) return; const [tx, ty] = s.order[s.i], next = () => { s.i++; s.from = w.t + BALL_GAP; }, d = p => hypot(w.b[X(p)] - tx, w.b[Y(p)] - ty);
+      // a hand or foot that comes flying in just as the ball does sends it away: the timing is the whole trick
+      if (!w.limp) for (const p of [3, 4, 5, 6]) { const v = hypot(w.b[VX(p)], w.b[VY(p)]); if (w.lim[p - 3].on && v > 4.5 && d(p) < 42 + (p < 5 ? big(w) : 0)) { const r = v > SMACK ? 6 : 4; s.runs += r; event(w, 'smack', p - 3, r, s.i); return next(); } }
+      if (early > 0) return; if (w.limp) return next(); let hit = -1, best = 1e9; for (const [p, r] of [[3, 40 + big(w)], [4, 40 + big(w)], [5, 40], [6, 40], [2, 38], [1, 44], [0, 40]]) if (d(p) < r && d(p) < best) { best = d(p); hit = p; }
+      if (hit >= 0) { s.runs++; event(w, 'block', hit > 2 ? hit - 3 : -1, hit, s.i); w.b[VX(hit)] += (w.b[X(hit)] - tx) * .3; w.b[VY(hit)] -= 9; if (hit < 3) w.lv += (tx > w.b[X(PELVIS)] ? -1 : 1) * .02; }
       else { s.broke.push(s.i); event(w, 'glass', ty > -90 ? tx < w.b[X(PELVIS)] ? 2 : 3 : tx < w.b[X(CHEST)] ? 0 : 1, s.i); } next();
     },
     bus(w, real) {

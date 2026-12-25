@@ -76,7 +76,9 @@ var FI = globalThis.FI || (globalThis.FI = {});
     },
     ball(w, i, m) {
       const s = w.s, q = s.order[s.i]; if (!q || w.t - s.from < 26) return m.on ? rest(m, w, 2) : OFF; const [x, y] = q, low = y > -100, want = low ? x < 0 ? 2 : 3 : x < 0 ? 0 : 1;
-      if (i !== want) return OFF; return pull(w, i, m, x, y, 7);
+      if (i !== want) return OFF;
+      if (m.ball !== s.i) { m.ball = s.i; m.bold = random() < .6; } const left = FI.ballFly(w) - (w.t - s.from), j = FI.joint(w, i), dx = x - j.x, dy = y - j.y, r = hypot(dx, dy) || 1; if (!m.bold) return pull(w, i, m, x, y, 7);
+      return left > 22 ? pull(w, i, m, x - dx / r * 78, y - dy / r * 78 + (low ? 0 : 18), 6) : pull(w, i, m, x + dx / r * 40, y + dy / r * 40, 17); // wait near the ring, then swing through it
     },
     bus(w, i, m) {
       const s = w.s, L = w.lim[i], o = s.o, j = FI.joint(w, i), p = FI.busPush(w); if (FI.isLeg(i)) { const me = FI.at(w, i + 3), spot = FI.side(i) * 50; if (p) return m.on ? rest(m, w, 6) : OFF; return abs(me.x - spot) > 22 ? walk2(w, i, m, spot) : m.on ? rest(m, w) : OFF; }
@@ -108,6 +110,8 @@ var FI = globalThis.FI || (globalThis.FI = {});
       return abs(me.x - x) < 14 || !o.at || abs(w.ln) > .2 || w.t > s.due - 85 && s.due > w.t + 0 && p.some(q => q[1] < 0) ? OFF : pull(w, i, m, x, -24, 6);
     },
   };
-  FI.think = (w, i, m) => { if (w.limp || w.ph === 'done') { m.on = 0; m.top = 0; return OFF; } if (w.ph !== 'play') { m.on = 0; return OFF; } const first = interrupt(w, i, m); if (first) { m.by = 1; return first; } if (m.by) { m.by = m.on = m.top = m.kick = 0; } return brains[w.job]?.(w, i, m) || OFF; };
+  FI.think = (w, i, m) => {
+    if (m.seed !== w.seed) { for (const k in m) delete m[k]; m.seed = w.seed; } // a new job: forget what the old one was about
+    if (w.limp || w.ph === 'done') { m.on = 0; m.top = 0; return OFF; } if (w.ph !== 'play') { m.on = 0; return OFF; } const first = interrupt(w, i, m); if (first) { m.by = 1; return first; } if (m.by) { m.by = m.on = m.top = m.kick = 0; } return brains[w.job]?.(w, i, m) || OFF; };
 }
 if (typeof module !== 'undefined') module.exports = FI;
