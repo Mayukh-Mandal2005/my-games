@@ -38,11 +38,12 @@ var PK = globalThis.PK || (globalThis.PK = {});
 
   const FIRST = [['Iron', 'Grumpy', 'Solid', 'Midnight', 'Stubborn', 'Sleepy', 'Chunky', 'Retired', 'Hungry', 'Unpaid'], ['Stabby', 'Spiky', 'Furious', 'Pointy', 'Scarlet', 'Slappy', 'Angry', 'Itchy', 'Rowdy', 'Clingy'], ['Boingy', 'Bouncy', 'Springy', 'Wobbly', 'Hoppy', 'Leggy', 'Dizzy', 'Runaway', 'Jumpy', 'Tiptoe'], ['Mossy', 'Leafy', 'Sprouting', 'Pickled', 'Swampy', 'Minty', 'Soggy', 'Herbal', 'Mouldy', 'Overripe']];
   const LAST = { tall: ['Lamppost', 'Giraffe', 'Noodle', 'Chimney', 'Beanpole', 'Ladder', 'Candle', 'Bottle', 'Carrot', 'Umbrella'], wide: ['Sausage', 'Sofa', 'Canoe', 'Bus', 'Baguette', 'Scooter', 'Slipper', 'Mattress', 'Hammock', 'Crocodile'], round: ['Potato', 'Bun', 'Menace', 'Dumpling', 'Pudding', 'Meatball', 'Samosa', 'Teapot', 'Balloon', 'Onion'], tiny: ['Crumb', 'Pea', 'Speck', 'Button', 'Flea', 'Peanut', 'Crouton', 'Raisin', 'Pebble', 'Pickle'] };
-  PK.fighterName = (d, id = '') => { // the same drawing gets another name for another owner
+  PK.fighterName = (d, id = '', taken = []) => { // the same drawing gets another name for another owner; words in `taken` are skipped
     const n = [0, 0, 0, 0]; let x0 = 600, x1 = 0, y0 = 600, y1 = 0, h = 7; for (const c of id) h = h * 131 + c.charCodeAt(0) * 977;
     for (const b of PK.beads(d)) { if (b.c < 4) n[b.c]++; x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x); y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y); h = (h * 31 + Math.round(b.x) * 7 + Math.round(b.y)) >>> 0; }
     n[1] *= 1.4; n[2] *= 1.8; n[3] *= 1.8; const w = x1 - x0, t = y1 - y0, kind = Math.max(w, t) < 210 ? 'tiny' : t > w * 1.25 ? 'tall' : w > t * 1.25 ? 'wide' : 'round';
-    return `${FIRST[n.indexOf(Math.max(...n))][h % 10]} ${LAST[kind][(h >>> 5) % 10]}`;
+    const free = (list, i) => { for (let k = 0; k < list.length; k++) if (!taken.includes(list[(i + k) % list.length])) return list[(i + k) % list.length]; return list[i]; };
+    return `${free(FIRST[n.indexOf(Math.max(...n))], h % 10)} ${free(LAST[kind], (h >>> 5) % 10)}`;
   };
 }
 if (typeof module !== 'undefined') module.exports = PK;

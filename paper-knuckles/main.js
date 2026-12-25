@@ -329,6 +329,8 @@
     living = living.filter(q => q[0].isConnected); const t = PK.calm ? 0 : now / 1000; living.forEach(([c, f], i) => PK.drawOn(c, f, f.how === 'cheer' ? { ph: 0, run: 0, act: 3, p: 0, air: 0, t } : (t + i * .7) % 3 < 2 ? { ph: t * 9, run: 1, act: 0, p: 0, air: 0, t } : { ph: 0, run: 0, act: 1, p: (t + i * .7) % 3 - 2, air: 0, t }, now));
   }
   const art = (id, size, on) => { const p = player(id), d = designs[id]; return d ? PK.portrait(d, PK.TINTS[p?.tint || 0], size, on) : null; }, scars = id => { const f = loaded === view.key && stage.f.find(f => f.id === id); return f ? f.fin || f.on : null; };
+  // Nobody in a fight shares a word of their name with somebody else. Everyone counts in the same order, so all screens agree.
+  const called = id => { const taken = []; for (const k of Object.keys(designs).sort()) { const n = PK.fighterName(designs[k], k, taken); if (k === id) return n; taken.push(...n.split(' ')); } return ''; };
   function showCard() {
     const c = $('card'), s = view; c.className = s.ph === 'fight' ? '' : 'on'; app.toggleAttribute('data-card', s.ph !== 'fight'); if (s.ph === 'fight') return; c.replaceChildren(); $('tip').textContent = ''; living = [];
     if (s.ph === 'pause') return c.append(el('h2', {}, 'The host left'), el('p', {}, 'Someone else is running the room now. Carrying on in a moment.'));
@@ -338,22 +340,22 @@
     const W = innerWidth - 28, H = innerHeight, tall = H > W, low = H < 520, rest = res ? list.slice(1) : list, win = res ? Math.min(W * .56, tall ? H * (rest.length > 3 ? .18 : .26) : H * .5, 300) : 0, room = [tall || !res ? W : W - win - 60, H - (low ? 118 : tall ? 210 : 190) - (res && tall ? win + 50 : 0)], text = res ? 40 : low ? 58 : 72, wide = low ? 80 : 92; let size = 0;
     for (let n = 1; n <= rest.length && (n === 1 || n * (wide + 10) <= room[0]); n++) { const rows = Math.ceil(rest.length / n); size = Math.max(size, Math.min((room[0] - n * 12) / n, room[1] / rows - text - 12, 230)); } size = Math.max(52, Math.floor(size));
     c.classList.toggle('res', res); c.classList.toggle('side', res && !tall);
-    c.append(el('h2', {}, res ? `${PK.fighterName(designs[list[0]], list[0])} wins` : PK.ARENAS[s.arena].name), el('div', { className: 'pics' }, res ? el('div', { className: 'first', style: `width:${Math.floor(win)}px` }, alive(list[0], 480, 'cheer'), el('b', {}, by(list[0])), plus(list[0])) : null,
-      el('ul', { className: 'line', style: `--size:${size}px;--wide:${wide}px` }, ...rest.map((id, i) => el('li', { style: `animation-delay:${i * .1}s` }, res ? art(id, 300, scars(id)) : alive(id, 300, ''), el('b', {}, res ? nameOf(id) : PK.fighterName(designs[id], id)), res ? out(id) : by(id), plus(id))))),
+    c.append(el('h2', {}, res ? `${called(list[0])} wins` : PK.ARENAS[s.arena].name), el('div', { className: 'pics' }, res ? el('div', { className: 'first', style: `width:${Math.floor(win)}px` }, alive(list[0], 480, 'cheer'), el('b', {}, by(list[0])), plus(list[0])) : null,
+      el('ul', { className: 'line', style: `--size:${size}px;--wide:${wide}px` }, ...rest.map((id, i) => el('li', { style: `animation-delay:${i * .1}s` }, res ? art(id, 300, scars(id)) : alive(id, 300, ''), el('b', {}, res ? nameOf(id) : called(id)), res ? out(id) : by(id), plus(id))))),
       el('p', {}, res ? 'Win for 3 points, 1 for each knockout.' : 'Lose both eyes and you’re out. Last one standing wins.'));
   }
 
   // ---------------- the end ----------------
   function finish() {
     const s = view, boss = s.host === me, top = s.order.map(player).filter(Boolean); if (!top.length) return; const w = top[0];
-    $('champ').replaceChildren(...[(living = [], alive(w.id, 640, 'cheer')), el('h2', {}, designs[w.id] ? PK.fighterName(designs[w.id], w.id) : w.name), el('p', { className: 'lead', style: 'margin:6px auto' }, w.id === me ? 'Champion, drawn by you' : `Champion, drawn by ${w.name}`)].filter(Boolean));
+    $('champ').replaceChildren(...[(living = [], alive(w.id, 640, 'cheer')), el('h2', {}, designs[w.id] ? called(w.id) : w.name), el('p', { className: 'lead', style: 'margin:6px auto' }, w.id === me ? 'Champion, drawn by you' : `Champion, drawn by ${w.name}`)].filter(Boolean));
     $('table').replaceChildren(...top.map(p => el('li', {}, art(p.id, 108), el('span', {}, p.id === me ? 'You' : p.name, el('small', {}, `${p.wins} won, ${p.kos} knockout${p.kos === 1 ? '' : 's'}`)), el('b', {}, String(p.score)))));
     $('awards').replaceChildren(...s.awards.map(a => el('p', {}, el('b', {}, a.name), `${a.who}, ${a.what}`)));
     $('again').hidden = !boss; $('toLobby').hidden = !boss; $('toLobby').textContent = solo ? 'Change the settings' : 'Back to the room'; $('saveNote').textContent = boss ? '' : 'The host can start another game.';
   }
   $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => toHost({ t: 'lobby' });
   $('save').onclick = async () => {
-    await document.fonts?.ready; const list = view.order.filter(id => designs[id] && player(id)).map(id => ({ by: player(id).name, tint: PK.TINTS[player(id).tint], design: designs[id], fighter: PK.fighterName(designs[id], id) }));
+    await document.fonts?.ready; const list = view.order.filter(id => designs[id] && player(id)).map(id => ({ by: player(id).name, tint: PK.TINTS[player(id).tint], design: designs[id], fighter: called(id) }));
     const data = await new Promise(r => PK.poster(list).toBlob(r, 'image/png')), filename = 'paper-knuckles-poster.png', file = new File([data], filename, { type: 'image/png' });
     if (touch && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(file); el('a', { href: url, download: filename }).click(); setTimeout(() => URL.revokeObjectURL(url), 9000); $('saveNote').textContent = 'Saved to your downloads.';
