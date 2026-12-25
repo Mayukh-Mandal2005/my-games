@@ -173,9 +173,9 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     }
     count(react, k) { return Object.values(react).filter(v => v === k).length; }
 
-    // Another player takes over a room whose host vanished. Scores and turn order survive.
+    // Another player takes over a room whose host vanished. Scores and turn order survive, and so do the points from a right guess in the turn that was cut short.
     adopt(view, myId, tok) {
-      this.players = view.players.map(p => ({ ...p, tok: null, on: p.bot || p.id === myId, offAt: this.now(), got: false, delta: 0, pranked: 0, fastest: Infinity }));
+      this.players = view.players.map(p => ({ ...p, score: p.score + (view.ph === 'draw' ? p.delta : 0), tok: null, on: p.bot || p.id === myId, offAt: this.now(), got: false, delta: 0, pranked: 0, fastest: Infinity }));
       this.get(myId).tok = tok;
       this.nextId = 1 + Math.max(0, ...view.players.map(p => +p.id.slice(1)));
       this.cfg = cleanCfg({ ...DJ.DEFAULTS, ...view.cfg }); this.host = myId; this.round = view.round; this.queue = view.queue || [];

@@ -210,7 +210,7 @@
       boss && p.id !== me ? el('button', { type: 'button', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
     $('addBot').hidden = !boss || people.length >= DJ.config.maxPlayers;
     options(s.cfg, boss, people.length);
-    $('start').hidden = !boss; $('start').disabled = people.length < 2;
+    $('start').hidden = !boss; $('start').disabled = people.length < 2; $('start').textContent = people.length < 2 ? 'Waiting for one more player' : 'Start the game';
     $('startNote').textContent = !boss ? 'The host starts the game.' : people.length < 2 ? 'You need at least one more player.' : ''; $('startNote').hidden = !$('startNote').textContent;
   }
   // Built again only when something in it changed, so an open menu never closes under your finger.
@@ -390,8 +390,8 @@
   // On an upright phone the players share one column. Their rows shrink so that all of them stay in view.
   const tall = matchMedia('(max-width: 760px) and (orientation: portrait)');
   function pack() {
-    const P = $('players'), n = view?.players.length, h = tall.matches && shown === 'game' ? P.clientHeight / n : 99; if (!P.clientHeight) return;
-    P.classList.toggle('slim', h < 34); P.classList.toggle('tiny', h < 19);
+    const P = $('players'), n = view?.players.length + !solo, h = tall.matches && shown === 'game' ? P.clientHeight / n : 99; if (!P.clientHeight) return;
+    P.classList.toggle('slim', h < 37); P.classList.toggle('tiny', h < 19);
   }
   // A quick word on the drawing while it is being made. It floats up over the canvas on every screen, and counts for the awards.
   function cheers(d) { d.append(el('div', { className: 'cheers' }, ...[['love', 'I love it'], ['lol', 'It’s hilarious']].map(([k, t]) => press(el('button', { type: 'button', title: t, 'aria-label': t, onclick: () => toHost({ t: 'react', k }), pic: DJ.icons[k] }), view.react === k)))); }

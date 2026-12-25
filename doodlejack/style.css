@@ -194,6 +194,8 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
   main { padding: 4px 14px 20px; } header { padding: 4px 14px; }
   #home, #lobby { grid-template-columns: minmax(0, 1fr); gap: 22px; } .setup { grid-column: 1; grid-row: auto; }
   h1 { font-size: 54px; } .lead { font-size: 18px; margin: 8px 0 16px; } #enter { padding: 16px; } #caption { min-height: 0; margin-top: 16px; font-size: 18px; } [data-screen=home] header { min-height: 0; }
+  /* The start button stays in reach however long the settings are. */
+  #start { position: fixed; z-index: 1; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); min-height: 54px; box-shadow: 0 0 0 6px #12493fd9, 0 8px 24px #0008; } #start:disabled { opacity: 1; background: #b9c9c4; } #lobby:has(#start:not([hidden])) { padding-bottom: 96px; }
   [data-screen=game] { height: var(--vh); min-height: 0 !important; overflow: hidden; }
   [data-screen=game] header { padding-block: 0; } [data-screen=game] #logo { display: none; } [data-screen=game] #where { margin: 0 0 0 -10px; } [data-screen=end] #where { display: none; } .demo { margin-top: 10px; }
   [data-screen=game] #game { display: flex; flex-direction: column; gap: 5px; padding: 0 0 6px; min-height: 0; align-items: stretch; } [data-screen=game] #talk, [data-screen=game] #deck { margin: 0 6px; } [data-screen=game] #players, [data-screen=game] #bar, [data-screen=game] #board { border-radius: 0; }

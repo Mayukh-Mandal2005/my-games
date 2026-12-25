@@ -183,6 +183,8 @@ test('leaving, coming back, and handing over a room', () => {
   const h = make(); h.adopt(v, ps[1].id, 't'); assert.equal(h.host, ps[1].id); h.back(ps[2].id); run(h, 6200);
   assert.equal(h.phase, 'choose'); assert.equal(h.get(ps[1].id).score, 70); assert(h.add({ name: 'New' }).id !== ps[2].id);
   h.leave(ps[2].id); h.leave(h.players.at(-1).id); assert.equal(h.phase, 'lobby');
+  const k = make(), qs = ['A', 'B', 'C'].map(name => k.add({ name })); k.start(); k.pick(0); k.handle(qs[1].id, { t: 'say', text: k.word.word }); k.flush(); const w = last(qs[1].id), won = w.players.find(p => p.id === qs[1].id).delta;
+  const j = make(); j.adopt(w, qs[1].id, 't'); assert(won > 0); assert.equal(j.get(qs[1].id).score, won, 'a right guess still counts when the host vanishes');
 });
 test('bad drawing steps are refused', () => {
   for (const o of [null, 5, {}, { k: 'z' }, { k: 'b', p: 'x' }, { k: 'a', p: [1] }, { k: 'a', p: Array(1000).fill(0) }]) assert.equal(DJ.cleanOp(o), null);
