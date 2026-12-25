@@ -51,7 +51,7 @@
       <p id="inviteText">Send the link. It opens straight into this room.</p>
       <div class="row" id="inviteRow"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="big" type="button">Share</button></div>
       <ul id="crowd"></ul>
-      <button id="addBot" class="chip" type="button">Add a computer idiot</button>
+      <div class="chips"><button id="addBot" class="chip" type="button">Add a computer idiot</button><button class="chip trick" type="button"></button></div>
       <button id="start" class="big hot" type="button">Start the day</button>
       <p id="startNote"></p>
     </section>
@@ -61,17 +61,21 @@
   <main id="game"><div class="hole"></div></main>
 
   <main id="end">
-    <section class="label">
+    <section id="judge" class="label">
+      <div id="vote"><h2>Who did it on purpose?</h2><p id="voteText"></p><div id="suspects"></div></div>
+      <div id="truth" hidden><b id="truthName"></b><p id="truthText"></p></div>
       <h2 id="verdict"></h2>
       <p id="sum"></p>
       <ol id="day"></ol>
       <ol id="table"></ol>
       <div class="row"><button id="again" class="big hot" type="button">Another day</button><button id="toLobby" class="big" type="button">Back to the room</button></div>
+      <button class="chip trick" type="button"></button>
       <p id="endNote"></p>
     </section>
-    <div class="hole"></div>
+    <div class="hole"><p id="film" hidden></p></div>
   </main>
 
+  <p id="secret" hidden></p>
   <div id="card" role="status"></div>
   <div id="stamp" role="status"></div>
   <div id="result" class="label"><h2 id="resTitle"></h2><div id="stars"></div><p id="resText"></p><button id="next" class="big hot" type="button">Next</button></div>

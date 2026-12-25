@@ -2,7 +2,7 @@
 const assert = require('node:assert'); let FI;
 for (const f of ['sim', 'bots', 'game', 'sync']) FI = require(`./${f}.js`);
 FI.config = { maxPlayers: 8 };
-const days = Number(process.argv[2]) || 16, total = {}, falls = {}; let biggest = 0;
+const days = Number(process.argv[2]) || 24, total = {}, falls = {}; let biggest = 0;
 for (let d = 0; d < days; d++) {
   const g = new FI.Game(() => {}), n = 1 + d % 8; for (let i = 0; i < n; i++) g.add({ bot: true });
   for (let i = 0; i < 120; i++) g.tick(); g.start(); let t = 0, seen = 0;
@@ -12,9 +12,10 @@ for (let d = 0; d < days; d++) {
     for (const e of g.w.ev) if (e[0] > seen) { seen = e[0]; if (e[1] === 'fall') falls[e[3]] = (falls[e[3]] || 0) + 1; }
     if (t % 40 === 0) biggest = Math.max(biggest, FI.pack(g.w).length);
   }
-  assert.equal(g.stars.length, 5); g.stars.forEach((s, i) => (total[FI.JOBS[i].id] ||= []).push(s));
+  assert.equal(g.stars.length, 5); assert.equal(new Set(g.plan).size, 5, 'five different jobs'); g.stars.forEach((s, i) => (total[g.plan[i]] ||= []).push(s));
 }
-for (const id in total) { console.log(id.padEnd(6), 'stars', total[id].join(' ')); assert(total[id].filter(s => s > 0).length > days * .6, `${id} can be done`); }
+for (const id in total) { console.log(id.padEnd(6), 'stars', total[id].join(' ')); assert(total[id].filter(s => s > 0).length > total[id].length * .7, `${id} can be done`); }
+assert.equal(Object.keys(total).length, FI.JOBS.length, 'every job comes up');
 console.log('falls', JSON.stringify(falls), ' largest update', biggest, 'bytes'); assert(biggest < 1800);
 
 // People come and go in the middle of a job: every limb always belongs to somebody.
@@ -29,9 +30,25 @@ console.log('falls', JSON.stringify(falls), ' largest update', biggest, 'bytes')
 { const w = FI.newWorld(); FI.startJob(w, 0, 4); for (let i = 0; i < 900; i++) FI.step(w, true); assert(!w.ev.some(e => e[1] === 'fall'), 'standing still is safe');
   for (const l of [2, 3]) w.lim[l].on = 1; for (let i = 0; i < 40; i++) FI.step(w, true); assert(w.limp > 0, 'no feet, no standing'); for (let i = 0; i < 200; i++) { w.lim[2].on = w.lim[3].on = 0; FI.step(w, true); } assert(!w.limp && w.lim[2].at && w.lim[3].at, 'and up again'); assert(w.b[1] < -100); }
 
+// Surprises: answer Mummy or get the slipper; sneeze on two feet or fall.
+{ const day = (kind, act) => { const w = FI.newWorld(); FI.startJob(w, 1, 4, 'road'); w.nx = 1e9; w.s.cars.forEach(c => { c.wait = 1e9; }); while (w.ph !== 'play') FI.step(w, true); for (let i = 0; i < 70; i++) FI.step(w, true); FI.surprise(w, kind); let why = ''; for (let i = 0; i < 900 && !why; i++) { act?.(w); FI.step(w, true); why = w.ev.find(e => ['fall', 'hello', 'phew'].includes(e[1])); } return why ? why[1] === 'fall' ? why[3] : why[1] : 'fine'; };
+  const point = (w, i, p) => { const j = FI.joint(w, i), L = w.lim[i]; L.on = 1; L.x = p.x - j.x; L.y = p.y - j.y; };
+  assert.equal(day('call'), 'mummy'); assert.equal(day('call', w => { const q = w.q; if (q?.k === 'call') { const i = q.h < 0 ? q.s > 0 ? 1 : 0 : q.h; point(w, i, q.h < 0 ? FI.pocket(w, q) : FI.ear(w, i)); } }), 'hello');
+  assert.equal(day('sneeze'), 'fine'); assert.equal(day('sneeze', w => { if (w.q && w.q.end - w.t < 20) point(w, 3, { x: FI.at(w, 0).x + 20, y: -40 }); }), 'sneeze'); assert.equal(day('sneeze', w => { if (w.q) point(w, 1, FI.at(w, 2)); }), 'phew'); }
+
+// The traitor: only their own copy of the news says so, the vote decides, and nobody can vote twice or for themselves.
+for (const right of [true, false]) {
+  const sent = new Map(), g = new FI.Game((id, m) => sent.set(id, m.s)), ids = ['A', 'B', 'C'].map(name => g.add({ name }).id); g.handle(ids[1], { t: 'trick', on: true }); assert(!g.trick, 'only the host decides'); g.handle(ids[0], { t: 'trick', on: true }); g.handle(ids[0], { t: 'start' });
+  const spy = g.spy, rest = ids.filter(id => id !== spy); assert(spy); g.flush(); assert(sent.get(spy).spy); for (const id of rest) assert(!JSON.stringify(sent.get(id)).includes('"spy"'), 'nobody else is told');
+  g.judge([0, 'fall', g.own.findIndex(o => o.includes(spy)), 'tip']); g.w.ph = 'play'; for (let i = 0; i < 3; i++) g.judge([0, 'fall', g.own.findIndex(o => o.includes(spy)), 'tip']); assert.equal(g.bad, 3);
+  g.w.no = 4; g.w.ph = 'done'; g.w.end = 0; g.tick(); assert(g.vote.open); g.handle(rest[0], { t: 'vote', id: rest[0] }); assert(!g.vote.by[rest[0]]);
+  g.handle(rest[0], { t: 'vote', id: right ? spy : rest[1] }); g.handle(rest[0], { t: 'vote', id: rest[1] }); g.handle(rest[1], { t: 'vote', id: right ? spy : rest[0] }); g.handle(ids[0], { t: 'start' }); assert(g.vote.open, 'first the vote'); g.handle(spy, { t: 'vote', id: rest[0] }); g.tick();
+  assert.equal(g.vote.open, 0); assert.equal(g.vote.caught, right); assert.equal(g.vote.who, spy);
+}
+
 // A guest with lag: how far is the body they see from where the host really has it?
 for (const [lag, jitter] of [[25, 5], [60, 20], [120, 40]]) {
-  const g = new FI.Game(() => {}); g.add({ name: 'Host' }); const me = g.add({ name: 'Guest' }).id; g.add({ bot: true }); g.add({ bot: true }); g.start(); g.shift = 0; g.deal();
+  const g = new FI.Game(() => {}); g.add({ name: 'Host' }); const me = g.add({ name: 'Guest' }).id; g.add({ bot: true }); g.add({ bot: true }); g.fresh = false; g.bag = ['climb', 'chai', 'road']; g.start(); g.shift = 0; g.deal();
   const u = new FI.Guest(), wire = [], truth = new Map(), late = []; u.rtt = lag * 2 + jitter; const mine = g.own.findIndex(o => o.includes(me)); let sum = 0, n = 0, jumps = 0, prev = null;
   for (let now = 0; now < 60000; now += 1000 / 60) {
     g.tick(); truth.set(g.w.t, g.w.b.slice()); if (g.w.t % 3 === 0) { const s = FI.pack(g.w); wire.push([now + lag + Math.random() * jitter, x => u.news(s, x)]); }

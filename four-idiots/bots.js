@@ -26,6 +26,15 @@ var FI = globalThis.FI || (globalThis.FI = {});
     const high = abs(me.x - m.to) > 24 ? 40 : 16, q = pull(w, i, m, m.to, FI.ground(w, m.to) - high, m.pet ? 4 : 5); return abs(me.x - m.to) < 9 ? rest(m, w, 6) : q;
   }
 
+  // A surprise comes before the job. Returns nothing when this limb can carry on.
+  function interrupt(w, i, m) {
+    const q = w.q; if (!q || q.k === 'chappal') return; const leg = FI.isLeg(i);
+    if (q.k === 'sneeze' && (leg || w.job === 'climb') && w.t > q.t + 40) { if (!m.on) return OFF; if (w.t > q.end - 60) { m.top = 0; return rest(m, w, 4); } return; }
+    if (q.k !== 'call' || leg || i !== (q.h < 0 ? q.s > 0 ? 1 : 0 : q.h) || w.t < q.t + 40) return w.job === 'climb' && q.k === 'call' && !m.on ? OFF : undefined;
+    if (w.job === 'climb' && w.lim.some((l, k) => k !== i && !l.at)) return m.on ? undefined : OFF;
+    const p = q.h < 0 ? FI.pocket(w, q) : FI.ear(w, i); return pull(w, i, m, p.x, p.y, 6);
+  }
+
   const brains = {
     alarm(w, i, m) {
       const c = FI.CLOCKS[w.s.hit]; if (!c) return OFF;
@@ -41,6 +50,18 @@ var FI = globalThis.FI || (globalThis.FI = {});
     chai(w, i, m) {
       if (FI.isLeg(i)) return walk(w, i, m, FI.CHAI_END, () => abs(FI.tilt(w)) > .14);
       const a = FI.at(w, 3), b = FI.at(w, 4), j = FI.joint(w, i), mid = FI.at(w, 1).y + 44; if (abs(FI.tilt(w)) > .05 || abs((a.y + b.y) / 2 - mid) > 14) return pull(w, i, m, j.x, mid, 2.4); m.on = 0; return OFF;
+    },
+    puri(w, i, m) {
+      const s = w.s, far = [0, 1].map(k => s.o[k].k ? (abs(s.o[k].x) > 118 ? abs(s.o[k].x) - 72 : 0) * FI.side(k) : 0), first = s.o[0].till < s.o[1].till ? 0 : 1;
+      if (FI.isLeg(i)) return walk(w, i, m, far[first] || far[1 - first] || 0);
+      if (s.h[i]) { const h = FI.at(w, 2); return pull(w, i, m, h.x, h.y + FI.MOUTH, 6); }
+      const o = s.o[i], j = FI.joint(w, i); return o.k && w.t > o.t + 20 && hypot(o.x - j.x, o.y - j.y) < 124 ? pull(w, i, m, o.x, o.y, 6) : m.on ? rest(m, w, 5) : OFF;
+    },
+    bite(w, i, m) {
+      const s = w.s, p = s.order[s.i], leg = FI.isLeg(i), stomp = p === 4 || p === 5; if (p === undefined) return OFF;
+      if (w.t < s.from + FI.BUG_FLY + 24) return m.on ? rest(m, w, 4) : OFF; const q = FI.bugSpot(w, p);
+      if (leg) return stomp ? i === p - 2 || !w.lim[p - 2].at ? OFF : pull(w, i, m, q.x, q.y, 6) : walk(w, i, m, p > 5 ? (p === 6 ? -88 : 88) : 0);
+      const hand = p === 2 ? 1 : p === 3 ? 0 : p > 5 ? p - 6 : s.i % 2, j = FI.joint(w, i); return stomp || i !== hand || p > 5 && hypot(q.x - j.x, q.y - j.y) > 122 ? OFF : pull(w, i, m, q.x, q.y, 7);
     },
     climb(w, i, m) {
       const hs = FI.holds(w.seed), L = w.lim[i], me = FI.at(w, i + 3), leg = FI.isLeg(i);
@@ -64,6 +85,6 @@ var FI = globalThis.FI || (globalThis.FI = {});
       return abs(me.x - x) < 14 || !o.at || abs(w.ln) > .2 || w.t > s.due - 85 && s.due > w.t + 0 && p.some(q => q[1] < 0) ? OFF : pull(w, i, m, x, -24, 6);
     },
   };
-  FI.think = (w, i, m) => { if (w.limp || w.ph === 'done') { m.on = 0; m.top = 0; return OFF; } if (w.ph !== 'play') { m.on = 0; return OFF; } return brains[w.job]?.(w, i, m) || OFF; };
+  FI.think = (w, i, m) => { if (w.limp || w.ph === 'done') { m.on = 0; m.top = 0; return OFF; } if (w.ph !== 'play') { m.on = 0; return OFF; } return interrupt(w, i, m) || brains[w.job]?.(w, i, m) || OFF; };
 }
 if (typeof module !== 'undefined') module.exports = FI;
