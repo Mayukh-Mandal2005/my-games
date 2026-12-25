@@ -22,7 +22,7 @@ Free browser games. The games are plain files, and a small Cloudflare server in 
 | `rotten-egg/` | Last-one-standing mini-games |
 | `dunkem/` | Bumper car battle |
 | `pile-up/` | One shared tower a day, climbed on the bodies of those who tried |
-| `drowned-bells/` | Turn-based strategy (single player) |
+| `drowned-bells/` | Turn-based strategy, alone or against a friend: on one device, or each on their own |
 | `ring-and-run/` | 3D runner (single player) |
 
 The home page is `index.html`, with everything else in `home/`: `style.css`, `main.js` (buttons and links), `crew.js` (the living symbol), `ripples.js` (the colour rings behind it), `app.js` (the Install button) and `flow.js` (what happens when the page scrolls or a genre is chosen). To add a game, copy one of the cards in `index.html`, give it a colour (`--c`) and its genres (`data-genres`), put an 800x600 picture in `thumbs/`, and optionally give the crew a scene in `home/crew.js`. For the preview people see when a link is posted, copy the `og:` lines from another game's page and run `node share-pictures.mjs <game>`, which makes `share/<game>.jpg` from the card.

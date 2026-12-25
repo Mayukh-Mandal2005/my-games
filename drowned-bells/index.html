@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>The Drowned Bells</title>
-<meta name="description" content="Walk your soldiers out to the old bells and get them home before the sea comes in. A strategy game for one. Free, no sign-up, plays in the browser.">
+<meta name="description" content="Walk your soldiers out to the old bells and get them home before the sea comes in. A strategy game for one or two. Free, no sign-up, plays in the browser.">
 <meta property="og:site_name" content="Game Over Bhai">
 <meta property="og:title" content="The Drowned Bells">
-<meta property="og:description" content="Walk your soldiers out to the old bells and get them home before the sea comes in. A strategy game for one. Free, no sign-up, plays in the browser.">
+<meta property="og:description" content="Walk your soldiers out to the old bells and get them home before the sea comes in. A strategy game for one or two. Free, no sign-up, plays in the browser.">
 <meta property="og:image" content="https://gameoverbhai.mandalbuilds.workers.dev/share/drowned-bells.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -74,7 +74,7 @@ body dialog.leaving{background:var(--sea);border-radius:10px}
 .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .cards button{display:flex;flex-direction:column;align-items:center;padding:6px 4px 8px;line-height:1.15;gap:2px}.cards img{width:72px;height:72px}.cards b{font-weight:700}.cards span{font-size:14px;color:var(--dim)}
 .rites{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.rites button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 10px;text-align:left;align-items:center;padding:10px}.rites svg{width:40px;height:40px;grid-row:span 2}.rites span{font-size:14px;line-height:1.25;color:var(--dim);grid-column:2/4}.rites em{font:700 20px "Grenze Gotisch",serif}
-#note{margin:10px 0 0;font-size:15px;color:var(--dim)}
+#tnote{margin:10px 0 0;font-size:15px;color:var(--dim)}
 #toast{position:fixed;left:50%;top:128px;transform:translateX(-50%);padding:8px 18px;font:700 24px/1.15 "Grenze Gotisch",serif;text-align:center;pointer-events:none;transition:opacity .25s;opacity:0;max-width:calc(100vw - 32px)}#toast.on{opacity:1}
 #tip{position:fixed;transform:translate(-50%,-100%);padding:6px 12px;pointer-events:none;text-align:center;font-size:15px;line-height:1.25;white-space:nowrap}#tip b{font:700 22px/1 "Grenze Gotisch",serif}
 #coach{position:fixed;left:10px;bottom:118px;width:400px;padding:12px 16px 14px 8px;background:var(--ink);color:#0a2c31;display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px;align-items:center;z-index:3}#coach>img{width:92px;height:92px;align-self:end}#coach h3{font-size:26px;margin-bottom:4px}#coach p{margin:0 0 10px;font-size:19px;line-height:1.3}
@@ -105,19 +105,25 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 .pick{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.pick button{padding:6px 8px;line-height:1.2}.pick button[aria-pressed=true]{background:var(--ink);color:var(--sea);font-weight:700}
 #trait{margin:6px 0 0;font-size:15px;color:var(--dim);min-height:2.6em}
 #title .row{margin-top:0}#title .go{flex:1 1 100%;font-size:26px;min-height:62px}#title details{margin:6px 0 -8px}
+#title #duo{background:var(--ink);color:var(--sea)}#title #duo:hover{background:#d5e4dd}#title.invited #duo{order:-1;background:#d13a26;color:#fff}#title.invited #duo:hover{background:#b92f1d}#title.invited #start{flex:0 1 auto;font-size:inherit;font-weight:500;min-height:44px;padding:6px 14px;background:var(--sea2)}
+#invite h2{font-size:38px}#invite p{margin:8px 0}#invite #codeBig{font-size:34px;line-height:1;font-weight:800;letter-spacing:.14em;margin:12px 0}#codeBig:empty,#note:empty,#fnote:empty{display:none}#note{margin:12px 0 0;font-weight:700}#fnote{font-weight:700}#title #invite .row{margin:12px 0 10px}#invite #wait{margin:0}#invite .row button:not(.go){flex:1 1 auto}
+.code{display:flex;gap:6px}.code input{font:inherit;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--sea);background:var(--ink);border:0;border-radius:6px;min-height:44px;padding:6px 12px;flex:1;width:100%}.code input::placeholder{letter-spacing:0;text-transform:none;font-weight:500;color:#4c6a69}
 @media(max-width:900px){#top{grid-template-columns:minmax(0,1fr) auto}#tide{grid-row:2;grid-column:1/3;width:auto;justify-self:stretch}#slots{height:40px}#lords{flex-direction:row;flex-wrap:wrap}#toast{top:200px}}
 @media(max-width:900px) and (min-width:621px){#tide{width:372px;justify-self:center}}
 @media(max-width:620px){#top{padding:8px;gap:6px;grid-template-columns:minmax(0,1fr)}#top>*{grid-column:1;grid-row:auto}#lords{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);justify-self:stretch}.lord{padding:4px 8px 4px 0;column-gap:8px;grid-template-columns:8px minmax(0,1fr) auto}.lord i{margin:-4px 0}.w{display:none}#menu{pointer-events:none}#menu button{pointer-events:auto}#tray:not([hidden])~#bar #info,#game:not(.school) #coach:has(~#tray:not([hidden])){display:none}
 #bar{flex-direction:column;align-items:stretch;gap:6px;padding:8px}#info{width:auto;min-height:74px;grid-template-columns:56px minmax(0,1fr);padding:8px 10px}#info img{width:56px;height:56px}#info h3{font-size:22px}#acts{margin:0}#acts button{flex:1;padding:6px 8px}#acts #end{flex:1.5;padding:6px 8px}
 #tray{left:8px;right:8px;bottom:68px;width:auto;padding:12px}.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.cards img{width:56px;height:56px}.rites{grid-template-columns:minmax(0,1fr)}
 #goal b{font-size:23px}.third #goal{top:auto;bottom:212px}.third #slots,.third #info{display:none}.third #tide{padding-bottom:8px}.third #toast{top:168px}.third .moves{flex-direction:column;align-items:stretch;width:min(176px,calc(100vw - 164px));gap:6px;bottom:68px}.moves button{min-height:44px!important}.moves small{display:none}.moves #fstrike small{display:block}.third #goal{bottom:auto;top:182px}.third #toast{top:262px}
-#coach,.school #coach{left:8px;right:8px;width:auto;bottom:148px;padding:8px 12px 10px 4px;grid-template-columns:68px minmax(0,1fr)}.school #coach{bottom:70px}#coach>img{width:68px;height:68px}#coach p{font-size:17px;margin-bottom:6px}.school.s-lords #lords{display:grid}.school #tray{bottom:auto;top:130px}.school #tray #note{display:none}#toast{top:214px;font-size:21px}
+#coach,.school #coach{left:8px;right:8px;width:auto;bottom:148px;padding:8px 12px 10px 4px;grid-template-columns:68px minmax(0,1fr)}.school #coach{bottom:70px}#coach>img{width:68px;height:68px}#coach p{font-size:17px;margin-bottom:6px}.school.s-lords #lords{display:grid}.school #tray{bottom:auto;top:130px}.school #tray #tnote{display:none}#toast{top:214px;font-size:21px}
 #title{align-items:stretch;padding:20px 16px 16px}#title form{display:flex;flex-direction:column}#title .pane{margin-top:auto}#title .lead{margin:10px 0 24px;font-size:17px}#title h1{font-size:64px;margin-bottom:0}.sheet table{font-size:14px}.sheet .long{display:none}}
 /* A tablet held upright: the name in the sky, the buttons on the sea, the island between them. */
 @media(min-width:621px) and (orientation:portrait){#title{align-items:stretch;padding-block:40px}#title form{display:flex;flex-direction:column}#title .pane{margin-top:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(min-width:621px) and (max-height:800px){#title h1{font-size:78px}}
 /* Phone held sideways: smaller panels so the island can be seen. */
 @media (orientation:landscape) and (max-height:520px){
+#title{padding:14px clamp(14px,3vw,40px)}#title form{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);grid-template-rows:auto auto 1fr;column-gap:24px;align-items:start}#title form>*{grid-column:1;justify-self:start}#title h1{font-size:clamp(40px,7.4vw,64px)}#title .lead{font-size:17px;margin:12px 0}
+#title form>.pane{grid-column:2;grid-row:1/4;justify-self:stretch;align-self:center;margin:0;padding:12px 14px}#title .go{font-size:22px;min-height:50px}#invite h2{font-size:28px}#invite p{margin:4px 0;font-size:15px;line-height:1.3}#invite #codeBig{font-size:26px;margin:6px 0}#title #invite .row{margin:8px 0 6px}
 #top{padding:6px;gap:6px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.lord{padding:2px 8px 2px 0;column-gap:6px}.lord i{margin:-2px 0}.lord .s{display:none}.lord .n{font-size:19px}
 #lords{flex-direction:column;flex-wrap:nowrap}#tide{grid-row:1;grid-column:2;justify-self:center;width:min(280px,38vw);padding:4px 8px}#menu{grid-row:1;grid-column:3}#tide h2{font-size:19px}#tide p span{font-size:12px}#slots{height:30px}
 #menu{width:144px}
@@ -161,14 +167,23 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 
 <div id="title"><form onsubmit="return false">
   <h1>The Drowned Bells</h1>
-  <p class="lead">Walk your soldiers out to the old bells. Get them home before the sea comes in. Every bell with your flag on it scores at high tide.</p>
-  <div class="pane">
-    <div class="row"><button class="go" id="start">Play</button><button id="resume" hidden>Continue</button><button id="learn">Lessons</button><button id="how">Rules</button><button id="home" class="go-home" type="button"></button></div>
+  <p class="lead" id="lead">Walk your soldiers out to the old bells. Get them home before the sea comes in. Every bell with your flag on it scores at high tide.</p>
+  <div class="pane" id="home-pane">
+    <div class="row"><button class="go" id="start">Play</button><button class="go with-friends" id="duo" type="button">Play with a friend</button><button id="resume" hidden>Continue</button><button id="learn">Lessons</button><button id="how">Rules</button><button id="home" class="go-home" type="button"></button></div>
     <details><summary>Change house, rival or difficulty</summary>
     <fieldset><legend>Your house</legend><div class="pick" data-set="house"></div><p id="trait"></p></fieldset>
     <fieldset><legend>Against</legend><div class="pick" data-set="foe"></div></fieldset>
     <fieldset id="lvl"><legend>Difficulty</legend><div class="pick" data-set="level"></div></fieldset>
-    <fieldset><legend>Game length</legend><div class="pick" data-set="len"></div></fieldset></details>
+    <fieldset><legend>Game length</legend><div class="pick" data-set="len"></div></fieldset>
+    <fieldset class="with-friends"><legend>Join a friend with their code</legend><div class="code"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="Room code"><button id="join" type="button">Join</button></div></fieldset></details>
+    <p id="note" role="status"></p>
+  </div>
+  <div class="pane" id="invite" hidden>
+    <h2 id="ihead">Invite your friend</h2>
+    <p id="inviteText">Send them the link. The game starts by itself when they join. You take turns, each on your own device.</p>
+    <p id="codeBig"></p>
+    <div class="row"><button class="go" id="copy" type="button">Copy the link</button><button id="share" type="button">Share</button><button id="cancel" type="button">Back</button></div>
+    <p id="wait" role="status"></p>
   </div>
   <button type="button" class="fb-open fb-link">Send feedback</button></form>
 </div>
@@ -176,6 +191,8 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 <div id="help" class="sheet" role="dialog" aria-modal="true" aria-labelledby="hh" hidden><div>
   <h2 id="hh">How to play</h2>
   <p>Six bells and one Great Bell lie on ground the sea covers. Walk a soldier onto a bell to claim it. Each time high tide arrives, your bells toll at the start of your next turn: 1 renown each, 2 for the Great Bell. The first house to 5 renown wins a short game. A full one goes to 12, or 9 when three houses play. Standing a soldier on a rival's keep until your next turn begins knocks that house out.</p>
+  <h3>With a friend</h3>
+  <p>"Play with a friend" gives you a link to send. You take turns, each on your own phone, tablet or computer, and watch each other move. If one of you refreshes or loses the internet, open the link again and carry on.</p>
   <h3>Walking and views</h3>
   <p>You walk each soldier yourself, one after another. Move with W A S D, the arrow keys or the thumb stick, or tap where to go. Drag to look around. Lit ground is as far as they can go this turn, and the beam of light marks a good move. The eye button switches between third person, first person and a map view, where you can also use rites.</p>
   <h3>The tide</h3>
@@ -198,7 +215,14 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 <script src="scene.js"></script>
 <script src="sound.js"></script>
 <script src="school.js"></script>
+<script src="../shared/version.js"></script>
+<script src="../shared/net.js"></script>
+<script src="duel.js"></script>
+<script src="room.js"></script>
 <script src="ui.js"></script>
+<script src="../shared/qr/qrcode.js"></script>
+<script src="../shared/qr/qr.js"></script>
+<script src="../shared/offline.js"></script>
 <script src="../shared/home.js"></script>
 <script src="../shared/count.js"></script>
 <script src="../shared/feedback.js"></script>

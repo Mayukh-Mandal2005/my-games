@@ -5,10 +5,12 @@
   const GROUND = ['Deep water', 'Sand', 'Marsh', 'Grass', 'Chalk'];
   const DRY = ['Never dry.', 'Dry only at low tide.', 'Floods only at high tide.', 'Always dry.', 'Always dry. Takes 1 off damage; climbing it costs 2 moves.'];
   const LEVELS = { calm: ['Calm', 'A careless rival'], choppy: ['Choppy', 'A steady rival'], storm: ['Storm', 'A rival that plans for your reply'] };
-  let S = null, sel = null, busy = false, undo = [], tray = null, rite = null, musterAt = null, armed = null, endArmed = false, peek = null, school = null, gameNo = 0, hoverHex = null, R = null;
+  let S = null, sel = null, busy = false, undo = [], tray = null, rite = null, musterAt = null, armed = null, endArmed = false, peek = null, school = null, gameNo = 0, hoverHex = null, R = null, room = null, inbox = [], pumping = false;
   let opt = Object.assign({ house: 'vey', foe: '1', level: 'calm', len: 'short', view: 'third' }, store.get('opt'));
-  const lordName = p => E.HOUSES[S.P[p].house].name, human = p => !S.P[p].ai, mine = () => human(S.cur) && !busy && S.winner == null;
-  const hotseat = () => S.P.filter(p => !p.ai).length > 1;
+  const lordName = p => E.HOUSES[S.P[p].house].name, human = p => room ? p === room.duel.seat : !S.P[p].ai, mine = () => human(S.cur) && !busy && S.winner == null;
+  const hotseat = () => !room && S.P.filter(p => !p.ai).length > 1;
+  // With a friend on another device it is "you" and "your friend". The names of the houses would only confuse.
+  const caller = p => room ? human(p) ? 'You' : 'Your friend' : lordName(p);
 
   // ---------- Computer turns run in a worker so the sea keeps moving ----------
   let worker = null, jobs = {}, jn = 0;
@@ -25,23 +27,24 @@
   // ---------- Starting and saving ----------
   function begin(state, ui) {
     if (!ui) school = null; $('game').className = ui ? ['school', ...ui.map(k => 's-' + k)].join(' ') : '';
-    gameNo++; S = state; undo = []; busy = false; sel = null; tray = null; rite = null; endArmed = false; peek = null; hero = null; done = new Set(); asking = false; shopped = 0; View.ride(null);
+    gameNo++; S = state; undo = []; busy = false; inbox = []; pumping = false; sel = null; tray = null; rite = null; endArmed = false; peek = null; hero = null; done = new Set(); asking = false; shopped = 0; View.ride(null);
     show('title', false); show('finish', false); show('help', false); show('game', true); View.setSpeed(1);
     drawLords(); drawTide(); drawActs(); drawInfo(); measure(); View.load(S); View.setMode(school ? 'map' : opt.view); if (onFoot()) { const k = S.settle.find(s => s.owner === S.cur) || S.settle[0]; View.watch(k.h, 6); View.faceTo(S.bells[0].h); } View.attract(false); View.fit(true); refresh();
-    if (school) return; hint();
-    if (!human(S.cur)) rivals(); else toast(hotseat() ? lordName(S.cur) + ' to move' : 'Your turn');
+    if (school) return; hint(); if (room) { save(); aside(); if (S.winner != null) return finish(); toast(human(S.cur) ? 'Your turn' : 'Your friend goes first'); }
+    if (!human(S.cur)) rivals(); else if (!room) toast(hotseat() ? lordName(S.cur) + ' to move' : 'Your turn');
   }
   function fresh(seed) {
     const other = Object.keys(E.HOUSES).filter(h => h !== opt.house); seed = seed || 1 + Math.floor(Math.random() * 1e6); if (seed % 2) other.reverse();
     const players = [{ house: opt.house }]; if (opt.foe === 'friend') players.push({ house: other[0] }); else for (let i = 0; i < +opt.foe; i++) players.push({ house: other[i], ai: opt.level });
     store.set('opt', opt); begin(E.newGame({ seed, players, target: opt.len === 'short' ? 5 : 0 }));
   }
-  function save() { $('bquit').dataset.note = S && !S.school && S.winner == null ? 'Your game is saved. Continue is on the start screen.' : ''; if (S && S.school) return; store.set('save', S && S.winner == null ? S : null); }
-  function title() { gameNo++; S = null; school = null; $('game').className = ''; show('coach', false); $('hand').hidden = true;
-    show('game', false); show('finish', false); show('title', true); const sv = store.get('save'); show('resume', !!sv); const demo = E.newGame({ seed: 12, players: [{ house: 'vey' }, { house: 'ondry' }] }); demo.bells[0].owner = 0; demo.bells[2].owner = 1; View.load(demo); View.clearMarks(); View.attract(true); }
+  function save() { if (room) { $('bquit').dataset.note = 'Your friend keeps the game. Open the link again to come back.'; return; } $('bquit').dataset.note = S && !S.school && S.winner == null ? 'Your game is saved. Continue is on the start screen.' : ''; if (S && S.school) return; store.set('save', S && S.winner == null ? S : null); }
+  function title() { leaveRoom(); gameNo++; S = null; school = null; $('game').className = ''; show('coach', false); $('hand').hidden = true;
+    show('game', false); show('finish', false); show('title', true); lobby(); const sv = store.get('save'); show('resume', !!sv); const demo = E.newGame({ seed: 12, players: [{ house: 'vey' }, { house: 'ondry' }] }); demo.bells[0].owner = 0; demo.bells[2].owner = 1; View.load(demo); View.clearMarks(); View.attract(true); }
 
   // ---------- Doing things ----------
-  async function run(a) {
+  async function run(a, theirs) {
+    if (room && !theirs && !room.duel.mine(a)) { inbox.push({ S: E.clone(room.duel.S) }); return []; }
     const n = gameNo, ev = E.apply(S, a); await playAll(ev, n); return ev;
   }
   async function playAll(ev, n) {
@@ -49,38 +52,39 @@
       if (n !== gameNo) return;
       if (e.e === 'tide') { peek = null; drawTide(); toast(E.PHASES[e.to]); }
       if (e.e === 'held') { toast('The tide holds'); await View.wait(900); }
-      if (e.e === 'toll') toast(e.gain ? `${lordName(e.p)}: the bells toll for ${e.gain}` : `${lordName(e.p)} has no bells to toll`);
+      if (e.e === 'toll') toast(e.gain ? `${caller(e.p)}: the bells toll for ${e.gain}` : `${caller(e.p)} ${room && human(e.p) ? 'have' : 'has'} no bells to toll`);
       if (e.e === 'fall') toast(`${lordName(e.p)} has fallen`);
-      if (e.e === 'siege') toast(e.p === S.cur && human(e.p) ? 'Hold the keep until your next turn' : `${lordName(e.p)} is at the gates of ${lordName(e.of)}`);
-      if (e.e === 'rite' && !human(e.p)) toast(`${lordName(e.p)}: ${E.RITES[e.r].name.toLowerCase()}`);
+      if (e.e === 'siege') toast(e.p === S.cur && human(e.p) ? 'Hold the keep until your next turn' : `${caller(e.p)} is at the gates of ${room ? 'your keep' : lordName(e.of)}`);
+      if (e.e === 'rite' && !human(e.p)) toast(`${caller(e.p)}: ${E.RITES[e.r].name.toLowerCase()}`);
       const at = e.h != null ? e.h : e.path && e.path[e.path.length - 1]; if (at != null && !human(S.cur) && e.e !== 'heal') View.focus(at);
       await View.play(e, Sound); if (e.e === 'toll' || e.e === 'fall') drawLords();
     }
     if (n === gameNo) View.sync(S);
   }
   async function act(list) {
-    if (!mine()) return; endArmed = false; const n = gameNo; undo.push(E.clone(S)); busy = true; if (hero) { View.letGo(); hero = null; } View.setGoal(null); View.clearMarks(); hideTip();
+    if (!mine()) return; endArmed = false; const n = gameNo; undo.push({ S: E.clone(S), at: room ? room.duel.past.length : 0 }); busy = true; if (hero) { View.letGo(); hero = null; } View.setGoal(null); View.clearMarks(); hideTip();
     for (const a of list) { await run(a); if (n !== gameNo) return; }
     busy = false; if (sel != null) { const u = E.byId(S, sel); if (!u || u.in != null || u.act || (u.mvd && !E.targets(S, u).length)) sel = null; }
-    refresh(); save(); if (S.winner != null) finish();
+    refresh(); save(); if (S.winner != null) finish(); else pump();
   }
   async function endTurn() {
-    if (busy && !human(S.cur)) { View.setSpeed(6); return; } if (!mine()) return;
+    if (busy && !human(S.cur)) { if (!room) View.setSpeed(6); return; } if (!mine()) return;
     if (!may('end')) return nudge(); const c = school ? 0 : caught(); if (c && !endArmed) { endArmed = true; drawActs(); return; }
     endArmed = false; undo = []; sel = null; if (hero) dropHero(); done = new Set(); closeTray(); busy = true; View.clearMarks(); hideTip(); const n = gameNo; drawActs();
     await run({ k: 'end' }); if (n !== gameNo) return; after(n);
   }
   function after(n) {
     if (S.winner != null) { busy = false; refresh(); return finish(); }
-    if (human(S.cur)) { busy = false; View.setSpeed(1); if (onFoot() && hotseat()) View.faceTo(S.bells[0].h); View.fit(false); refresh(); save(); Sound('turn'); if (hotseat()) toast(lordName(S.cur) + ' to move'); else if (!$('toast').classList.contains('on')) toast('Your turn'); hint(); } else rivals();
+    if (human(S.cur)) { busy = false; View.setSpeed(1); if (onFoot() && hotseat()) View.faceTo(S.bells[0].h); View.fit(false); refresh(); save(); Sound('turn'); if (hotseat()) toast(lordName(S.cur) + ' to move'); else if (room || !$('toast').classList.contains('on')) toast('Your turn'); hint(); aside(); } else rivals();
   }
   async function rivals() {
+    if (room) return friendsTurn();
     const n = gameNo; busy = true; refresh(); const t = performance.now(), plan = await think(S); if (n !== gameNo) return;
     await View.wait(Math.max(0, 450 - (performance.now() - t)));
     for (const a of plan) { if (n !== gameNo || S.winner != null) break; await run(a); refresh(); await View.wait(170); }
     if (n !== gameNo) return; if (S.winner == null) await run({ k: 'end' }); if (n === gameNo) after(n);
   }
-  function back() { if (busy || school || !undo.length) return; S = undo.pop(); if (hero) dropHero(); done = new Set(); sel = null; rite = null; endArmed = false; View.sync(S); View.setSea(E.stage(S), 1); refresh(); save(); }
+  function back() { if (busy || school || !undo.length) return; const u = undo.pop(); S = u.S; if (room) room.duel.undo(u.at); if (hero) dropHero(); done = new Set(); sel = null; rite = null; endArmed = false; View.sync(S); View.setSea(E.stage(S), 1); refresh(); save(); }
   function doomed(p) { const s = E.TIDE[E.nextPhase(S)]; return S.units.filter(u => u.in == null && (p == null || u.p === p) && E.UNITS[u.t].cls !== 'boat' && !E.safe(E.UNITS[u.t].cls, S.elev[u.h], s)); }
   const caught = () => doomed(S.cur).length;
 
@@ -121,7 +125,7 @@
     if (!E.safe(cls, S.elev[u.h], next) && cls !== 'boat') return ['Get back to dry ground', WHY[S.phase]]; return ['Walk to the light', 'A good spot for your next turn. ' + WHY[S.phase]];
   }
   function drawFoot() {
-    if (!onFoot()) return; $('game').classList.toggle('still', !hero || !!tray); const my = mine(), [a, b] = my ? goalText() : [S.winner != null ? 'Game over' : lordName(S.cur) + ' is moving', '']; $('goal').innerHTML = `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`; if (hero && View.here() == null) return;
+    if (!onFoot()) return; $('game').classList.toggle('still', !hero || !!tray); const my = mine(), [a, b] = my ? goalText() : [S.winner != null ? 'Game over' : gone ? 'Waiting for your friend' : caller(S.cur) + ' is moving', room && S.winner == null ? WATCH[(S.round - 1) % WATCH.length] : '']; $('goal').innerHTML = `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`; if (hero && View.here() == null) return;
     const h = hero && View.here(), g = tipHex(), l = hero ? foesFrom(h) : [], u = hero && E.byId(S, hero.id); View.setGoal(hero && g != null && g !== h ? { h: g } : null); if (hero) { View.marks('sel', [h]); View.marks('hit', l.map(x => x.v.h)); }
     const c = hero && E.cargoOf(S, u); show('fstrike', !!l.length); if (l.length) $('fstrike').innerHTML = `Strike ${E.UNITS[l[0].v.t].name}<small>${l[0].f.kills ? 'Destroys it' : `Deals ${l[0].f.dealt}, takes ${l[0].f.back}`}</small>`;
     show('fauto', !!hero && !!hero.tip); show('fdone', !!hero); $('fdone').firstChild.nodeValue = hero && h !== u.h ? 'Stop here' : 'Stay put'; show('fland', !!c && !c.mvd && !c.act && E.reach(S, c).size > 0); $('end').classList.toggle('ready', my && !hero && !asking); if (my && !hero && !asking) drawActs();
@@ -167,7 +171,7 @@
   function refresh() { if (!S) return; if (hero) sel = hero.id; drawLords(); drawTide(); drawActs(); drawTray(); drawMarks(); drawInfo(); check(); drive(); }
   function drawLords() {
     $('lords').innerHTML = S.P.map((p, i) => { const pend = S.bells.reduce((a, b) => a + (b.owner === i ? b.great ? 2 : 1 : 0), 0);
-      return `<div class="lord pane ${i === S.cur ? 'on' : ''} ${p.alive ? '' : 'out'}"><i style="background:${View.TEAM[i]}"></i><b><span class="w">${!hotseat() && !p.ai ? 'You, ' : ''}House </span>${E.HOUSES[p.house].name.slice(6)}</b><span class="n">${p.renown}<small>/${S.target}</small></span><span class="s">${pend} <span class="w">on </span>next<span class="w"> toll</span>, ${p.salt} salt</span></div>`; }).join('');
+      return `<div class="lord pane ${i === S.cur ? 'on' : ''} ${p.alive ? '' : 'out'}"><i style="background:${View.TEAM[i]}"></i><b><span class="w">${room || hotseat() || p.ai ? '' : 'You, '}${room ? '' : 'House '}</span>${room ? `${human(i) ? 'You' : 'Friend'}${human(i) || !gone ? '' : ', away'}<span class="w">, ${E.HOUSES[p.house].name}</span>` : E.HOUSES[p.house].name.slice(6)}</b><span class="n">${p.renown}<small>/${S.target}</small></span><span class="s">${pend} <span class="w">on </span>next<span class="w"> toll</span>, ${p.salt} salt</span></div>`; }).join('');
   }
   function drawTide() {
     const np = E.nextPhase(S), to = (E.TOLL_PHASE - S.phase + 6) % 6 || 6, nm = E.PHASES[S.phase], nx = E.PHASES[np];
@@ -183,16 +187,16 @@
   function drawActs() {
     const m = mine(), c = m ? caught() : 0, idle = m ? S.units.filter(u => u.p === S.cur && u.in == null && !u.mvd && !u.act).length : 0;
     $('bundo').disabled = !m || !undo.length; $('bmuster').disabled = $('brites').disabled = !m; $('bmuster').classList.toggle('on', tray === 'muster'); $('brites').classList.toggle('on', tray === 'rites' || !!rite);
-    $('end').innerHTML = S.winner != null ? 'Game over' : !human(S.cur) ? 'Speed up<small>' + E.HOUSES[S.P[S.cur].house].name + ' is moving</small>' : endArmed ? `End anyway<small>${c} will be caught by the tide</small>` : 'End turn' + (idle && !(onFoot() && !hero && !asking) ? `<small>${idle} yet to move</small>` : '');
-    $('end').disabled = S.winner != null || busy && human(S.cur);
+    $('end').innerHTML = S.winner != null ? 'Game over' : !human(S.cur) && room ? 'Friend’s turn' : !human(S.cur) ? 'Speed up<small>' + E.HOUSES[S.P[S.cur].house].name + ' is moving</small>' : endArmed ? `End anyway<small>${c} will be caught by the tide</small>` : 'End turn' + (idle && !(onFoot() && !hero && !asking) ? `<small>${idle} yet to move</small>` : '');
+    $('end').disabled = S.winner != null || busy && human(S.cur) || room && !human(S.cur);
   }
   function drawTray() {
     $('game').classList.toggle('still', !hero || !!tray);
     show('tray', !!tray); if (!tray) return; const P = S.P[S.cur], dis = !mine();
     if (tray === 'muster') {
       const own = S.settle.filter(s => s.owner === S.cur); if (!own.some(s => s.h === musterAt)) musterAt = (own.find(s => !s.used) || own[0] || {}).h; const st = own.find(s => s.h === musterAt);
-      let vn = 0; $('tray').innerHTML = `<header><h2>Muster</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="seg">${own.map(s => `<button data-at="${s.h}" aria-pressed="${s.h === musterAt}">${s.type === 'keep' ? 'Keep' : 'Village ' + ++vn}${s.used ? ', used' : ''}</button>`).join('')}</div><div class="cards">${Object.keys(E.UNITS).map(t => `<button data-t="${t}" ${dis || !st || E.canRecruit(S, st, t) == null ? 'disabled' : ''} title="${E.UNITS[t].note}"><img src="${View.portrait(t, S.cur)}" alt=""><b>${E.UNITS[t].name}</b><span>${E.costOf(S, S.cur, t)} salt</span></button>`).join('')}</div><p id="note">${st && st.used ? 'This settlement has already mustered this turn.' : E.armySize(S, S.cur) >= E.UNIT_CAP ? 'Your army is full at eight figures.' : `You have ${P.salt} salt. New figures can act next turn. A Cog needs water beside the settlement.`}</p>`;
-    } else $('tray').innerHTML = `<header><h2>Rites of the sea</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="rites">${Object.entries(E.RITES).map(([r, d]) => `<button data-r="${r}" ${dis || !E.canRite(S, r) ? 'disabled' : ''}>${RICON[r]}<b>${d.name}</b><em>${E.riteCost(S, S.cur, r)}</em><span>${d.note}</span></button>`).join('')}</div><p id="note">${P.rited ? 'You have used your rite for this turn.' : `You have ${P.salt} salt. One rite a turn, and each one makes the next cost 1 more.`}</p>`;
+      let vn = 0; $('tray').innerHTML = `<header><h2>Muster</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="seg">${own.map(s => `<button data-at="${s.h}" aria-pressed="${s.h === musterAt}">${s.type === 'keep' ? 'Keep' : 'Village ' + ++vn}${s.used ? ', used' : ''}</button>`).join('')}</div><div class="cards">${Object.keys(E.UNITS).map(t => `<button data-t="${t}" ${dis || !st || E.canRecruit(S, st, t) == null ? 'disabled' : ''} title="${E.UNITS[t].note}"><img src="${View.portrait(t, S.cur)}" alt=""><b>${E.UNITS[t].name}</b><span>${E.costOf(S, S.cur, t)} salt</span></button>`).join('')}</div><p id="tnote">${st && st.used ? 'This settlement has already mustered this turn.' : E.armySize(S, S.cur) >= E.UNIT_CAP ? 'Your army is full at eight figures.' : `You have ${P.salt} salt. New figures can act next turn. A Cog needs water beside the settlement.`}</p>`;
+    } else $('tray').innerHTML = `<header><h2>Rites of the sea</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="rites">${Object.entries(E.RITES).map(([r, d]) => `<button data-r="${r}" ${dis || !E.canRite(S, r) ? 'disabled' : ''}>${RICON[r]}<b>${d.name}</b><em>${E.riteCost(S, S.cur, r)}</em><span>${d.note}</span></button>`).join('')}</div><p id="tnote">${P.rited ? 'You have used your rite for this turn.' : `You have ${P.salt} salt. One rite a turn, and each one makes the next cost 1 more.`}</p>`;
   }
   const CLOSE = '<svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>', wv = y => `<path d="M4 ${y}q4-5 8 0t8 0 8 0 8 0"/>`, svg = s => `<svg viewBox="0 0 40 40" fill="none" stroke="#8fe0c4" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round">${s}</svg>`;
   const RICON = { hold: svg(wv(27) + wv(34) + '<path d="M9 14h22M9 8h22"/>'), call: svg(wv(27) + wv(34) + '<path d="M20 20V6M14 11l6-6 6 6"/>'), raise: svg('<path d="M20 20l12 6-12 7-12-7zM20 14V4M15 8l5-5 5 5"/>'), sink: svg('<path d="M20 20l12 6-12 7-12-7zM20 3v11M15 10l5 5 5-5"/>') };
@@ -227,7 +231,7 @@
     } else if (h != null) {
       const e = S.elev[h], b = E.bellAt(S, h), st = E.settleAt(S, h), who = o => o < 0 ? 'Unclaimed' : 'Held by ' + lordName(o);
       box.innerHTML = `<div><h3>${b ? b.great ? 'The Great Bell' : 'Drowned bell' : st ? st.type === 'keep' ? 'Keep' : 'Village' : GROUND[e]}</h3><p>${b ? `<strong>${who(b.owner)}.</strong> Tolls for ${b.great ? 2 : 1}. ` : st ? `<strong>${who(st.owner)}.</strong> Pays ${st.type === 'keep' ? E.KEEP_SALT : E.VILLAGE_SALT} salt a turn. ` : ''}${b || st ? `On ${GROUND[e].toLowerCase()}. ` : ''}${DRY[e]}</p></div>`;
-    } else box.innerHTML = rite ? `<div><h3>${E.RITES[rite].name}</h3><p>Pick a marked hex within two of your soldiers. Press Esc or Rites to cancel.</p></div>` : !human(S.cur) ? `<div><h3>${lordName(S.cur)}</h3><p>Watching their move.</p></div>` : `<div><h3>${hotseat() ? lordName(S.cur) : 'Your turn'}</h3><p>Tap a ringed figure to move it. Hold bells when high tide comes. First to ${S.target} points wins.</p></div>`;
+    } else box.innerHTML = rite ? `<div><h3>${E.RITES[rite].name}</h3><p>Pick a marked hex within two of your soldiers. Press Esc or Rites to cancel.</p></div>` : !human(S.cur) ? `<div><h3>${caller(S.cur)}</h3><p>${!room ? 'Watching their move.' : onFoot() ? `Drag to look around while you wait. First to ${S.target} points wins.` : WATCH[(S.round - 1) % WATCH.length]}</p></div>` : `<div><h3>${hotseat() ? lordName(S.cur) : 'Your turn'}</h3><p>Tap a ringed figure to move it. Hold bells when high tide comes. First to ${S.target} points wins.</p></div>`;
   }
   let toastT; function toast(s) { if (school && /move$|^Your turn$|no bells/.test(s)) return; const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1900); }
   const hideTip = () => show('tip', false);
@@ -341,7 +345,7 @@
   function hint() { if (!onFoot() && S && S.practice && !school && S.winner == null && human(S.cur)) say(bubble(School.HINTS[S.phase](S), '<button data-c="hide">Got it</button>')); else if (!school) show('coach', false); measure(); if (S) View.fit(false); }
   $('coach').addEventListener('click', e => {
     const c = e.target.dataset.c; if (!c) return; Sound('pick');
-    if (c === 'next') nextStep(); else if (c === 'more') startSchool(school.list, school.i + 1); else if (c === 'again') startSchool(school.list, school.i); else if (c === 'tricks') startSchool(School.TRICKS, 0); else if (c === 'practice') practice(); else if (c === 'leave') title(); else if (c === 'hide') { show('coach', false); measure(); View.fit(false); }
+    if (c === 'next') nextStep(); else if (c === 'more') startSchool(school.list, school.i + 1); else if (c === 'again') startSchool(school.list, school.i); else if (c === 'tricks') startSchool(School.TRICKS, 0); else if (c === 'practice') practice(); else if (c === 'leave') title(); else if (c === 'alone') alone(); else if (c === 'retry') room.hop(); else if (c === 'link') copyLink(e.target); else if (c === 'hide') { show('coach', false); measure(); View.fit(false); }
   });
   // The pointer follows whatever the lesson asks for, even while the camera moves.
   (function point() {
@@ -353,12 +357,96 @@
   // ---------- The end ----------
   function finish() {
     if (!S.school) store.set('save', null); show('coach', false); const w = S.winner, won = human(w), n = gameNo, seed = S.seed; Sound(won ? 'win' : 'lose');
-    const head = hotseat() ? `${lordName(w)} wins` : won ? 'The bells are yours' : 'The sea keeps its bells', why = S.how === 'keep' ? `${lordName(w)} took the last rival keep in round ${S.round}.` : `${lordName(w)} reached ${S.P[w].renown} renown in round ${S.round}.`;
-    const tip = won || hotseat() ? '' : S.P[0].stats.drowned > 2 ? `The tide drowned ${S.P[0].stats.drowned} of your soldiers. Check the clock before you step onto sand.` : 'Bells only count at high tide, so save a fast figure to steal one back in the last round before it.';
-    $('finish').firstElementChild.innerHTML = `<h2>${head}</h2><p>${why} ${tip}</p><table class="num"><thead><tr><th>House</th><th>Renown</th><th>Bells rung</th><th>Slain</th><th>Drowned</th></tr></thead><tbody>${S.P.map((p, i) => `<tr><td><span style="display:inline-block;width:12px;height:12px;background:${View.TEAM[i]};margin-right:8px"></span>${E.HOUSES[p.house].name}</td><td>${p.renown}</td><td>${p.stats.rung}</td><td>${p.stats.slain}</td><td>${p.stats.drowned}</td></tr>`).join('')}</tbody></table><div class="row"><button class="go" data-a="new">New map</button><button data-a="same">Same map again</button><button data-a="title">Title screen</button><button data-a="main">Main page</button></div>`;
-    setTimeout(() => { if (n === gameNo) { show('finish', true); $('finish').querySelector('.go').focus(); } }, 1500);
-    $('finish').onclick = e => { const a = e.target.dataset.a; if (a === 'new') fresh(); else if (a === 'same') fresh(seed); else if (a === 'title') title(); else if (a === 'main') location.assign('../'); };
+    const me = S.P.findIndex((p, i) => human(i)), head = hotseat() ? `${lordName(w)} wins` : won ? 'The bells are yours' : room ? 'Your friend wins' : 'The sea keeps its bells', why = S.how === 'keep' ? `${caller(w)} took the last rival keep in round ${S.round}.` : `${caller(w)} reached ${S.P[w].renown} renown in round ${S.round}.`;
+    const tip = won || hotseat() ? '' : S.P[me].stats.drowned > 2 ? `The tide drowned ${S.P[me].stats.drowned} of your soldiers. Check the clock before you step onto sand.` : 'Bells only count at high tide, so save a fast figure to steal one back in the last round before it.';
+    $('finish').firstElementChild.innerHTML = `<h2>${head}</h2><p>${why} ${tip}</p><table class="num"><thead><tr><th>House</th><th>Renown</th><th>Bells rung</th><th>Slain</th><th>Drowned</th></tr></thead><tbody>${S.P.map((p, i) => `<tr><td><span style="display:inline-block;width:12px;height:12px;background:${View.TEAM[i]};margin-right:8px"></span>${E.HOUSES[p.house].name}${room ? human(i) ? ' (you)' : ' (friend)' : ''}</td><td>${p.renown}</td><td>${p.stats.rung}</td><td>${p.stats.slain}</td><td>${p.stats.drowned}</td></tr>`).join('')}</tbody></table><p id="fnote" role="status"></p><div class="row"><button class="go" data-a="new">New map</button><button data-a="same">Same map again</button><button data-a="title">Title screen</button><button data-a="main">Main page</button></div>`;
+    setTimeout(() => { if (n === gameNo) { show('finish', true); aside(); $('finish').querySelector('.go').focus(); } }, 1500);
+    $('finish').onclick = e => { const a = e.target.dataset.a; if (room && (a === 'new' || a === 'same')) room.again(a === 'same' ? seed : 0); else if (a === 'new') fresh(); else if (a === 'same') fresh(seed); else if (a === 'title') title(); else if (a === 'main') location.assign('../'); };
   }
+
+  // ---------- A friend on another device (room.js keeps the two devices together) ----------
+  const WATCH = ['A bell with your flag on it scores at high tide.', 'Watch where they go. You can take any bell back.', 'Yellow sand goes under first. Green grass stays dry.', 'A soldier left in the water loses health.', 'Stand on their keep for a whole round and you win.'];
+  const TROUBLE = { full: 'Two friends are already playing in that room. Start your own.', elsewhere: 'You opened this game on another page, so it carries on there.', blocked: 'Your network blocked the connection. Try mobile data or another Wi-Fi.', offline: 'Could not connect. Check your internet. If it works, we are very busy right now, so try again later.' };
+  const NAME = document.title, LEAD = $('lead').textContent, link = () => location.href.split('#')[0] + '#' + room.code, hashCode = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z]{5}$/) || [''])[0];
+  const setHash = h => { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) {} };
+  // The game is kept in this tab, for a refresh, and on this device, for when the tab was closed.
+  const tab = { get() { try { return JSON.parse(sessionStorage.getItem('bells.room')); } catch (e) { return null; } }, set(v) { try { v ? sessionStorage.setItem('bells.room', JSON.stringify(v)) : sessionStorage.removeItem('bells.room'); } catch (e) {} } };
+  function roomKept() { const h = hashCode(), l = store.get('room'); return h && [tab.get(), l && Date.now() - l.at < 2 * 864e5 ? l : null].find(k => k && k.code === h) || null; }
+  function keepRoom(r) { const v = r && { code: r.code, at: Date.now(), inviter: r.want.inviter, d: r.saved() }; tab.set(v); if (!v || v.d) store.set('room', v); }
+  const token = () => { let t = store.get('tok'); if (!t) store.set('tok', t = Math.random().toString(36).slice(2) + Date.now().toString(36)); return t; };
+
+  let gone = false, asideT = null;                                                          // gone: false, or why the friend is not here (a state of room.js)
+  function openRoom(code) {
+    if (room) return; $('note').textContent = ''; store.set('opt', opt); const was = code && roomKept(), live = fn => (...a) => { if (room === r) fn(...a); };
+    const r = new Room({ net: ROOMS('drowned-bells', { ordered: true }), code, tok: token(), saved: was && was.d, want: { house: opt.house, target: opt.len === 'short' ? 5 : 12, inviter: !code || !!(was && was.inviter) }, on: {
+      status: live(s => {
+        if (s === 'waiting' || s === 'on') setHash(r.code); lobby(); if (!S) return; const before = gone; gone = s === 'on' ? false : s;
+        if (s === 'on' && before && before !== 'opening') toast(before === 'away' ? 'Your friend is back' : 'Connected again'); if (s === 'away') toast('Your friend is away'); drawLords(); drawFoot(); aside();
+      }),
+      over: live(why => { room = null; keepRoom(null); setHash(''); title(); $('note').textContent = TROUBLE[why] || TROUBLE.offline; }),
+      game: live(() => { gone = r.state === 'on' || r.here ? false : r.state; call('Your friend is here'); begin(E.clone(r.duel.S)); }),
+      act: live(a => { inbox.push({ a }); if (a.k === 'end' && r.duel.myTurn) call('Your turn'); pump(); }),
+      set: live(s => { inbox.push({ S: s }); pump(); }),
+      walk: live(w => { if (inbox.length && inbox[inbox.length - 1].w) inbox.pop(); inbox.push({ w }); pump(); }),
+      save: live(() => keepRoom(r)),
+    } });
+    room = r; lobby(); r.open();
+  }
+  function leaveRoom() { if (!room) return; const r = room; room = null; gone = false; r.leave(); keepRoom(null); setHash(''); inbox = []; clearTimeout(asideT); }
+  // They are looking at something else: say it on the tab, and with a sound.
+  function call(text) { if (document.hidden) { document.title = text + '! ' + NAME; Sound('turn'); } }
+
+  // The friend's turn: show each thing they do, in order, as it arrives.
+  function friendsTurn() {
+    busy = false; View.setSpeed(1); refresh(); hint(); aside(); const k = S.settle.find(s => s.type === 'keep' && s.owner === S.cur); if (onFoot() && k) { View.watch(k.h, 7); View.faceTo(S.bells[0].h); } pump();
+  }
+  async function pump() {
+    if (pumping || !room || !S) return; pumping = true; const n = gameNo;
+    while (inbox.length && !busy) {
+      const m = inbox.shift(); if (m.w) { if (!human(S.cur)) View.lead(m.w.id, m.w.at[0], m.w.at[1]); continue; }
+      if (m.S) { const cur = S.cur; S = m.S; undo = []; if (hero) dropHero(); done = new Set(); sel = null; rite = null; tray = null; View.sync(S); View.setSea(E.stage(S), 1); if (S.cur !== cur || S.winner != null) after(n); else refresh(); continue; }
+      busy = true; View.setSpeed(inbox.filter(x => x.a).length > 2 ? 4 : 1); drawActs(); await run(m.a, true); if (n !== gameNo) return;
+      busy = false; if (m.a.k === 'end' || S.winner != null) after(n); else refresh();
+    }
+    pumping = false;
+  }
+  // Let the friend see this soldier walk, not only arrive.
+  let sent = { id: 0, x: 0, z: 0 }; setInterval(() => { if (!room || !hero || !S || document.hidden) return; const p = View.pose(); if (!p || p.id === sent.id && Math.hypot(p.x - sent.x, p.z - sent.z) < .04) return; sent = p; room.walk({ t: 'w', id: p.id, at: [p.x, p.z] }); }, 130);
+
+  // When the friend is gone or the line is down, and it is their move, say what is going on. A refresh takes a moment, so don't rush.
+  function aside() {
+    clearTimeout(asideT); if (!room || !S) return; const s = room.state;
+    if (S.winner != null) { const f = $('fnote'); if (f) { f.textContent = s === 'on' ? '' : 'Your friend has left.'; for (const b of $('finish').querySelectorAll('[data-a=new],[data-a=same]')) b.disabled = s !== 'on'; } }
+    if (s === 'on' || S.winner != null || human(S.cur)) { if (!$('coach').hidden) { show('coach', false); measure(); } return; }
+    asideT = setTimeout(() => {
+      if (!room || !S || room.state === 'on' || human(S.cur) || S.winner != null) return; const s = room.state, comp = '<button data-c="alone">Play on against the computer</button>';
+      say(s === 'away' ? bubble('Their place is kept. When they open the link again, you carry on from here.', '<button data-c="link">Copy the link</button>' + comp, 'Your friend is away')
+        : s === 'dead' ? bubble('Your game is safe on this device. Check your internet.', '<button data-c="retry">Try again</button>' + comp, 'No connection') : bubble('Your game is safe. This can take a few seconds.', '', 'Finding your friend')); measure();
+    }, 2500);
+  }
+  function alone() { const st = E.clone(S), me = room.duel.seat; leaveRoom(); st.P.forEach((p, i) => { p.ai = i === me ? null : opt.level; }); begin(st); save(); }
+  async function copyLink(b) {
+    const was = b.dataset.was || (b.dataset.was = b.textContent); try { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied'; } catch (e) { if (S) b.textContent = 'Copy it from the address bar'; else { $('inviteText').textContent = link(); b.textContent = 'Copy it from above'; } }
+    setTimeout(() => { b.textContent = was; }, 2500);
+  }
+
+  // The start screen has three faces: the usual one, an invitation from a friend, and waiting for a friend.
+  function lobby() {
+    if ($('title').hidden) return; const h = hashCode(), s = room && room.state; show('home-pane', !room); show('invite', !!room);
+    $('duo').textContent = h ? 'Join your friend' : 'Play with a friend'; $('start').textContent = h ? 'Play alone' : 'Play'; $('title').classList.toggle('invited', !!h && !room);
+    $('lead').textContent = h && !room ? 'Your friend wants to play you. Walk your soldiers onto the bells, then get them home before the sea comes in. Every bell with your flag on it scores at high tide.' : LEAD;
+    if (!room) return; const w = s === 'waiting'; $('codeBig').textContent = w ? room.code : ''; for (const id of ['copy', 'share', 'qrShow', 'inviteText']) if ($(id)) $(id).hidden = !w || id === 'share' && !navigator.share;
+    $('ihead').textContent = w ? 'Invite your friend' : 'One moment'; $('wait').textContent = w ? 'Waiting for your friend…' : 'Connecting…';
+  }
+  const joinCode = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) openRoom(c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
+  $('join').onclick = joinCode; $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); joinCode(); } };
+  $('duo').onclick = () => openRoom(hashCode()); $('cancel').onclick = title; $('copy').onclick = e => copyLink(e.currentTarget);
+  $('share').onclick = () => navigator.share({ title: 'The Drowned Bells', text: 'Come and take the bells from me', url: link() }).catch(() => {});
+  addEventListener('hashchange', () => { if (!room) lobby(); else if (hashCode() !== room.code) location.reload(); });
+  addEventListener('pagehide', () => { if (room) room.bye(); }); addEventListener('pageshow', e => { if (e.persisted && room) location.reload(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; document.title = NAME; if (room) room.check(); }); addEventListener('online', () => { if (room) room.check(); });
+  // A long wait for the friend: once a minute, make sure the line is still there.
+  setInterval(() => { if (room && S && !document.hidden && S.winner == null && !human(S.cur)) room.check(); }, Room.MS.probe);
 
   // ---------- Title screen ----------
   const PICKS = { house: Object.entries(E.HOUSES).map(([k, h]) => [k, h.name.replace('House ', '')]), foe: [['1', 'One rival'], ['2', 'Two rivals'], ['friend', 'A friend here']], level: Object.entries(LEVELS).map(([k, l]) => [k, l[0]]), len: [['short', 'Short, to 5'], ['full', 'Full length']] };
@@ -372,8 +460,9 @@
   function boot(d) {
     try { View.init($('gl'), $('over')); } catch (e) { $('title').querySelector('.pane').innerHTML = '<p>This game draws its sea in 3D and needs WebGL, which this browser has turned off. Turn on hardware acceleration, or open the page in another browser.</p>'; return; }
     drawTitle(); if (d && d.S) begin(d.S); else title(); window.__ready = true;
+    if (roomKept()) openRoom(hashCode());                                                  // a refresh goes straight back in
   }
   // A new version of the page reloads it: hand the running game across.
   boot({});
-  window.__bells = { get S() { return S; }, get busy() { return busy; }, begin, tapHex, act, endTurn, setView, get hero() { return hero; }, doTip, settle, tapFoot, lesson: (i, tricks) => startSchool(tricks ? School.TRICKS : School.LESSONS, i) };
+  window.__bells = { get S() { return S; }, get busy() { return busy; }, begin, tapHex, act, endTurn, setView, get hero() { return hero; }, get room() { return room; }, get inbox() { return inbox; }, doTip, settle, tapFoot, lesson: (i, tricks) => startSchool(tricks ? School.TRICKS : School.LESSONS, i) };
 }

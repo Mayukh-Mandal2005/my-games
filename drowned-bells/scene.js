@@ -181,7 +181,7 @@ const View = (() => {
     const tag = S.seed + ':' + S.n + ':' + S.ev; if (tag !== builtEv) { builtEv = tag; heightMap(); plant(); } paintTerrain();
     for (const p of places) { const own = p.kind === 'bell' ? S.bells.find(b => b.h === p.h) : S.settle.find(s => s.h === p.h); dress(p, own.owner); p.o.position.set(X(p.h), topY[p.h], Z(p.h)); }
     const ids = new Set();
-    for (const u of S.units) { ids.add(u.id); const v = units.get(u.id) || make(u); Object.assign(v, { h: u.h, hp: u.hp, in: u.in, spent: u.p === S.cur && u.act && true || u.p === S.cur && u.mvd && !Engine.targets(S, u).length }); if (v !== ch.v) { put(v); v.o.visible = u.in == null; } v.m.material = v.spent && !attract ? ghost : mat; }
+    for (const u of S.units) { ids.add(u.id); const v = units.get(u.id) || make(u); Object.assign(v, { h: u.h, hp: u.hp, in: u.in, spent: u.p === S.cur && u.act && true || u.p === S.cur && u.mvd && !Engine.targets(S, u).length }); if (v !== ch.v) { if (v.lead) { v.lead = null; v.y = null; v.jump = 0; } put(v); v.o.visible = u.in == null; } v.m.material = v.spent && !attract ? ghost : mat; }
     for (const [id, v] of units) if (!ids.has(id)) { scene.remove(v.o); units.delete(id); }
     dirty = 3;
   }
@@ -213,6 +213,7 @@ const View = (() => {
     const time = (now - t0) / 1000, k = 1 - Math.exp(-dt / 130);
     if (attract) { look.taz = Math.sin(time * .05) * .35; const c = Math.sin(time * .32) * .5 + .5; sea = SEA[0] + (SEA[2] - SEA[0]) * (calm ? .3 : ease(c)); }
     for (const a of ['x', 'z', 'd', 'az', 'po']) look[a] += (look['t' + a] - look[a]) * k;
+    for (const v of units.values()) if (v.lead) follow(v, dt / 1000);
     if (ch.on && !attract) chase(dt); else aim(look);
     const f = Math.max(0, Math.min(1, (sea - SEA[0]) / (SEA[2] - SEA[0]))), U = water.material.uniforms, mix = (a, b) => new T.Color(a).lerp(new T.Color(b), f);
     water.position.y = sea; U.level.value = sea; U.time.value = calm ? 0 : time; U.night.value = f * .5; const lo = mix('#ffdcb4', '#a9b7e0'), hi = mix('#63aebb', '#2f3f86'); U.fog.value.copy(lo); sky.material.uniforms.lo.value.copy(lo); sky.material.uniforms.hi.value.copy(hi); sky.position.copy(cam.position);
@@ -233,6 +234,16 @@ const View = (() => {
     const v = units.get(id); if (!v) return; put(v); v.h0 = v.h; v.o.visible = true; Object.assign(ch, { v, ok, onHex, hex: v.h, follow: null, td: 3.9 });
   }
   function let_go() { if (ch.v) { ch.v.snap = true; const v = ch.v; v.keepY = v.o.position.y; ride(null); v.o.visible = true; } }
+  // A friend on another device walks this figure: it follows the places their device sends, and the camera follows it.
+  function lead(id, x, z) {
+    for (const v of units.values()) if (v.lead && v.id !== id) { v.lead = null; v.y = null; v.jump = 0; put(v); }
+    const v = units.get(id); if (!v || v === ch.v) return; if (hexAt(x, z) == null) return; v.lead = [x, z]; v.o.visible = true; if (ch.on) ch.follow = v;
+  }
+  function follow(v, sec) {
+    const p = v.o.position, dx = v.lead[0] - p.x, dz = v.lead[1] - p.z, d = Math.hypot(dx, dz), st = Math.min(d, Math.max(d * 5, .6) * sec), h = hexAt(p.x, p.z), y = standY(v.cls, h == null ? v.h : h);
+    v.y = v.y == null ? y : v.y + (y - v.y) * Math.min(1, sec * 11); if (d < .02) { v.jump = 0; return; }
+    p.x += dx / d * st; p.z += dz / d * st; v.o.rotation.y += wrap(Math.atan2(dx, dz) - v.o.rotation.y) * Math.min(1, sec * 12); v.jump = v.cls === 'boat' || calm ? 0 : Math.abs(Math.sin(performance.now() / 95)) * .07; dirty = 2;
+  }
   function watch(h, d = 6.5) { ch.follow = null; ch.tx = X(h); ch.tz = Z(h); ch.ty = surf(h) + .7; ch.td = d; }
   function chase(dt) {
     const v = ch.v, sec = dt / 1000;
@@ -303,7 +314,7 @@ const View = (() => {
   async function vanish(v, sink) { if (!v) return; await tween(sink ? 700 : 380, e => { v.y = standY(v.cls, v.h) - e * (sink ? 1.6 : .3); v.o.rotation.x = e * (sink ? .5 : 1.35); if (!sink) v.o.scale.setScalar(1 - e * .7); }); scene.remove(v.o); units.delete(v.id); }
   async function play(e, sound) {
     const v = units.get(e.id);
-    if (e.e === 'move') { if (!v) return; if (e.off != null) { const c = units.get(e.off); if (c) { v.o.position.copy(c.o.position); } v.o.visible = true; v.h = e.from; } sound('step', v.cls); const end = e.path[e.path.length - 1];
+    if (e.e === 'move') { if (!v) return; if (v.lead) { v.lead = null; v.snap = true; v.keepY = v.o.position.y - v.jump; v.jump = 0; } else if (e.off != null) { const c = units.get(e.off); if (c) { v.o.position.copy(c.o.position); } v.o.visible = true; v.h = e.from; } sound('step', v.cls); const end = e.path[e.path.length - 1];
       if (v.snap) { v.snap = false; const x0 = v.o.position.x, z0 = v.o.position.z, y0 = v.keepY, x1 = X(end), z1 = Z(end) + (occupied(end) ? .32 : 0), y1 = standY(v.cls, end); await tween(200, k => { v.o.position.x = x0 + (x1 - x0) * k; v.o.position.z = z0 + (z1 - z0) * k; v.y = y0 + (y1 - y0) * k; }); v.h = end; v.y = null; }
       else { if (ch.on) ch.follow = v; await slide(v, e.path, v.cls === 'boat' ? 170 : ch.on ? 270 : 210); } if (e.board != null) { v.o.visible = false; float(e.path[e.path.length - 1], 'Aboard'); } }
     else if (e.e === 'hit') {
@@ -370,7 +381,7 @@ const View = (() => {
     const pr = ren.getPixelRatio(); ren.setPixelRatio(1); ren.setSize(N, N, false); ren.setClearColor(0, 0); ren.render(s, q); c.getContext('2d').drawImage(ren.domElement, 0, 0, N, N); ren.setPixelRatio(pr); ren.setSize(W, H, false); if (S) ren.render(scene, cam);
     return shots[k] = c.toDataURL();
   }
-  return { setMode, ride, letGo: let_go, watch, setGoal, steer: (x, y) => { ch.ix = x; ch.iy = y; }, walk: (path, end) => { ch.path = path; ch.onEnd = end; if (!path.length && end) { ch.onEnd = null; end(); } }, walking: () => ch.path.length > 0, here: () => ch.v ? ch.v.h0 == null ? ch.v.h : ch.v.h0 : null,
+  return { setMode, ride, letGo: let_go, watch, setGoal, steer: (x, y) => { ch.ix = x; ch.iy = y; }, walk: (path, end) => { ch.path = path; ch.onEnd = end; if (!path.length && end) { ch.onEnd = null; end(); } }, walking: () => ch.path.length > 0, lead, pose: () => ch.v ? { id: ch.v.id, x: Math.round(ch.v.o.position.x * 100) / 100, z: Math.round(ch.v.o.position.z * 100) / 100 } : null, here: () => ch.v ? ch.v.h0 == null ? ch.v.h : ch.v.h0 : null,
     orbit: (dx, dy) => { ch.yaw -= dx * .006; ch.pit = Math.max(.02, Math.min(1.2, ch.pit + dy * .004)); }, dolly: k => { ch.td = Math.max(2.3, Math.min(9, ch.td * k)); }, faceTo: (h, now) => { const p = ch.v ? ch.v.o.position : { x: ch.tx, z: ch.tz }, w = Math.atan2(X(h) - p.x, Z(h) - p.z) + Math.PI; if (Math.hypot(X(h) - p.x, Z(h) - p.z) > .4) ch.yaw += now ? wrap(w - ch.yaw) : wrap(w - ch.yaw); if (ch.v) ch.v.o.rotation.y = w - Math.PI; },
     init, load, sync, play, fit, focus, pan, zoom, turn, pick, marks, clearMarks, setSea, portrait, wait, TEAM,
     point: h => screen(X(h), surf(h) + .7, Z(h)), setWarn: s => { warn = s; }, setSpeed: k => { speed = k; }, setInsets: (t, b) => { insets = { top: t, bottom: b }; },
