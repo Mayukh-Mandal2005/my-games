@@ -165,6 +165,7 @@
   // ---------------- lobby ----------------
   const link = () => (PK.config.shareBase || location.href.split('#')[0]) + '#' + code;
   function lobby() {
+    const now = view.players.filter(p => p.on).map(p => p.id).join(); if (now !== crowd || scene !== party) { crowd = now; startDemo(); }
     const s = view, boss = s.host === me, people = s.players; document.querySelector('.invite').hidden = solo; $('codeBig').textContent = code || '';
     $('share').hidden = !navigator.share; $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
     $('crowd').className = people.length > 4 ? 'two' : ''; $('crowd').replaceChildren(...people.map(p => el('li', {}, blob(p), el('span', {}, p.name), el('small', { className: p.bot ? 'bot' : '' }, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''), boss && p.id !== me ? el('button', { type: 'button', className: 'quiet', 'aria-label': `Remove ${p.name}`, onclick: () => toHost({ t: 'kick', who: p.id }) }, '✕') : null)));
@@ -360,19 +361,22 @@
 
   // ---------------- every frame ----------------
   let show = null, lastSec = -1;
+  // The home page shows four ready-made fighters. The waiting room shows one for everybody in it, in their own colour.
+  const party = new PK.Stage($('party')); let scene = demo, crowd = '';
   function startDemo() {
-    const names = [...PK.drawingNames].sort(() => Math.random() - .5).slice(0, 4), list = names.map((n, i) => ({ id: n, name: '', tint: PK.TINTS[i], design: PK.ready(n, PK.INK, (i + 1) % 4) }));
-    show = { sim: new PK.Sim(list, Math.floor(Math.random() * 4), { shrink: 1e9 }), at: {}, mind: {}, was: 0, end: 0 }; demo.load(list, show.sim.arena, null); demo.live = () => show.sim.snap();
+    const room = shown === 'lobby' && view, names = [...PK.drawingNames].sort(() => Math.random() - .5), arena = room ? 0 : Math.floor(Math.random() * 4); scene = room ? party : demo;
+    const list = room ? view.players.filter(p => p.on).map((p, i) => ({ id: p.id, name: p.name, tint: PK.TINTS[p.tint], design: PK.ready(names[i], PK.INK, (i + 1) % 4) })) : names.slice(0, 4).map((n, i) => ({ id: n, name: '', tint: PK.TINTS[i], design: PK.ready(n, PK.INK, (i + 1) % 4) }));
+    show = { sim: new PK.Sim(list, arena, { shrink: 1e9 }), at: {}, mind: {}, was: 0, end: 0 }; scene.load(list, arena, room ? me : null); scene.live = () => show.sim.snap(); if (list.length === 1) show.sim.order(list[0].id, { x: 420, y: 790 });
   }
   function playDemo(now) {
     const s = show.sim; if (now - show.was < 1000) s.step((now - show.was) / 1000); show.was = now;
     for (const f of s.left()) { show.at[f.id] ??= now + 700 + Math.random() * 900; if (now > show.at[f.id]) { const c = PK.think(s, f.id, show.mind[f.id] ??= {}, .3); show.at[f.id] = now + c.wait * 1000; if (c.go) s.order(f.id, c.go); } }
-    PK.sound.hush = true; if (s.events.length) { demo.feed({ s: {}, e: s.events }, true); s.events = []; } demo.draw(now); PK.sound.hush = false;
-    if (s.left().length < 2) { show.end ||= now + 2200; if (now > show.end) startDemo(); }
+    PK.sound.hush = true; if (s.events.length) { scene.feed({ s: {}, e: s.events }, true); s.events = []; } scene.draw(now); PK.sound.hush = false;
+    if (s.f.length > 1 && s.left().length < 2) { show.end ||= now + 2200; if (now > show.end) startDemo(); }
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (shown === 'home') playDemo(now); else if (shown === 'draw') drawPad(now);
+    if (shown === 'home' || shown === 'lobby' && $('party').offsetWidth) playDemo(now); else if (shown === 'draw') drawPad(now);
     else if (shown === 'fight' && loaded >= 0) {
       const p = held || hover, to = p && view?.ph === 'fight' && stage.css && stage.z ? stage.toWorld(...p) : null; if (held && to && now - sent > 140 && Math.hypot(to[0] - lastTo[0], to[1] - lastTo[1]) > 45) act(to, true); // hold and drag to lead it around
       if (view.ph !== 'fight' || mine()?.out) stage.hint = false; stage.draw(now, to); if (view.ph === 'fight') hud();
@@ -380,7 +384,7 @@
     if (living.length && (shown === 'end' || shown === 'fight')) animate(now);
     if (shown === 'draw' && view) { const s = Math.max(0, Math.ceil((endAt - now) / 1000)); if (s !== lastSec) { lastSec = s; $('clock').textContent = s; $('clock').classList.toggle('low', s <= 10); if (s <= 5 && s > 0 && !isReady) PK.sound.play('tick'); if (s === 0 && view.ph === 'draw' && !isReady) { stroke = null; sendSketch(true); } } }
   }
-  addEventListener('resize', () => { stage.css = demo.css = null; });
+  addEventListener('resize', () => { stage.css = demo.css = party.css = null; });
 
   // ---------------- home ----------------
   const hashCode = () => { const h = location.hash.slice(1).toUpperCase(); return /^[A-Z]{5}$/.test(h) ? h : null; };
