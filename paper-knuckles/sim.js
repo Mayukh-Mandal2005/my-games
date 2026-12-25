@@ -14,10 +14,10 @@ var PK = globalThis.PK || (globalThis.PK = {});
   ];
   // What a creature can hold. hit, slow, knock and life multiply what the drawing gives; len = how far it sticks out, in pad units.
   PK.WEAPONS = [
-    { key: 'hands', name: 'Bare hands', does: 'More life', power: 'Whirlwind', about: 'Spins and hits everyone around', len: 0, hit: 1, slow: .92, knock: 1.1, life: 1.1, wait: 6 },
-    { key: 'hammer', name: 'Mjolnir', does: 'Slow and heavy', power: 'Lightning', about: 'Calls lightning down on somebody', len: 165, hit: 1.3, slow: 1.32, knock: 1.35, life: 1, wait: 7 },
+    { key: 'hands', name: 'Bare hands', does: 'More life', power: 'Whirlwind', about: 'Spins and hits everyone around', len: 0, hit: 1.04, slow: .92, knock: 1.1, life: 1.1, wait: 6 },
+    { key: 'hammer', name: 'Mjolnir', does: 'Slow and heavy', power: 'Lightning', about: 'Calls lightning down on somebody', len: 165, hit: 1.3, slow: 1.28, knock: 1.35, life: 1, wait: 6 },
     { key: 'gun', name: 'Ink gun', does: 'Hits from far away', power: 'Big shot', about: 'One huge blot of ink', len: 105, hit: .6, slow: .72, knock: .4, life: 1, wait: 6 },
-    { key: 'knife', name: 'Knife', does: 'Very fast', power: 'Dash', about: 'Rushes straight through people', len: 125, hit: .56, slow: .64, knock: .7, life: 1, wait: 5 },
+    { key: 'knife', name: 'Knife', does: 'Very fast', power: 'Dash', about: 'Rushes straight through people', len: 125, hit: .56, slow: .64, knock: .7, life: 1, wait: 5.5 },
   ];
   const HANDS = 0, HAMMER = 1, GUN = 2, KNIFE = 3, AMMO = 6;
   // What a creature is busy with. These numbers go over the network.

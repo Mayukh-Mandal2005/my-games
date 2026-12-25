@@ -5,6 +5,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
   const W = 1600, H = 1200;            // the drawing's own units, whatever the screen size
   const MAX_POINTS = 24000;            // per drawing, so nobody can flood the room
 
+  DJ.REST = 4000; // after a prank, the artist gets this long in peace
   DJ.PRANKS = {
     marker: { cost: 1, ms: 8000, name: 'Fat marker', did: 'swapped the pen for a fat marker' },
     colour: { cost: 1, ms: 9000, name: 'Colour chaos', did: 'mixed up all the colours' },
@@ -410,7 +411,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     }
     tick() {
       const t = this.now();
-      if (this.prank && t >= this.prank.end) { this.prank = null; this.cool = t + 4000; this.change(); }
+      if (this.prank && t >= this.prank.end) { this.prank = null; this.cool = t + DJ.REST; this.change(); }
       if (this.turn && ['choose', 'draw', 'stroke'].includes(this.phase)) {
         const p = this.get(this.turn);
         if (!p || (!p.on && t - p.offAt > 6000)) {

@@ -6,10 +6,11 @@ A multiplayer party game for 2 to 8 friends. Whatever you sketch comes alive as 
 - **Real creatures:** the legs walk and jump, the arms swing and hit. Lose a leg and you limp; lose them all and you hop on your belly.
 - **One control:** tap somebody to go and hit them, tap anywhere else to go there. Or use the arrow keys (or WASD) and space.
 - **A weapon for every fight:** Mjolnir (slow and heavy, calls lightning), an ink gun (hits from far away, fires one big shot), a knife (very fast, dashes through people), or bare hands (more life, spins and hits everyone around). The special move needs a few seconds before it can be used again.
-- **Attack keys:** J to hit, K to kick, L for the special move (or space, X and C). Phones and tablets get the same three as buttons.
+- **Attack keys:** J to hit, K to kick, L for the special move (or space, X and C). Phones and tablets get the same three as buttons, and a thumb stick to walk and jump.
 - **Two eyes, one life bar:** the first eye pops off at half life, the second at zero, and then you're out.
 - **Three fights:** more ink for every part before each one, healing ink from the second fight, and extra for whoever fell first.
 - **Out early?** Drop paper balls on the others until the next fight.
+- **Fits every screen:** held upright, a phone shows the fight between the players' life bars and the controls; on its side, the controls lie over the corners and turn see-through when somebody is behind them.
 - **Computer players** fill empty seats. Alone, you start against one, and one more joins in each fight.
 
 ## Put it online

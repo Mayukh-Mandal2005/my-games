@@ -10,6 +10,7 @@ const cat = () => PK.ready('cat');
 
 test('drawings: every ink has its own budget, and rubbish is refused', () => {
   for (const d of PK.drawingNames) { PK.inkUsed(PK.ready(d)).forEach((n, c) => assert(n <= PK.INK[c], d)); assert(PK.fighterName(PK.ready(d))); }
+  { const taken = []; for (const d of PK.drawingNames.slice(0, 8)) taken.push(...PK.fighterName(PK.ready(d), d, taken).split(' ')); assert.strictEqual(new Set(taken).size, taken.length); }
   for (const d of [null, 5, {}, { s: 1, e: [] }]) assert.equal(PK.cleanDesign(d, PK.INK), null);
   const d = PK.cleanDesign({ s: [{ c: 99, p: [NaN, 1e9, -5, 'x'] }, { c: 1, p: 'no' }, null], e: ['a'] }, PK.INK);
   assert.deepEqual(d.s, [{ c: 0, p: [15, 585, 15, 15] }]); assert.equal(d.e.length, 4);
