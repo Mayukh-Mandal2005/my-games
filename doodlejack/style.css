@@ -86,6 +86,7 @@ html[data-at=game] body { --mat: #343b3a; --deep: #262c2b; background: var(--mat
 #game { grid-template-columns: 200px minmax(0, 1fr) 264px; gap: 12px; align-items: start; align-content: start; padding: 0 14px 8px; }
 #players { display: grid; border-radius: 8px; overflow: hidden; box-shadow: var(--lift); }
 #players li { background: var(--paper); color: var(--ink); line-height: 1.2; } #players li:nth-child(even) { background: var(--wash); }
+.more { display: none; }
 #players button { display: grid; grid-template-columns: 24px 40px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 8px 10px 4px 8px; min-height: 54px; background: none; text-align: left; border-radius: 0; } #players button:hover { background: #0000000d; } #players :focus-visible { outline-offset: -3px; outline-color: var(--biro); }
 #players .rank, #players .pic { grid-row: 1 / 3; } #players li:not(:has(.plus)) :is(.rank, .pic) { grid-row: auto; } #players .rank { font: 700 14px var(--type); color: var(--soft); }
 #players li.got { background: #bfe8c4; } #players li.turn { background: var(--ink); color: #fff; } #players li.turn .rank { color: #b9c9c4; } #players li.off { opacity: .55; } #players em { font-style: normal; font-weight: 500; } #players li:is(.turn, :has(.plus)) em { display: none; }
@@ -128,6 +129,7 @@ html[data-at=game] body { --mat: #343b3a; --deep: #262c2b; background: var(--mat
 .tools [aria-pressed=true] { background: var(--tape); } .tools i { background: currentColor; border-radius: 50%; } .sizes button { width: 32px; padding: 0; }
 .prank { display: grid; grid-template-columns: 24px auto; justify-content: center; align-items: center; column-gap: 7px; background: var(--deep); font-weight: 600; font-size: 14px; line-height: 1.15; padding: 5px 10px; min-height: 48px; text-align: left; } .prank svg { width: 24px; height: 24px; color: var(--tape); grid-row: 1 / 3; } .prank small { grid-column: 2; } .prank small { font-weight: 500; font-size: 13px; color: #d2e2dd; }
 @media (hover: hover) { .prank:not(:disabled):hover { background: var(--red); } .prank:not(:disabled):hover svg { color: #fff; } }
+.prank.rest { opacity: .75; }
 .under p { max-width: 112px; line-height: 1.25; text-align: left !important; } .under b { display: block; } .under { display: flex; margin-left: 6px; align-items: center; justify-content: center; gap: 14px; } .cheers { display: flex; gap: 6px; } .cheers button { width: 48px; height: 44px; background: #fff; color: var(--ink); padding: 7px 10px; } .cheers [aria-pressed=true] { background: var(--tape); }
 .vote { display: flex; align-items: center; gap: 6px; background: #fff; color: var(--ink); font-weight: 700; padding: 6px 14px 4px 8px; } .vote .pic { width: 34px; height: 34px; } .vote[aria-pressed=true] { background: var(--tape); }
 .vote i { width: 14px; height: 14px; border-radius: 50%; }
@@ -208,7 +210,7 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
 }
 @media (max-width: 760px), (orientation: landscape) and (max-height: 520px) and (min-width: 534px) { #players b { white-space: nowrap; max-width: 78px; font-size: 13px; } #players .plus { margin-top: 0; font-size: 14px; } }
 @media (max-width: 760px) and (max-height: 640px) and (orientation: portrait) { [data-screen=game] #stage { --board: min(100%, calc((var(--vh) - 284px) * 4 / 3)); } .drawing #say { display: none; } .drawing #talk { min-height: 44px; } }
-@media (max-width: 760px) and (max-height: 640px) { .prank { font-size: 0; min-height: 42px; padding: 2px; } .prank svg { height: 20px; } .under { gap: 8px; } .cheers button { height: 36px; min-height: 36px; padding: 5px 10px; } #talk { min-height: 84px; } #colors button { height: 26px; min-height: 26px; } #deck .tools button { height: 38px; min-height: 38px; } [data-screen=game] header .quiet { min-height: 38px; } }
+@media (max-width: 760px) and (max-height: 640px) { .prank span { display: none; } .prank { min-height: 42px; padding: 2px; } .prank svg { height: 20px; } .under { gap: 8px; } .cheers button { height: 36px; min-height: 36px; padding: 5px 10px; } #talk { min-height: 84px; } #colors button { height: 26px; min-height: 26px; } #deck .tools button { height: 38px; min-height: 38px; } [data-screen=game] header .quiet { min-height: 38px; } }
 @media (max-height: 640px) { #lookFace { width: 92px; height: 92px; margin: 14px auto 8px; } #lookParts button { min-height: 40px; } #look { padding: 14px 20px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } *:not(.bubble):not(#floats span):not(#over) { animation: none !important; } #ink.quake { transform: rotate(1.5deg); } }
 @media (max-height: 520px) { #look[open] { display: block; overflow-y: auto; } .lookTop { grid-template-columns: 60px 1fr; } #lookFace { width: 52px; height: 52px; margin: 14px 0 4px 4px; } #lookNote { display: none; } #look .row { position: sticky; bottom: -14px; background: #fff; padding: 8px 0; margin-top: 4px; } }
@@ -227,6 +229,34 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
   #clock { font-size: 26px; } #word { font-size: 18px; } #word .mask i { width: 13px; height: 20px; }
   #over { gap: 6px; padding: 8px; overflow-y: auto; } #over h2 { font-size: 20px; } #over .cards button { font-size: 17px; padding: 8px 12px; } #over > .pic { width: 48px; height: 48px; } #over p { font-size: 14px; } .result ol { margin-top: 4px; gap: 2px 14px; } .result li .pic { width: 22px; height: 22px; } #over.result h2 { font-size: 26px; }
   .both { display: none; } #colors { grid-template-columns: repeat(13, 1fr); width: 100%; } .tools button, #deck .tools button { height: 38px; min-height: 38px; } .prank { width: 80px; font-size: 12px; } .prank svg { width: 20px; height: 20px; }
+}
+/* An upright phone: one slim bar, the board, then the players beside a tall chat, and the guess box along the bottom. */
+@media (max-width: 760px) and (orientation: portrait) {
+  body:not(.kb) #app[data-screen=game] { position: relative; }
+  [data-screen=game] header { position: absolute; z-index: 1; top: env(safe-area-inset-top); right: env(safe-area-inset-right); width: auto; min-height: 48px; padding: 0 2px; gap: 0; } [data-screen=game] header :is(#where, .gap) { display: none; }
+  [data-screen=game] header .quiet { width: 40px; min-width: 40px; min-height: 48px; padding: 0; display: grid; place-items: center; } [data-screen=game] #mute { font-size: 0; } [data-screen=game] header svg { margin-top: 0; }
+  [data-screen=game] #mute::before { content: ""; width: 24px; height: 24px; background: currentColor; mask: var(--on) center / contain no-repeat;
+    --on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.500v5h3.500L12 18.500v-13L7.500 9.500ZM15.500 9q2.500 3 0 6M18.500 6.500q4.500 5.500 0 11'/%3E%3C/svg%3E"); }
+  [data-screen=game] #mute[aria-pressed=true]::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.500v5h3.500L12 18.500v-13L7.500 9.500ZM16 9.500l5 5M21 9.500l-5 5'/%3E%3C/svg%3E"); } .handIn { min-height: 38px; }
+  body:not(.kb) #app[data-screen=game] #game { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 2fr) minmax(0, 3fr); gap: 6px 4px; padding: 0; }
+  body:not(.kb) #app #stage { grid-area: 1 / 1 / 2 / 3; position: relative; --board: min(100%, calc((var(--vh) - 262px) * 4 / 3)); } body:not(.kb) #app #talk { display: contents; }
+  body:not(.kb) #app #bar { width: 100%; min-height: 48px; padding: 2px 86px 2px 8px; grid-template: auto auto / 70px 1fr; gap: 0 6px; } #clock { grid-area: 1 / 1; font-size: 25px; } #round { grid-area: 2 / 1; text-align: left; font-size: 12px; line-height: 1.1; white-space: nowrap; } #word { grid-area: 1 / 2 / 3 / 3; }
+  #app:has(.handIn) #mute { display: none; } #round:has(.handIn) { position: absolute; top: 5px; right: 46px; } #bar:has(.handIn) #clock { grid-row: 1 / 3; }
+  body:not(.kb) #app #players { grid-area: 2 / 1; display: flex; flex-direction: column; overflow: hidden auto; background: none; box-shadow: none; border-radius: 0 8px 8px 0; }
+  #players li { flex: 1 1 0; min-height: 34px; max-height: 74px; } #players li.me b { color: var(--biro); } #players li.me.turn b { color: var(--tape); }
+  #players button { height: 100%; min-height: 0; grid-template-columns: 32px 1fr auto; gap: 0 8px; padding: 2px 8px; } #players .pic { width: 32px; height: 32px; margin: 5px 0 0; } #players b { max-width: none; font-size: 15px; } #players :is(small, .plus) { grid-column: auto; font-size: 13px; line-height: 1.2; } #players li:has(.plus) .plus { grid-area: 2 / 2; margin: 0; align-self: start; } #players button { align-content: center; } #players .turn .busy { display: block; width: 20px; height: 20px; }
+  #players .more { display: block; background: none; color: #fff; } #players .more button { display: block; } #players .more b { font-size: 14px; text-decoration: underline; } 
+  #players.slim li { min-height: 19px; } #players.slim .more { display: none; } #players.slim button { padding-block: 0; grid-template-columns: 20px 1fr auto; gap: 6px; } #players.slim .pic { width: 18px; height: 18px; margin: 3px 0 0; grid-row: 1; } #players.slim div:not(.pic) { display: flex; align-items: baseline; gap: 6px; } #players.slim b { flex: 1; font-size: 13px; } #players.slim small { font-size: 12px; } #players.slim .unit { display: none; }
+  #players.slim li:has(.plus) .plus { grid-area: 1 / 3; font-size: 13px; }
+  body:not(.kb) #app #players.tiny { display: grid; grid-template-columns: 1fr 1fr; } #players.tiny li { min-height: 0; } #players.tiny :is(small, .plus, .busy) { display: none; } #players.tiny button { padding: 0 3px; gap: 3px; } #players.tiny b { font-size: 11px; }
+  body:not(.kb) #app #chat { grid-area: 2 / 2; min-height: 0; background: #fff; color: var(--ink); border-radius: 8px 0 0 8px; font-size: 14px; }
+  body:not(.kb) #app #say { grid-area: 3 / 1 / 4 / 3; background: #fff; color: var(--ink); padding: 5px 6px; border: 0; }
+  body:not(.kb) #app #deck { margin: 0 6px; padding-top: 6px; gap: 5px; }
+  /* Pranks: the picture and its price, with the name under them. */
+  .prank { grid-template-columns: auto auto; min-height: 44px; gap: 1px 5px; padding: 4px 0; font-size: 11.5px; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap; } .prank svg { width: 20px; height: 20px; grid-area: 1 / 1; } .prank small { grid-area: 1 / 2; } .prank { grid-template-rows: 20px auto; justify-items: center; align-items: center; } .prank span { grid-area: 2 / 1 / 3 / 3; }
+  #flash { z-index: 1; }
+  .under { display: block; margin: 0; } #deck .under p { font-size: 13px; line-height: 1.3; text-align: center !important; max-width: none; }
+  #stage:has(#flash.on) .cheers { visibility: hidden; } #deck .cheers { position: absolute; top: 54px; right: 6px; } #deck .cheers button { width: 42px; height: 40px; min-height: 40px; background: #eaf1eed9; }
 }
 /* Typing on a phone or tablet: the word, the drawing, the last guesses and a wide box, all above the keyboard.
    `kb` and `upright` come from main.js, because an open keyboard can leave an upright page wider than it is tall. */
