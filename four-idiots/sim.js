@@ -132,7 +132,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
   const ballOrder = rnd => Array.from({ length: 12 }, (_, i) => { const low = i % 4 === 3, sd = (i + (rnd() < .3)) % 2 ? 1 : -1; return low ? [sd * (60 + rnd() * 60), -40 - rnd() * 40] : [sd * (rnd() < .2 ? 10 : 70 + rnd() * 90), -140 - rnd() * 150]; }).map(p => p.map(Math.round));
   const ballFly = w => (w.n === 1 ? 170 : w.n === 2 ? 140 : 118) - w.s.i * 4, BALL_GAP = 34;
   // The bus: [when, how hard, which way]. You see the driver's foot a second before you feel it.
-  const HANDLES = [-128, -44, 44, 128], HANDLE_Y = -282, busPlan = rnd => { const l = []; for (let t = 200; t < 6200; t += 150 + rnd() * 130) l.push([Math.round(t), rnd() < .5 ? -1 : 1, Math.round(50 + rnd() * 50) / 100]); return l; };
+  const HANDLES = [-128, -44, 44, 128], HANDLE_Y = -282, busPlan = rnd => { const l = []; for (let t = 200; t < 6200; t += 120 + rnd() * 110) l.push([Math.round(t), rnd() < .5 ? -1 : 1, Math.round(50 + rnd() * 50) / 100]); return l; };
   const busPush = w => { for (const [t, d, k] of w.s.plan || []) { const n = w.s.t - t; if (n >= -60 && n < 26) return { n, d, k }; } return null; };
   // The pot swings on a rope, and its owners pull it up and let it down.
   const POT = { y: -520, r: 27, edge: 84 }, pot = w => ({ x: sin(w.s.th) * w.s.len, y: POT.y + cos(w.s.th) * w.s.len });
@@ -237,7 +237,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
   // Whatever pushes the whole body over: the driver, the wind, the ground.
   function push(w) {
     let f = 0; const q = w.q;
-    if (w.job === 'bus') { const p = busPush(w); if (p && p.n >= 0) f += p.d * p.k * .0062 * (w.lim[0].at || w.lim[1].at ? .22 : 1) * (abs(w.b[X(5)] - w.b[X(6)]) > 84 ? .6 : 1); }
+    if (w.job === 'bus') { const p = busPush(w); if (p && p.n >= 0) f += p.d * p.k * .012 * (w.lim[0].at || w.lim[1].at ? .3 : 1) * (abs(w.b[X(5)] - w.b[X(6)]) > 84 ? .6 : 1); }
     if (w.job === 'pot') f += sin((w.t + w.s.p) * .045) * .00042;
     if (q?.k === 'gust' && w.t > q.t + 70) { const h = (w.b[X(3)] + w.b[X(4)]) / 2 - w.b[X(CHEST)]; f += q.s * .0011 * (h * q.s < -24 ? .35 : 1); }
     if (q?.k === 'quake' && w.t > q.t + 80) f += sin(w.t * .55) * .0034;
@@ -408,7 +408,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
     bus(w, real) {
       const s = w.s, o = s.o; s.t++; const p = busPush(w); if (p && p.n === -60) event(w, p.d > 0 ? 'brake!' : 'gas'); if (p && p.n === 0) event(w, 'jolt', p.d); s.sw = (s.sw || 0) * .93 + (p && p.n >= 0 ? p.d * p.k * 2.4 : 0);
       if (o.k) { if (w.t > o.till) { o.k = 0; o.wait = 50; event(w, 'soggy', o.x > 0 ? 1 : 0); } } else if (real && --o.wait <= 0) { const d = Math.random() < .5 ? -1 : 1; Object.assign(o, { k: 3, x: Math.round(d * (90 + Math.random() * 50)), y: -Math.round(110 + Math.random() * 70), t: w.t, till: w.t + (w.n === 1 ? 420 : 300) }); }
-      if (!w.limp && o.k) for (const i of [0, 1]) if (w.lim[i].on && near(w, i, o, 36 + big(w))) { o.k = 0; o.wait = 130 + w.t % 70; s.got++; event(w, 'ticket', i, s.got); if (s.got > 5 && real) return finish(w, speedStars(w)); break; }
+      if (!w.limp && o.k) for (const i of [0, 1]) if (w.lim[i].on && near(w, i, o, 36 + big(w))) { o.k = 0; o.wait = 130 + w.t % 70; s.got++; event(w, 'ticket', i, s.got); if (s.got > 7 && real) return finish(w, speedStars(w)); break; }
     },
     pot(w, real) {
       const s = w.s; if (s.cd) s.cd--; s.p++; const to = 170 + sin(s.p * .021) * 54; s.len += (to - s.len) * .05; s.v += -sin(s.th) * .0042 * G(w); s.v *= .996; s.th += s.v; if (w.limp || s.hits > 4) return; const q = pot(w);

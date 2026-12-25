@@ -9,9 +9,10 @@ var FI = globalThis.FI || (globalThis.FI = {});
 
   // A soft pipe through a list of points, reshaped every frame. size(k) gives [sideways, front, back] of ring k.
   class Tube {
-    constructor(rings, seg, mat, tint) {
-      this.n = rings; this.m = seg; const N = rings * (seg + 1), g = this.geo = new T.BufferGeometry(), idx = [], uv = new Float32Array(N * 2), col = new Float32Array(N * 3).fill(1), c = new T.Color(tint || '#fff');
-      this.p = new Float32Array(N * 3); this.q = new Float32Array(N * 3); for (let i = 0; i < rings; i++) for (let j = 0; j <= seg; j++) { const k = i * (seg + 1) + j; uv[k * 2] = j / seg; uv[k * 2 + 1] = i / (rings - 1); c.toArray(col, k * 3); if (i < rings - 1 && j < seg) idx.push(k, k + 1, k + seg + 1, k + 1, k + seg + 2, k + seg + 1); }
+    // arc: only this part of the way round, 0 to 1. weave: how often the cloth repeats, compared with a limb.
+    constructor(rings, seg, mat, tint, arc = [0, 1], weave = [1, 1]) {
+      this.n = rings; this.m = seg; this.arc = arc; const N = rings * (seg + 1), g = this.geo = new T.BufferGeometry(), idx = [], uv = new Float32Array(N * 2), col = new Float32Array(N * 3).fill(1), c = new T.Color(tint || '#fff');
+      this.p = new Float32Array(N * 3); this.q = new Float32Array(N * 3); for (let i = 0; i < rings; i++) for (let j = 0; j <= seg; j++) { const k = i * (seg + 1) + j; uv[k * 2] = j / seg * weave[0]; uv[k * 2 + 1] = i / (rings - 1) * weave[1]; c.toArray(col, k * 3); if (i < rings - 1 && j < seg) idx.push(k, k + 1, k + seg + 1, k + 1, k + seg + 2, k + seg + 1); }
       for (const [n, a, s] of [['position', this.p, 3], ['normal', this.q, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(n, new T.BufferAttribute(a, s)); g.setIndex(idx); g.attributes.position.usage = g.attributes.normal.usage = T.DynamicDrawUsage;
       this.mesh = new T.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true;
     }
@@ -20,7 +21,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
       const { n, m, p, q } = this, t = V(), s = V(), f = V(); let k = 0;
       for (let i = 0; i < n; i++) {
         t.subVectors(at[min(n - 1, i + 1)], at[max(0, i - 1)]).normalize(); s.crossVectors(t, front[i] || front).normalize(); f.crossVectors(s, t); const [a, b, c] = size(i), [a2] = size(min(n - 1, i + 1)), [a1] = size(max(0, i - 1)), step = at[min(n - 1, i + 1)].distanceTo(at[max(0, i - 1)]) || 1, lean = (a1 - a2) / step;
-        for (let j = 0; j <= m; j++, k += 3) { const u = j / m * PI * 2, x = -sin(u), y = -cos(u), d = y > 0 ? b : c, X = x * (a + grow), Y = y * (d + grow); p[k] = at[i].x + s.x * X + f.x * Y; p[k + 1] = at[i].y + s.y * X + f.y * Y; p[k + 2] = at[i].z + s.z * X + f.z * Y; let nx = x * d, ny = y * a; const l = hypot(nx, ny) || 1; nx /= l; ny /= l; const N = V(s.x * nx + f.x * ny + t.x * lean, s.y * nx + f.y * ny + t.y * lean, s.z * nx + f.z * ny + t.z * lean).normalize(); q[k] = N.x; q[k + 1] = N.y; q[k + 2] = N.z; }
+        for (let j = 0; j <= m; j++, k += 3) { const u = (this.arc[0] + j / m * (this.arc[1] - this.arc[0])) * PI * 2, x = -sin(u), y = -cos(u), d = y > 0 ? b : c, X = x * (a + grow), Y = y * (d + grow); p[k] = at[i].x + s.x * X + f.x * Y; p[k + 1] = at[i].y + s.y * X + f.y * Y; p[k + 2] = at[i].z + s.z * X + f.z * Y; let nx = x * d, ny = y * a; const l = hypot(nx, ny) || 1; nx /= l; ny /= l; const N = V(s.x * nx + f.x * ny + t.x * lean, s.y * nx + f.y * ny + t.y * lean, s.z * nx + f.z * ny + t.z * lean).normalize(); q[k] = N.x; q[k + 1] = N.y; q[k + 2] = N.z; }
       }
       this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
     }
@@ -30,16 +31,18 @@ var FI = globalThis.FI || (globalThis.FI = {});
   const vest = () => FI.paint(512, (g, s) => {
     const Y = v => s - v * s; g.fillStyle = '#f3efe6'; g.fillRect(0, 0, s, s); for (let x = 0; x < s; x += 5) { g.fillStyle = 'rgba(60,50,40,.07)'; g.fillRect(x, 0, 2, s); }
     for (let k = 0; k < 40; k++) { const x = Math.random() * s, y = Y(.2 + Math.random() * .6), w = 30 + Math.random() * 70; g.strokeStyle = k % 2 ? 'rgba(90,75,60,.1)' : 'rgba(255,255,255,.5)'; g.lineWidth = 3 + Math.random() * 5; g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y + 16, x + w, y - 8); g.stroke(); } // folds
-    g.fillStyle = SKIN; g.beginPath(); g.rect(0, 0, s, Y(.795)); g.ellipse(s / 2, Y(.8), 74, 92, 0, 0, PI * 2); g.ellipse(0, Y(.8), 60, 40, 0, 0, PI * 2); g.ellipse(s, Y(.8), 60, 40, 0, 0, PI * 2); g.fill(); g.strokeStyle = '#d9d2c3'; g.lineWidth = 7; g.beginPath(); g.ellipse(s / 2, Y(.8), 77, 95, 0, 0, PI); g.stroke();
-    g.fillStyle = '#17100c'; g.globalAlpha = .4; for (let k = 0; k < 26; k++) g.fillRect(s / 2 - 28 + Math.random() * 56, Y(.66 + Math.random() * .06), 2, 9); g.globalAlpha = 1; // chest hair, proudly
-    g.fillStyle = '#3d3566'; g.fillRect(0, Y(.2), s, s); for (let k = 0; k < 60; k++) { g.fillStyle = k % 2 ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.06)'; g.fillRect(Math.random() * s, Y(.18), 6 + Math.random() * 10, s); } g.fillStyle = '#241f45'; g.fillRect(0, Y(.215), s, 13); g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.moveTo(s / 2 - 6, Y(.2)); g.quadraticCurveTo(s / 2 - 24, Y(.13), s / 2 - 12, Y(.1)); g.moveTo(s / 2 + 6, Y(.2)); g.quadraticCurveTo(s / 2 + 20, Y(.15), s / 2 + 12, Y(.08)); g.stroke();
+    g.fillStyle = SKIN; g.beginPath(); g.rect(0, 0, s, Y(.744)); g.ellipse(s / 2, Y(.75), 74, 112, 0, 0, PI * 2); g.ellipse(0, Y(.75), 60, 46, 0, 0, PI * 2); g.ellipse(s, Y(.75), 60, 46, 0, 0, PI * 2); g.fill(); g.strokeStyle = '#d9d2c3'; g.lineWidth = 7; g.beginPath(); g.ellipse(s / 2, Y(.75), 77, 115, 0, 0, PI); g.stroke();
+    g.fillStyle = '#17100c'; g.globalAlpha = .4; for (let k = 0; k < 26; k++) g.fillRect(s / 2 - 28 + Math.random() * 56, Y(.56 + Math.random() * .07), 2, 10); g.globalAlpha = 1; // chest hair, proudly
   }, false);
   const folds = () => FI.paint(128, (g, s) => { g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); for (let k = 0; k < 46; k++) { const y = Math.random() * s, x = Math.random() * s, w = 20 + Math.random() * 50; g.strokeStyle = k % 2 ? 'rgba(0,0,0,.24)' : 'rgba(255,255,255,.26)'; g.lineWidth = 2 + Math.random() * 5; for (const o of [0, s, -s]) { g.beginPath(); g.moveTo(x - w + o, y); g.quadraticCurveTo(x + o, y + 12, x + w + o, y - 4); g.stroke(); } } });
 
-  // Torso: height above the hip, half width, front, back.
-  const BODY = [[-25, 6, 7, 7], [-17, 21, 16, 17], [-8, 28, 20, 19], [2, 30, 24, 18], [12, 31, 28, 17], [24, 32, 31, 17], [36, 31.5, 29, 17], [48, 31, 25, 18], [60, 33, 22, 18], [70, 34, 20, 18], [79, 33, 17, 17], [87, 27, 14, 15], [93, 18, 12, 13], [98, 12.5, 11, 12], [106, 11.5, 10.5, 11.5], [120, 11.5, 10.5, 12]];
+  // His shape: height above the hip, half width, front, back. The vest is tucked into the trousers, whose seat is one
+  // half in the colour of each leg and closed underneath, so that no pose shows a gap.
+  const SHAPE = [[-29, 1, 1, 1], [-28, 10, 9, 9], [-24, 19, 15, 16], [-17, 26, 19.5, 20], [-8, 30.5, 22.5, 20.5], [2, 31.5, 25, 18.5], [12, 31, 27.5, 17], [24, 32, 31, 17], [36, 31.5, 29, 17], [48, 31, 25, 18], [60, 33, 22, 18], [70, 34, 20, 18], [79, 33, 17, 17], [87, 27, 14, 15], [93, 18, 12, 13], [98, 12.5, 11, 12], [106, 11.5, 10.5, 11.5], [120, 11.5, 10.5, 12]];
+  const VEST = [8, 16, 24, 36, 48, 60, 70, 79, 87, 93, 98, 106, 120], SEAT = [-29, -28, -24, -17, -8, 2, 10, 17], BELT = [13.5, 13.6, 16.5, 19.4, 19.5];
+  const girth = h => { let i = 0; while (i < SHAPE.length - 2 && SHAPE[i + 1][0] < h) i++; const a = SHAPE[i], b = SHAPE[i + 1], t = clamp((h - a[0]) / (b[0] - a[0]), 0, 1); return [1, 2, 3].map(k => mix(a[k], b[k], t)); };
   const profile = (list, t) => { const x = t * (list.length - 1), i = min(list.length - 2, Math.floor(x)), f = x - i, e = f * f * (3 - 2 * f); return mix(list[i], list[i + 1], e); };
-  const ARM = [15, 15.5, 14, 11.6, 10.5, 12.3, 11.8, 9.6, 9.4, 10.2], LEG = [21, 21.5, 19.5, 16.5, 14.6, 16, 15.6, 13, 12.6, 13.6];
+  const ARM = [15, 15.5, 14, 11.6, 10.5, 12.3, 11.8, 9.6, 9.4, 10.2], LEG = [18.5, 20.5, 19.5, 16.5, 14.6, 16, 15.6, 13, 12.6, 13.6];
 
   // One hand: fingers up, palm towards the viewer, thumb towards -x (mirrored for the other one). bend 0 = open, 1 = fist.
   const hand = (m, bend, spread) => {
@@ -81,7 +84,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
     constructor() {
       const g = this.group = new T.Group(), cloth = new T.MeshStandardMaterial({ map: FI.tex('cloth').clone(), bumpMap: folds(), bumpScale: .5, roughness: .84, vertexColors: true }); cloth.map.repeat.set(3, 6); cloth.map.needsUpdate = true;
       this.halo = new T.MeshBasicMaterial({ color: '#ffffff', side: T.BackSide }); this.limbs = FI.LIMBS.map((l, i) => { const leg = i > 1, t = new Tube(21, 16, cloth, l.c), h = new Tube(21, 12, this.halo), end = leg ? makeFoot(i % 2 ? 1 : -1) : makeHand(i % 2 ? 1 : -1); h.mesh.castShadow = h.mesh.receiveShadow = false; g.add(t.mesh, h.mesh, end); return { t, h, end, k: V(), kv: V(), fist: 0, loose: 1, roll: 0, z: 0, size: 1 }; });
-      const wear = vest(); this.torso = new Tube(BODY.length * 2 - 1, 28, new T.MeshStandardMaterial({ map: wear, roughness: .86, vertexColors: true })); g.add(this.torso.mesh); this.head = makeHead(); g.add(this.head); this.lump = new FI.Kit().ball('skin', '#d8523f', 0, 0, 0, 9, 9, 6).build(); g.add(this.lump);
+      const wear = vest(); this.torso = new Tube(VEST.length * 2 - 1, 28, new T.MeshStandardMaterial({ map: wear, roughness: .86, vertexColors: true })); g.add(this.torso.mesh); this.seat = [2, 3].map((l, k) => { const t = new Tube(SEAT.length * 2 - 1, 16, cloth, FI.LIMBS[l].c, [k / 2, k / 2 + .5], [.7, .4]); g.add(t.mesh); return t; }); this.belt = new Tube(BELT.length, 28, new T.MeshStandardMaterial({ color: '#3b2415', roughness: .45, vertexColors: true })); this.buckle = new FI.Kit().box('metal', '#e2b94c', 0, 0, 0, 13, 9, 3, 2).box('matt', '#3b2415', 0, 0, 1.2, 7, 4, 2, 1).build(); g.add(this.belt.mesh, this.buckle); this.head = makeHead(); g.add(this.head); this.lump = new FI.Kit().ball('skin', '#d8523f', 0, 0, 0, 9, 9, 6).build(); g.add(this.lump);
       this.yaw = 0; this.belly = [0, 0, 0, 0]; this.nod = [0, 0, 0, 0]; this.look = [0, 0]; this.was = null; this.spread = 0; this.first = true;
     }
     // Where limb i starts, in 3D.
@@ -93,15 +96,20 @@ var FI = globalThis.FI || (globalThis.FI = {});
       // the belly is a weight on a spring
       const s = this.belly, d = this.nod; if (still || abs(b[0] - s[0]) > 90) { s[0] = b[0]; s[1] = -b[1]; s[2] = s[3] = 0; d.fill(0); } const n = max(1, Math.round(f)); if (dt) for (let k = 0; k < n; k++) { s[2] = (s[2] + (b[0] - s[0]) * .16) * .84; s[3] = (s[3] + (-b[1] - s[1]) * .16) * .84; s[0] += s[2]; s[1] += s[3]; } const jx = clamp(s[0] - b[0], -9, 9), jy = clamp(s[1] + b[1], -10, 10);
       // spine: a curve through hip, chest and neck
-      const neck = V().subVectors(H, C).normalize(), R = this.torso.n, at = [], front = []; for (let i = 0; i < R; i++) { const h = profile(BODY.map(q => q[0]), i / (R - 1)), q = V(); if (h < 80) { const t = h / 80; q.copy(P).lerp(C, t); const bow = sin(clamp(t, 0, 1) * PI); q.x += jx * .55 * bow; q.y += jy * .3 * bow; } else q.copy(C).addScaledVector(up, min(h - 80, 12)).addScaledVector(neck, max(0, h - 92)); at.push(q); front.push(face); }
-      const breathe = limp ? 0 : sin(T0 * 2.4) * .8, cols = [1, 2, 3].map(k => BODY.map(q => q[k])); this.torso.shape(at, front, i => { const t = i / (R - 1), h = profile(BODY.map(q => q[0]), t), gut = Math.exp(-(((h - 24) / 20) ** 2)), chest = Math.exp(-(((h - 66) / 16) ** 2)); return [profile(cols[0], t) + gut * abs(jy) * .25 + chest * breathe * .5, profile(cols[1], t) + gut * (4 - jy * .5) + chest * breathe, profile(cols[2], t)]; });
+      const neck = V().subVectors(H, C).normalize(), breathe = limp ? 0 : sin(T0 * 2.4) * .8;
+      const mid = h => { const q = V(); if (h < 80) { const t = h / 80, bow = sin(clamp(t, 0, 1) * PI); q.copy(P).addScaledVector(V().subVectors(C, P), t); q.x += jx * .55 * bow; q.y += jy * .3 * bow; } else q.copy(C).addScaledVector(up, min(h - 80, 12)).addScaledVector(neck, max(0, h - 92)); return q; };
+      const size = (h, more = 0) => { const [a, f, k] = girth(h), gut = Math.exp(-(((h - 24) / (h < 24 ? 13 : 20)) ** 2)), chest = Math.exp(-(((h - 66) / 16) ** 2)); return [a + gut * abs(jy) * .25 + chest * breathe * .5 + more, f + gut * (4 - jy * .5) + chest * breathe + more, k + more]; };
+      const wrap = (tube, heights, more) => { const R = tube.n, hs = Array.from({ length: R }, (_, i) => profile(heights, i / (R - 1))); tube.shape(hs.map(mid), face, i => size(hs[i], more(hs[i]))); };
+      wrap(this.torso, VEST, () => 0); for (const t of this.seat) wrap(t, SEAT, h => h > 0 ? 1.3 : 0); wrap(this.belt, BELT, h => h > 14 && h < 19 ? 2.6 : 1.2);
+      this.buckle.position.copy(mid(16.5)).addScaledVector(face, size(16.5)[1] + 2.6); this.buckle.rotation.set(0, this.yaw, Math.atan2(-up.x, up.y), 'ZYX');
       const bitten = w.s.up?.[1]; this.lump.visible = !!bitten; if (bitten) { this.lump.scale.setScalar(.8 + bitten * .3); this.lump.position.copy(P).addScaledVector(up, 34).addScaledVector(face, 31).add(V(6)); }
       for (let i = 0; i < 4; i++) this.limb(w, b, o, i, dt, T0, limp, still); this.top(w, b, o, H, dt, T0, limp);
     }
     limb(w, b, o, i, dt, T0, limp, still) {
       const L = this.limbs[i], leg = i > 1, sd = i % 2 ? 1 : -1, A = this.root(b, w, i), E = V(b[(i + 3) * 4], -b[(i + 3) * 4 + 1]), on = w.lim[i].on && !limp, held = w.lim[i].at > 0, g = w.job === 'climb' ? -1e9 : -FI.ground(w, E.x), u = leg ? 62 : 50, ease = 1 - Math.exp(-9 * dt || -99);
       // depth: a hand that passes in front of him must not go through him
-      let z = leg ? -sin(this.yaw) * 15 * sd : 6; if (!leg) { const mid = V(b[4], -b[5]).lerp(V(b[0], -b[1]), clamp((-b[5] - E.y) / 80, 0, 1)), in_ = soft(56, 26, abs(E.x - mid.x)) * soft(-b[1] - 34, -b[1] - 6, E.y) * soft(-b[5] + 26, -b[5] + 8, E.y), hd = soft(52, 22, hypot(E.x - b[8], (E.y + b[9]) * .8)); z += max(in_ * 38, hd * 34); if (w.job === 'chai' && !limp) z = 34; if (limp) z *= .6; } else if (on) z += 14 * soft(4, 40, E.y - g); if (leg && w.job === 'pot') z += 4; L.z = still ? z : mix(L.z, z, ease); E.z = L.z;
+      let z = leg ? -sin(this.yaw) * 15 * sd : 6; if (!leg) { const mid = V(b[4], -b[5]).lerp(V(b[0], -b[1]), clamp((-b[5] - E.y) / 80, 0, 1)), in_ = soft(56, 26, abs(E.x - mid.x)) * soft(-b[1] - 34, -b[1] - 6, E.y) * soft(-b[5] + 26, -b[5] + 8, E.y), hd = soft(52, 22, hypot(E.x - b[8], (E.y + b[9]) * .8)); z += max(in_ * 38, hd * 34); for (const n of [2, 3]) { const a = this.root(b, w, n), c = this.limbs[n].k, f = this.limbs[n].end.position; for (const [p, q] of [[a, c], [c, f]]) { const X = q.x - p.x, Y = q.y - p.y, t = clamp(((E.x - p.x) * X + (E.y - p.y) * Y) / (X * X + Y * Y || 1), 0, 1), d = hypot(E.x - p.x - X * t, E.y - p.y - Y * t), k = soft(40, 20, d); if (k) z = max(z, mix(z, mix(p.z, q.z, t) + 27, k)); } } // in front of his thigh, not through it
+      if (w.job === 'chai' && !limp) z = 34; if (limp) z *= .6; } else if (on) z += 14 * soft(4, 40, E.y - g); if (leg && w.job === 'pot') z += 4; L.z = still ? z : mix(L.z, z, ease); E.z = L.z;
       if (leg) { const lift = max(0, E.y - g); E.y += 15; const heel = on || limp ? 1 : 0; L.roll = mix(L.roll, heel * clamp(lift / 60, 0, 1) * .75 + (limp ? .5 : 0), still ? 1 : ease); }
       // elbow or knee: where two bones of fixed length meet, pointing where a real one would
       const D = V().subVectors(E, A); let len = D.length(); const most = u * 2 - .5; if (len > most) { E.copy(A).addScaledVector(D, most / len); D.subVectors(E, A); len = most; } len = max(len, 14); const dir = D.clone().divideScalar(len), h = sqrt(max(0, u * u - len * len / 4)); let pole;
