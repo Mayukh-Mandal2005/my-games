@@ -22,7 +22,7 @@
   <header>
     <button id="logo" type="button">Paper Knuckles</button>
     <span id="where"></span>
-    <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+    <button id="mute" class="quiet" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg><span>Sound on</span></button>
     <button id="leave" class="quiet go-home" type="button" aria-label="Main page"></button>
   </header>
 
@@ -79,9 +79,10 @@
   <main id="fight">
     <canvas id="ring" tabindex="0" aria-label="The fight. Click or tap somebody to hit them, or anywhere else to go there. Or use the arrow keys to move, J to hit, K to kick and L for your special move."></canvas>
     <ul id="hud"></ul>
-    <ul id="news" aria-live="polite"></ul>
-    <div id="moves" role="group" aria-label="Attacks" hidden></div>
     <p id="tip"></p>
+    <ul id="news" aria-live="polite"></ul>
+    <div id="stick" aria-hidden="true" hidden><i></i></div>
+    <div id="moves" role="group" aria-label="Attacks" hidden></div>
     <div id="card"></div>
   </main>
 

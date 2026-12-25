@@ -77,7 +77,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       else if (s.k === 'book') { box(g, s, '#e8433f'); g.fillStyle = '#fff7e6'; g.fillRect(s.x + 16, s.y + 7, s.w - 16, s.h - 14); g.strokeStyle = '#dccfae'; g.lineWidth = 2; for (let y = s.y + 13; y < s.y + s.h - 8; y += 6) { g.beginPath(); g.moveTo(s.x + 20, y); g.lineTo(s.x + s.w, y); g.stroke(); } }
       else if (s.k === 'tin') { box(g, s, '#dfe6ee'); g.fillStyle = '#2f6fe4'; g.fillRect(s.x, s.y + 30, s.w, s.h - 60); dot(g, s.x + s.w / 2, s.y + s.h / 2, 38, '#fff'); g.fillStyle = INK; g.font = '26px "Gasoek One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PEAS', s.x + s.w / 2, s.y + s.h / 2 + 2); g.fillStyle = '#b9c4d0'; g.fillRect(s.x, s.y + 8, s.w, 5); g.fillRect(s.x, s.y + s.h - 14, s.w, 5); }
     }
-    for (const x of [X0, W]) { g.fillStyle = '#2b2740'; g.fillRect(x, Y0, 400, BH); g.fillStyle = '#3a3555'; g.fillRect(x ? x : -14, Y0, 14, BH); if (x === X0) g.fillRect(-14, Y0, 14, BH); }
+    for (const x of [X0, W]) { g.fillStyle = 'rgba(43,39,64,.5)'; g.fillRect(x, Y0, 400, BH); g.fillStyle = '#2b2740'; g.fillRect(x === W ? W : -14, Y0, 14, BH); } // past the walls: the same room, in the shade
     return c;
   };
 
@@ -212,13 +212,14 @@ var PK = globalThis.PK || (globalThis.PK = {});
     foeAt(x, y) { let best = null, near = 1e9; for (const f of this.f) { if (f.out || !f.seen || f.id === this.me) continue; const d = Math.hypot(f.x - x, (f.y - y) * .8), r = Math.max(70, f.rig.size * f.k * .55 + 26); if (d < r && d < near) { near = d; best = f; } } return best; }
 
     // Keeps you and as many others as fit in the picture, and moves in closer when there are few.
-    // On a phone on its side the attack buttons (`pads`) cover a corner, so the fight sits to the left of them.
+    // `pads` = the room that the thumbs need at the bottom, `over` = the player cards on top. On a phone held upright the
+    // fight sits between them; on its side it stays in the middle, so the camera may look past the walls.
     camera(now, dt, cw, ch, mine) {
-      const shape = cw / ch, tall = shape < .8, pads = this.pads || [0, 0], css = this.css, room = pads[1] / Math.max(1, css.height), under = tall ? .17 : Math.max(.1, Math.min(.17, room + .02)), side = !tall && room > .2 ? pads[0] / css.width : 0, most = tall ? 960 : Math.max(W, H * shape), least = tall ? 570 : Math.max(900, 560 * shape), alive = this.f.filter(f => !f.out && f.seen), me = mine && !mine.out ? mine : null;
+      const shape = cw / ch, tall = shape < .8, pads = this.pads || [0, 0], css = this.css, room = pads[1] / Math.max(1, css.height), flat = !tall && room > .3, under = tall ? Math.max(.12, Math.min(.3, room + .035)) : Math.max(.1, Math.min(.17, room + .02)), roof = Math.min(.25, (this.over || 0) / Math.max(1, css.height)), most = tall ? 820 : Math.max(W, H * shape), least = tall ? 500 : Math.max(900, 560 * shape), alive = this.f.filter(f => !f.out && f.seen), me = mine && !mine.out ? mine : null;
       const list = alive.map(f => ({ x: f.x, y: this.top(f) - 40, d: me ? Math.abs(f.x - me.x) : Math.abs(f.x - this.camX) })).sort((a, b) => a.d - b.d); if (this.last && now < this.last.until) list.push({ x: this.last.x, y: this.last.y - 100 });
       let x0 = 1e9, x1 = -1e9, y0 = 640; for (const q of list) { const a = Math.min(x0, q.x), b = Math.max(x1, q.x); if (x1 > x0 - 1 && b - a + 300 > most) continue; x0 = a; x1 = b; y0 = Math.min(y0, q.y); } if (x0 > x1) { x0 = 400; x1 = 1200; }
-      const need = Math.max(least, Math.min(most, Math.max((x1 - x0 + (tall ? 300 : side ? 330 : 460)) / (1 - side), (PK.FLOOR - y0 + 20) / (1 - under) * shape))), rate = PK.calm ? 1 : Math.min(1, dt * (need > this.vw ? 7 : 1.8)); this.vw += (need - this.vw) * rate; const vw = this.vw;
-      const wantX = vw * (1 - side) >= W ? W / 2 + vw * side / 2 : Math.max(vw / 2 - 30, Math.min(W - vw / 2 + 30 + vw * side, (x0 + x1 + vw * side) / 2)); this.camX += (wantX - this.camX) * Math.min(1, dt * 4); this.z = cw / vw; this.left = this.camX - vw / 2; this.top0 = PK.FLOOR + ch / this.z * under - ch / this.z; return alive;
+      const need = Math.max(least, Math.min(most, Math.max(x1 - x0 + (tall ? 250 : flat ? 620 : 460), (PK.FLOOR - y0 + 20) / (1 - under - roof) * shape))), rate = PK.calm ? 1 : Math.min(1, dt * (need > this.vw ? 7 : 1.8)); this.vw += (need - this.vw) * rate; const vw = this.vw;
+      const lean = flat ? Math.min(360, vw * .22) : 30, wantX = vw >= W ? W / 2 : Math.max(vw / 2 - lean, Math.min(W - vw / 2 + lean, (x0 + x1) / 2)); this.camX += (wantX - this.camX) * Math.min(1, dt * 4); this.z = cw / vw; this.left = this.camX - vw / 2; this.top0 = PK.FLOOR + ch / this.z * under - ch / this.z; return alive;
     }
     draw(now, aim) {
       const dt = Math.min(.05, (now - (this.was || now)) / 1000); this.was = now; const g = this.g; if (!this.bg) return;
@@ -227,7 +228,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       this.place(now); const cw = this.el.width, ch = this.el.height, mine = this.f.find(f => f.id === this.me), alive = this.camera(now, dt, cw, ch, mine), z = this.z, vw = this.vw; this.shake *= .86; const sh = PK.calm ? 0 : this.shake;
       g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PK.ARENAS[this.arena].sky; g.fillRect(0, 0, cw, ch);
       g.setTransform(z, 0, 0, z, (-this.left + (Math.random() - .5) * sh) * z, (-this.top0 + (Math.random() - .5) * sh) * z);
-      g.drawImage(this.bg, X0, Y0, BW, BH); g.fillStyle = '#2b2740'; g.fillRect(X0 + BW - 4, Y0, 900, BH);
+      g.drawImage(this.bg, X0, Y0, BW, BH);
       for (const s of PK.ARENAS[this.arena].solid) if (s.k === 'jelly') { const q = Math.sin(now / 260) * 4; g.fillStyle = 'rgba(255,60,130,.86)'; g.beginPath(); g.roundRect(s.x - q / 2, s.y + q * .4, s.w + q, s.h - q * .4, 18); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.roundRect(s.x + 16, s.y + 7 + q * .4, s.w * .4, 6, 3); g.fill(); }
       if (mine && !mine.out) this.spot(g, mine, now); this.goal(g, now, aim, mine);
       for (const f of [...this.f].sort((a, b) => (a === mine) - (b === mine))) if (!f.out && f.seen) this.fighter(g, f, now, alive);

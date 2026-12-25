@@ -264,7 +264,7 @@
   function act(to, drag) {
     if (view?.ph !== 'fight' || !stage.css) return; const f = mine(), now = performance.now(); if (!f) return; sent = now; lastTo = to; const x = Math.round(to[0]), y = Math.round(to[1]);
     if (f.out) { if (!drag) ask({ x, y }); return; } const foe = drag ? null : stage.foeAt(...to);
-    if (foe) { ask({ foe: foe.i }); stage.mark = { foe, until: now + 2400 }; if (++hits < 9) { keep.set('hits', hits); if (hits === 2) { stage.hint = false; say(`${touch ? 'Tap' : 'Click'} anywhere else to walk or jump there`, 4500, movesTip); } } } else { ask({ x, y }); stage.mark = { x: to[0], y: to[1], until: now + 700 }; }
+    if (foe) { ask({ foe: foe.i }); stage.mark = { foe, until: now + 2400 }; if (++hits < 9) { keep.set('hits', hits); if (hits === 2) { stage.hint = false; say(touch ? 'The stick walks and jumps. Or tap where to go' : 'Click anywhere else to walk or jump there', 4500, movesTip); } } } else { ask({ x, y }); stage.mark = { x: to[0], y: to[1], until: now + 700 }; }
   }
   ring.addEventListener('pointerdown', e => { if (view?.ph !== 'fight' || e.button || !stage.css) return; e.preventDefault(); PK.sound.unlock(); held = [e.clientX, e.clientY]; try { ring.setPointerCapture(e.pointerId); } catch { /* fine without */ } act(stage.toWorld(...held)); });
   ring.addEventListener('pointermove', e => { const p = [e.clientX, e.clientY]; if (e.pointerType === 'mouse') hover = p; if (held) held = p; });
@@ -278,13 +278,23 @@
     if (k === 'l' || k === 'r') { down.add(k); ask({ dir: way() }); } else if (k === 'u') ask({ up: 1 }); else if (k === 'd') ask({ x: Math.round(f.x), y: Math.round(f.y + 400) }); else { move(k); hits = Math.max(hits, 9); stage.hint = false; }
   });
   addEventListener('keyup', e => { const k = keyOf(e); if (down.delete(k) && view?.ph === 'fight') ask({ dir: way() }); }); addEventListener('blur', () => { if (down.size && view?.ph === 'fight') ask({ dir: 0 }); down.clear(); held = null; });
+  // The thumb stick on phones and tablets: left and right walk, up jumps, down drops through a shelf.
+  const stick = $('stick'), knob = stick.firstElementChild; let thumb = null; app.toggleAttribute('data-touch', touch);
+  function lean(e) {
+    const r = stick.getBoundingClientRect(), R = r.width / 2, dx = (e.clientX - r.left - R) / R, dy = (e.clientY - r.top - R) / R, d = Math.max(1, Math.hypot(dx, dy)), t = thumb; knob.style.transform = `translate(${dx / d * R * .55}px, ${dy / d * R * .55}px)`;
+    const dir = Math.abs(dx) > .24 ? Math.sign(dx) : 0, up = dy < -.42, low = dy > .6 && Math.abs(dx) < .6, f = mine(); if (view?.ph !== 'fight' || !f || f.out) return;
+    if (dir !== t.dir) { t.dir = dir; ask({ dir }); } if (up && !t.up) { ask({ up: 1 }); t.at = performance.now(); } if (low && !t.low && !dir) ask({ x: Math.round(f.x), y: Math.round(f.y + 400) }); t.up = up; t.low = low;
+  }
+  stick.addEventListener('pointerdown', e => { e.preventDefault(); PK.sound.unlock(); try { stick.setPointerCapture(e.pointerId); } catch { /* fine without */ } thumb = { id: e.pointerId, dir: 0, up: false, low: false, at: 0 }; stick.classList.add('on'); lean(e); });
+  stick.addEventListener('pointermove', e => { if (thumb?.id === e.pointerId) lean(e); });
+  const letGo = e => { if (thumb && (!e || thumb.id === e.pointerId)) { if (thumb.dir && view?.ph === 'fight') ask({ dir: 0 }); thumb = null; knob.style.transform = ''; stick.classList.remove('on'); } }; for (const n of ['pointerup', 'pointercancel']) stick.addEventListener(n, letGo); stick.addEventListener('contextmenu', e => e.preventDefault());
   // The three attacks, as buttons. On a computer they also show which key to press.
   const pads = Object.fromEntries(['hit', 'kick', 'power'].map((k, i) => { const c = el('canvas', { width: 128, height: 128 }), name = el('span', {}), b = el('button', { type: 'button' }, c, name, touch ? null : el('kbd', {}, 'JKL'[i])); b.addEventListener('pointerdown', e => { e.preventDefault(); PK.sound.unlock(); move(k, true); }); b.addEventListener('click', e => { if (!e.detail) move(k, true); }); $('moves').append(b); return [k, Object.assign(b, { pic: c, label: name })]; }));
   $('moves').classList.toggle('keys', !touch); $('moves').addEventListener('contextmenu', e => e.preventDefault());
   function move(k, button) {
     const f = mine(); if (view?.ph !== 'fight' || !f || f.out) return; const b = pads[k]; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
-    if (k === 'power' && f.full < 100) return PK.sound.play('tick'); if (k === 'hit' && button) { const foe = stage.f.filter(q => q !== f && !q.out).sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[0]; if (foe && Math.hypot(foe.x - f.x, foe.y - f.y) > 150) { ask({ foe: foe.i }); stage.mark = { foe, until: performance.now() + 2400 }; return; } } // too far away: walks up to them first
-    ask({ [k]: 1 });
+    if (k === 'power' && f.full < 100) return PK.sound.play('tick'); if (k === 'hit' && button && !thumb) { const foe = stage.f.filter(q => q !== f && !q.out).sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[0]; if (foe && Math.hypot(foe.x - f.x, foe.y - f.y) > 150) { ask({ foe: foe.i }); stage.mark = { foe, until: performance.now() + 2400 }; return; } } // too far away: walks up to them first
+    if (button && stage.hint && (hits += 1) > 3) { stage.hint = false; keep.set('hits', hits); } ask({ [k]: 1 });
   }
   function arm() { const w = designs[me]?.w || 0; for (const [k, b] of Object.entries(pads)) { PK.icon(b.pic, k === 'kick' ? k : k + w); b.label.textContent = k === 'kick' ? 'Kick' : k === 'hit' ? ['Punch', 'Smash', 'Shoot', 'Stab'][w] : PK.WEAPONS[w].power; } }
   const movesTip = () => { const w = PK.WEAPONS[designs[me]?.w || 0].power.toLowerCase(); say(touch ? `The buttons kick, and do your special: ${w}` : `Press K to kick, and L for ${w}`, 5000); };
@@ -292,19 +302,21 @@
   function say(t, ms, then) { $('tip').textContent = t; clearTimeout(tipT); if (ms) tipT = setTimeout(() => { $('tip').textContent = ''; if (then && view?.ph === 'fight' && !mine()?.out) then(); }, ms); }
   function tip() {
     if (!mine()) return say('You’re in from the next fight', 6000); down.clear(); arm(); const tap = touch ? 'Tap' : 'Click'; stage.hint = hits < 2 ? `${tap} them to attack` : false;
-    if (view.round === 1) say(touch ? 'You have the yellow ring. Tap somebody to hit them' : 'You have the yellow ring. Click somebody to hit them, or use the arrows and J', 8000); else if (view.round === 2) movesTip();
+    if (view.round === 1) say(touch ? 'The yellow ring is you. Tap somebody to hit them' : 'The yellow ring is you. Click somebody to hit them, or use the arrows and J', 8000); else if (view.round === 2) movesTip();
   }
   stage.onout = (f, by) => { koBy[f.id] = by ? by.id : 0; if (f.id === me) { stage.hint = false; say(`You’re out. ${touch ? 'Tap' : 'Click'} to drop paper balls on them`, 7000); } };
   // What just happened, in words, at the top of the screen.
   stage.onnews = (kind, f, by, part) => {
-    if (kind === 'cut' && part === 'arm' && f.id !== me) return;
+    if (kind === 'cut' && part === 'arm' && f.id !== me || kind !== 'out' && stage.f.length > 3 && f.id !== me && by?.id !== me) return; // in a crowd, only what concerns you
     const who = q => el('b', { style: `background:${q.tint}` }, q.id === me ? 'You' : q.name), out = kind === 'out', li = el('li', { className: out ? 'big' : '' }, ...(out ? by ? [who(by), ' knocked out ', who(f), { 0: ' by landing on their head', 3: ' with a kick', 4: ' with ink', 5: ' with lightning' }[f.why] || ''] : [who(f), f.id === me ? ' are out' : ' is out'] : [who(f), kind === 'eye' ? ' lost an eye' : part === 'leg' ? ' lost a leg' : ' lost part of an arm']));
     $('news').prepend(li); while ($('news').children.length > 3) $('news').lastChild.remove(); setTimeout(() => li.remove(), out ? 5000 : 2600);
   };
   let hudKey = '', chips = [];
   function hud() {
-    const key = view.key + stage.f.map(f => f.id + f.out).join(); if (key !== hudKey) { hudKey = key; $('hud').replaceChildren(...(chips = stage.f.map(f => el('li', { className: f.out ? 'out' : '', style: `--c:${f.tint}` }, f.id === me ? 'You' : f.name)))); }
-    const f = mine(); $('moves').hidden = !f || f.out; if (performance.now() - padsAt > 500) { padsAt = performance.now(); stage.pads = [$('moves').offsetWidth, $('moves').offsetHeight]; } if (f) { pads.power.style.setProperty('--full', `${f.full ?? 0}%`); pads.power.classList.toggle('full', f.full >= 100); }
+    const key = view.key + stage.f.map(f => f.id + f.out).join(); if (key !== hudKey) { hudKey = key; $('hud').replaceChildren(...(chips = stage.f.map(f => el('li', { className: (f.out ? 'out' : '') + (f.id === me ? ' me' : ''), style: `--c:${f.tint}` }, f.face0 ||= PK.portrait(f.design, f.tint, 88), el('span', {}, f.id === me ? 'You' : f.name, el('i', {})))))); }
+    const f = mine(), t = performance.now(); $('moves').hidden = !f || f.out; stick.hidden = !touch || $('moves').hidden; if (stick.hidden && thumb) letGo(); if (thumb?.up && t - thumb.at > 420) { thumb.at = t; ask({ up: 1 }); } // held up: keeps jumping
+    if (t - padsAt > 500) { padsAt = t; const h = $('hud').offsetHeight; stage.pads = [$('moves').offsetWidth, Math.max($('moves').offsetHeight, stick.offsetHeight)]; stage.over = h ? h + 16 : 0; app.style.setProperty('--hud', `${h}px`); }
+    if (touch && stage.css) for (const c of [stick, $('moves')]) if (!c.hidden) { const q = c.getBoundingClientRect(), z = stage.z * stage.css.width / stage.el.width; c.classList.toggle('see', stage.f.some(p => { if (p.out || !p.seen) return false; const x = (p.x - stage.left) * z, y = (p.y - stage.top0) * z; return x > q.left - 14 && x < q.right + 14 && y > q.top - 24 && y < q.bottom; })); } // somebody is behind the buttons: let them show through if (f) { pads.power.style.setProperty('--full', `${f.full ?? 0}%`); pads.power.classList.toggle('full', f.full >= 100); }
     stage.f.forEach((f, i) => chips[i]?.style.setProperty('--life', `${f.out ? 0 : f.hp}%`));
   }
 
@@ -357,7 +369,7 @@
     if (shown === 'home') playDemo(now); else if (shown === 'draw') drawPad(now);
     else if (shown === 'fight' && loaded >= 0) {
       const p = held || hover, to = p && view?.ph === 'fight' && stage.css && stage.z ? stage.toWorld(...p) : null; if (held && to && now - sent > 140 && Math.hypot(to[0] - lastTo[0], to[1] - lastTo[1]) > 45) act(to, true); // hold and drag to lead it around
-      if (view.ph !== 'fight') stage.hint = false; stage.draw(now, to); if (view.ph === 'fight') hud();
+      if (view.ph !== 'fight' || mine()?.out) stage.hint = false; stage.draw(now, to); if (view.ph === 'fight') hud();
     }
     if (living.length && (shown === 'end' || shown === 'fight')) animate(now);
     if (shown === 'draw' && view) { const s = Math.max(0, Math.ceil((endAt - now) / 1000)); if (s !== lastSec) { lastSec = s; $('clock').textContent = s; $('clock').classList.toggle('low', s <= 10); if (s <= 5 && s > 0 && !isReady) PK.sound.play('tick'); if (s === 0 && view.ph === 'draw' && !isReady) { stroke = null; sendSketch(true); } } }
@@ -371,7 +383,7 @@
   $('enter').onsubmit = e => { e.preventDefault(); const typed = $('code').value.trim().toUpperCase(), h = hashCode(); if (typed) open('join', typed); else if (h) joinLink(h); else open('host'); };
   $('join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
   $('solo').onclick = () => open('solo'); $('leave').onclick = () => quit(); $('logo').onclick = () => { if (['lobby', 'end'].includes(shown)) quit(); };
-  const muteText = () => { $('mute').textContent = PK.sound.off ? 'Sound off' : 'Sound on'; press($('mute'), PK.sound.off); }; $('mute').onclick = () => { PK.sound.unlock(); PK.sound.toggle(); muteText(); };
+  const muteText = () => { $('mute').querySelector('span').textContent = PK.sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', 'Sound'); press($('mute'), PK.sound.off); }; $('mute').onclick = () => { PK.sound.unlock(); PK.sound.toggle(); muteText(); };
   addEventListener('hashchange', () => { if (shown === 'home') label(); }); addEventListener('pointerdown', () => PK.sound.unlock(), { once: true });
 
   $('name').value = keep.get('name') || ''; muteText(); label(); startDemo(); requestAnimationFrame(frame);
