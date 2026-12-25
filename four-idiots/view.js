@@ -12,6 +12,10 @@ var FI = globalThis.FI || (globalThis.FI = {});
   // How much of the world to show: width, height, how far ahead of him to look (or a fixed spot), and how low he stands on the screen.
   const FRAME = { climb: [430, 660, 0, 0, .5], dance: [440, 430, 0, 0, .86], bite: [470, 430, 0, 0, .84], puri: [520, 450, 0, 0, .84], lobby: [440, 420, 0, 0, .82], road: [470, 480, 50, 0, .74], goal: [640, 400, 175, 0, .82], ball: [470, 440, 0, 0, .84], bus: [470, 440, 0, 0, .84], pot: [430, 640, 0, 0, .82] }, STILL = ['climb', 'dance', 'bite', 'puri', 'lobby', 'goal', 'ball', 'bus', 'pot'];
 
+  // On an upright screen the width decides how big he can be, so there each job shows only what he can reach. And how much
+  // to show beside a form, where only he matters.
+  const SLIM = { climb: 370, dance: 345, bite: 452, puri: 432, lobby: 330, road: 385, chai: 400, alarm: 385, goal: 545, ball: 398, bus: 372, pot: 395 }, CLOSE = [330, 330];
+
   FI.View = class {
     constructor(cv, over) { this.cv = over; this.g = over.getContext('2d'); this.stage = new FI.Stage(cv); this.cam = null; this.bits = []; this.props = []; this.words = []; this.pet = 0; this.punch = 0; this.print = null; this.talk = null; this.says = []; this.shake = 0; this.time = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.resize(); }
     resize() { const r = min(devicePixelRatio || 1, 2); this.r = r; this.W = innerWidth; this.H = innerHeight; this.cv.width = this.W * r; this.cv.height = this.H * r; this.stage.size(this.W, this.H); }
@@ -39,10 +43,11 @@ var FI = globalThis.FI || (globalThis.FI = {});
       this.job(w, b); this.face(w, b); this.pulling(w, b, o); this.extras(w, b); this.signpost(w); if (o.coach) this.coach(b, ...o.coach); this.labels(w, b, o); this.effects(dt);
     }
     aim(w, b, hole, dt) {
-      const [vw, vh, dx, y0, at] = FRAME[w.job] || [470, 440, 60, 0, .8], y = w.job === 'climb' ? b[1] - 70 : y0;
-      const s = min(hole.h / vh, hole.w / vw), x = STILL.includes(w.job) ? dx : b[0] + dx, to = { x, y, s, ox: hole.x + hole.w / 2, oy: hole.y + hole.h * (at - (w.job !== 'climb' && hole.h > hole.w * 1.15 ? .09 : 0)) }, c = this.cam;
+      let [vw, vh, dx, y0, at] = FRAME[w.job] || [470, 440, 60, 0, .8], y = w.job === 'climb' ? b[1] - 70 : y0; const tall = hole.h > hole.w * 1.15;
+      if (this.o.close) { [vw, vh] = CLOSE; if (dx) dx = 20; if (w.job === 'goal') dx = b[0] + 30; if (w.job === 'climb') y = b[1] - 30; else { y = min(0, b[1] + 130); at = .95; } } else if (tall) { vw = SLIM[w.job] || vw; dx = w.job === 'goal' ? 178 : dx * .6; if (w.ph === 'intro') at += .08; if (w.job !== 'climb') vh = min(vh, 440); }
+      const s = min(hole.h / vh, hole.w / vw), x = STILL.includes(w.job) ? dx : b[0] + dx, to = { x, y, s, ox: hole.x + hole.w / 2, oy: hole.y + hole.h * (at - (w.job !== 'climb' && tall && !this.o.close ? .07 : 0)) }, c = this.cam;
       if (!c || this.was !== w.job || this.no !== w.no || abs(c.x - x) > 700 || !dt) { this.cam = to; this.was = w.job; this.no = w.no; this.says = []; this.bits = []; this.props = []; this.words = []; this.pet = 0; this.print = this.talk = null; return; }
-      const f = 1 - Math.exp(-6 * dt); c.x += (to.x - c.x) * f; c.y += (to.y - c.y) * f; c.s = to.s; c.ox = to.ox; c.oy = to.oy;
+      const f = 1 - Math.exp(-6 * dt); c.x += (to.x - c.x) * f; c.y += (to.y - c.y) * f; c.s = to.s; c.ox = to.ox; c.oy += (to.oy - c.oy) * f;
     }
 
     // ---- small 3D things that he carries or that fly about ----

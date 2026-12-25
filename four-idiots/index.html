@@ -27,7 +27,7 @@
   <header>
     <button id="leave" class="chip go-home" type="button" aria-label="Main page"></button>
     <div id="job"><b id="jobName"></b><span id="clock"></span></div>
-    <button id="mute" class="chip" type="button" aria-pressed="false">Sound on</button>
+    <button id="mute" class="chip" type="button" aria-label="Sound" aria-pressed="true"></button>
   </header>
 
   <main id="home">
@@ -37,8 +37,7 @@
       <label for="name" class="hide">Your name</label>
       <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
       <button id="join" class="with-friends big hot" type="button" hidden></button>
-      <button id="open" class="with-friends big hot" type="button">Play with friends</button>
-      <button id="solo" class="big" type="submit">Play alone, all four limbs</button>
+      <div class="pick"><button id="open" class="with-friends big hot" type="button">Play with friends</button><button id="solo" class="big" type="submit">Play alone</button></div>
       <div class="or with-friends"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="go" class="big" type="button">Join</button></div>
       <p id="note" role="status"></p>
       <button type="button" class="fb-open fb-link">Send feedback</button>

@@ -309,7 +309,7 @@
     let c = clips[film.i]; const old = Math.floor(film.at); film.at += dt * 22;
     if (!c || film.at > c.frames.length + 8) { film.i = (film.i + 1) % clips.length; film.at = 0; c = clips[film.i]; view.cam = null; film.w = null; $('film').textContent = c.text; }
     const k = Math.min(Math.floor(film.at), c.frames.length - 2); if (!film.w || k !== old) { film.w = FI.unpack(c.frames[k + 1]); film.b = FI.unpack(c.frames[k]).b; if (!k) film.ev = film.w.evn - 1; }
-    view.draw(film.w, film.b, Math.min(1, film.at - k), null, { hole: findHole(), mine: [], pulling: [0, 1, 2, 3].filter(l => film.w.lim[l].on), hover: -1, coach: null, names: null }, dt); events(film.w, film.w.ev, true);
+    view.draw(film.w, film.b, Math.min(1, film.at - k), null, { hole: findHole(), close: true, mine: [], pulling: [0, 1, 2, 3].filter(l => film.w.lim[l].on), hover: -1, coach: null, names: null }, dt); events(film.w, film.w.ev, true);
   }
   // A finger shows how to pull your limb: in the lobby, in the first job until you have done it a few times, and
   // later whenever you have done nothing for a while. In a job it shows what a computer player would do now.
@@ -340,7 +340,7 @@ hinted = w.t0; const mine = myLimbs(), legs = mine.filter(FI.isLeg).length, walk
     if (game) { runWorld(); if (!game) return; w = game.w; a = Math.min(1, carry); before = prev; evs = w.ev; } else if (guest) { guest.pulls = pulls; guest.shared = info?.own.map(o => o.length > 1); tellHost(now); guest.advance(now); guest.ease(dt); w = guest.w; a = guest.a; before = guest.prev; evs = guest.ev; }
     if (!w) return; if (me) record(w, now); const showing = shown === 'end' && clips.length > 0; $('film').hidden = !showing; if (showing) { seenEv = Math.max(seenEv, evs.at(-1)?.[0] || 0); return replay(dt); } film.i = -1; film.at = 1e9;
     const mine = myLimbs(), pulling = mine.filter(l => pulls[l]?.[0]); if (!pulling.length && now - chosen < 1200 && mine.length > 1) pulling.push(sel);
-    view.draw(w, before, a, guest?.err, { hole: findHole(), mine, pulling, hover: pulling.length ? -1 : hover, coach: coach(w, mine, now), names: me && info?.players.length > 1 ? info.own.map(o => o.map(nameOf).join(' + ')) : null }, dt); if (seenEv >= 0) events(w, evs); if (w.job === 'chai' && !w.limp) cups = w.s.cups.filter(c => c.on).length; if (me) narrate(w);
+    view.draw(w, before, a, guest?.err, { hole: findHole(), close: shown !== 'game', mine, pulling, hover: pulling.length ? -1 : hover, coach: coach(w, mine, now), names: me && info?.players.length > 1 ? info.own.map(o => o.map(nameOf).join(' + ')) : null }, dt); if (seenEv >= 0) events(w, evs); if (w.job === 'chai' && !w.limp) cups = w.s.cups.filter(c => c.on).length; if (me) narrate(w);
   }
 
   // ---------------- home ----------------
@@ -359,7 +359,7 @@ hinted = w.t0; const mine = myLimbs(), legs = mine.filter(FI.isLeg).length, walk
 
   $('leave').onclick = () => quit(); $('start').onclick = $('again').onclick = () => { sound.unlock(); document.activeElement?.blur(); toHost({ t: 'start' }); }; $('toLobby').onclick = () => toHost({ t: 'lobby' }); $('addBot').onclick = () => toHost({ t: 'bot' }); $('next').onclick = () => { document.activeElement?.blur(); toHost({ t: 'next' }); };
   $('shouts').append(...FI.SHOUTS.map((t, k) => el('button', { type: 'button', className: 'chip', onclick: () => { sound.unlock(); toHost({ t: 'say', k }); document.activeElement?.blur(); } }, t)));
-  const muted = () => { $('mute').textContent = sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', sound.off); }; $('mute').onclick = () => { sound.unlock(); sound.toggle(); muted(); }; muted();
+  const muted = () => { const m = $('mute'); m.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/>${sound.off ? '<path d="M16 9.500l5 5m0-5l-5 5"/>' : '<path d="M15.500 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>'}</svg>`; m.setAttribute('aria-label', 'Sound'); m.setAttribute('aria-pressed', !sound.off); m.title = sound.off ? 'Sound off' : 'Sound on'; }; $('mute').onclick = () => { sound.unlock(); sound.toggle(); muted(); }; muted();
   const link = () => location.href.split('#')[0] + '#' + code;
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; } setTimeout(() => { $('copy').textContent = 'Copy the link'; }, 2500); };
   $('share').onclick = () => navigator.share({ title: 'Four Idiots, One Body', text: 'Be one arm or leg of the same man with me', url: link() }).catch(() => {});
