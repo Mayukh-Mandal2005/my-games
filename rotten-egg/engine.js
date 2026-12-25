@@ -4,7 +4,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
 {
   const GRACE = 3000;       // extra wait for results from slow connections
   const NONE = 3e6;         // the result of somebody who sent nothing
-  const T = { first: 4600, again: 3400, result: 7500, hatch: 4200, pause: 6000 };
+  const T = { first: 5600, again: 3800, result: 7500, hatch: 4200, pause: 6000 };
 
   EGG.Game = class {
     // send(playerId, message) delivers to one player.
@@ -76,6 +76,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     next() {
       if (this.active().length < 2) return this.lobby(); if (this.alive().length < 2) return this.finish();
       if (!this.bag.length) { this.bag = Object.keys(EGG.GAMES); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
+      if (!this.seen.size) for (const k of ['fox', 'drop', 'mash']) this.bag.push(...this.bag.splice(this.bag.indexOf(k), 1)); // a new room starts with the games that need no explaining
       this.k = this.bag.pop(); this.round++; this.seed = Math.floor(this.rnd() * 1e9); this.scores = {}; this.hatched = null; this.res = null;
       this.phase = 'intro'; this.time(this.seen.has(this.k) ? T.again : T.first); this.seen.add(this.k); this.change();
     }
@@ -129,6 +130,9 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
         case 'ping': if (m.v !== this.v && !this.dirty) this.send(id, { t: 'v', s: this.view(id) }); this.send(id, { t: 'pong' }); break;
         case 'cfg': if (boss && !this.running() && [0, 1, 2, 3].includes(m.lives)) { this.cfg = { lives: m.lives }; this.change(); } break;
         case 'start': if (boss && !this.running()) this.start(); break;
+        // Alone with the computer: no need to wait, or to watch a match you are out of.
+        case 'next': if (boss && ['result', 'hatch'].includes(this.phase) && this.active().filter(q => !q.bot).length === 1) this.end = this.now(); break;
+        case 'fresh': if (boss && this.active().filter(q => !q.bot).length === 1) this.start(); break;
         case 'lobby': if (boss && this.phase === 'over') this.lobby(); break;
         case 'bot': if (boss && this.phase === 'lobby') EGG.addBot(this); break;
         case 'kick': { const q = this.get(m.who); if (boss && q && q.id !== id) { this.onkick?.(q); this.leave(q.id); this.players = this.players.filter(r => r !== q); this.settle(); this.change(); } break; }

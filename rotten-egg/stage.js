@@ -17,12 +17,18 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       c.fillStyle = '#3b1230'; c.font = '40px Chango, "Arial Black", sans-serif'; c.textAlign = 'center'; c.fillText(`${name} threw yolk!`, 450, 420 + n * 200 + slide);
     }); c.restore();
   }
+  // While a game is explained, a hand shows what to do.
+  function hand(h) {
+    if (!h) return; const k = h.down ? .9 : 1; c.save(); c.translate(h.x, h.y); if (h.down) { c.strokeStyle = '#fff'; c.lineWidth = 12; c.beginPath(); c.arc(0, 0, 62, 0, 7); c.stroke(); c.strokeStyle = '#3b1230'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 70, 0, 7); c.stroke(); }
+    c.rotate(-.35); c.scale(k * 1.5, k * 1.5); c.fillStyle = '#fff'; c.strokeStyle = '#3b1230'; c.lineWidth = 7; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(-13, 6); c.quadraticCurveTo(-13, -8, 0, -8); c.quadraticCurveTo(13, -8, 13, 6); c.lineTo(13, 46); c.quadraticCurveTo(26, 36, 34, 50); c.quadraticCurveTo(46, 42, 53, 56); c.quadraticCurveTo(68, 52, 68, 70); c.lineTo(66, 100); c.quadraticCurveTo(60, 128, 30, 128); c.lineTo(10, 128); c.quadraticCurveTo(-10, 126, -22, 100); c.lineTo(-38, 72); c.quadraticCurveTo(-34, 56, -13, 70); c.closePath(); c.stroke(); c.fill(); c.restore();
+  }
   function frame(now) {
     if (!S) return; raf = requestAnimationFrame(frame); const dt = Math.max(0, Math.min(100, now - last)); last = now; const t = S.idle ? 0 : performance.now() - S.t0;
     if (!S.idle && g.move && !S.over && (keys.ArrowLeft || keys.ArrowRight)) { kx = Math.max(40, Math.min(860, kx + ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * dt * 1.5)); if (['spoon', 'drop'].includes(S.k)) g.move(kx, 500); }
     flood(S.meta.bg); c.setTransform(box.k * box.d, 0, 0, box.k * box.d, box.x * box.d, box.y * box.d); c.globalAlpha = 1; g.draw(t, dt);
     if (S.tip && now - S.tipAt < 900) { c.font = '54px Chango, "Arial Black", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(S.tip).width + 60; c.fillStyle = '#3b1230'; c.beginPath(); c.roundRect(450 - w / 2, 480, w, 100, 50); c.fill(); c.fillStyle = '#fff'; c.fillText(S.tip, 450, 532); }
-    if (!S.idle) yolk(t);
+    if (!S.idle) yolk(t); else if (g.demo && !calm.matches) hand(g.demo(performance.now() - S.t0));
   }
   const pt = e => [(e.clientX - box.x) / box.k, (e.clientY - box.y) / box.k];
   const when = e => { const n = performance.now(), s = e.timeStamp; S.stamp = Math.abs(n - s) < 250 ? s : n; return S.stamp - S.t0; }; // the moment of the touch itself, not of the next frame
