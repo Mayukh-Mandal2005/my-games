@@ -275,7 +275,7 @@
       w.append(m);
     } else if (s.hid) w.append('Hidden word');
     const sub = s.ph === 'draw' ? (mine ? s.run ? 'Get the computer to say it' : 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : s.du && s.ph !== 'reveal' ? DJ.TWISTS[s.du.tw].name : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : s.ph === 'vote' && fk.inIt ? 'Who was faking? Vote under the drawing' : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
-    if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
+    const done = s.ph === 'reveal' && !s.du; $('bar').classList.toggle('done', done); if (done) w.append(el('small', {}, outcome(s))); else if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
     worth();
 
     const c = $('ink'), pk = s.prank?.k;
@@ -285,6 +285,19 @@
     app.classList.toggle('drawing', canDraw()); $('game').classList.toggle('crowded', s.ph === 'vote' && s.fk.order.length > 5); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
   }
 
+  // Something to read while somebody else picks a word. It teaches the parts of the game that nothing else explains.
+  let learnAt = Math.floor(Math.random() * 9);
+  function learn(s) {
+    const c = s.cfg, all = ['The sooner you guess, the more points you get.', 'Tap the heart or the laugh while somebody draws. Everyone sees it float up.', 'Harder words are worth more, up to double.', 'Almost right? The chat tells you, and only you.',
+      ...c.pranks ? ['Guess right to earn 2 ink, then spend it on pranks under the board.', 'Only one prank can run at a time, so pick your moment.'] : [], ...c.faker && s.players.length > 2 ? ['In a faker round one of you doesn’t know the word. Watch for a line that makes no sense.'] : [], ...c.duel && s.players.length > 2 ? ['In a draw-off everyone draws the same word at once, and then you vote.'] : [], ...solo ? [] : ['Tap a player to mute them, or to ask for them to go.']];
+    return all[learnAt++ % all.length];
+  }
+  // The end of a turn. The drawing stays in full view, so the bar above it turns yellow and says how it went. The points are next to the names.
+  function outcome(s) {
+    const got = s.players.filter(p => p.got).length, r = s.rev, mine = player(me)?.delta;
+    const how = s.fk ? { escaped: `${nameOf(r.faker)} faked it and got away`, stole: 'The faker was caught, but knew the word', caught: 'The faker was caught' }[r.why] : r.why === 'all' ? 'Everyone got it' : r.why === 'left' ? 'The artist left' : got ? `${got} of ${s.players.filter(p => p.on && p.id !== s.turn).length} got it` : 'Nobody got it';
+    return how + (mine ? `, +${mine} for you` : '');
+  }
   const LEVELS = ['', 'Easy', 'Medium, 1.5× points', 'Hard, 2× points'];
   // What a right guess would earn at this moment.
   function worth() {
@@ -301,7 +314,7 @@
     else if (s.ph === 'reveal' && s.du) { o.className = 'wall'; hangWall(); }
     else if (s.ph === 'choose') {
       if (mine) o.append(h('Your turn. Pick a word to draw'), el('div', { className: 'cards' }, ...s.choices.map((t, i) => el('button', { type: 'button', onclick: () => toHost({ t: 'pick', i }) }, t, s.levels?.[i] ? el('small', {}, LEVELS[s.levels[i]]) : null))));
-      else o.append(pic(art), h(`${art.name} is choosing a word`));
+      else o.append(pic(art), h(`${art.name} is choosing a word`), el('p', { className: 'hintline' }, learn(s)));
     } else if (s.ph === 'brief') {
       o.className = 'role' + (fk.faker ? ' faker' : '');
       if (fk.faker) o.append(h('You are the faker'), p(`Everyone else knows the word. All you know is: ${fk.cat}. Add your line, blend in, and work out what it is.`));
@@ -310,11 +323,6 @@
     } else if (s.ph === 'steal' && fk.who === me) {
       o.append(h('Caught! Name the word and you still win'), el('div', { className: 'cards' }, ...s.choices.map(t => el('button', { type: 'button', onclick: () => toHost({ t: 'steal', word: t }) }, t))));
     } else if (s.ph === 'pause') o.append(h('The host left'), p('Carrying on with the next turn in a moment.'));
-    else if (s.ph === 'reveal') {
-      const got = s.players.filter(p => p.got).length, r = s.rev; o.className = 'result';
-      o.append(p('The word was'), h(s.word), p(fk ? { escaped: `${nameOf(r.faker)} faked it and got away`, stole: 'The faker was caught, but knew the word', caught: 'The faker was caught' }[r.why] : r.why === 'all' ? 'Everyone got it' : r.why === 'left' ? 'The artist left' : got ? 'Time’s up' : 'Nobody got it'),
-        el('ol', {}, ...[...s.players].filter(p => p.on || p.delta).sort((a, b) => b.delta - a.delta).slice(0, 8).map(p => el('li', { className: p.delta ? 'won' : '' }, pic(p), el('span', {}, p.id === me ? 'You' : p.name), el('b', {}, p.delta ? '+' + p.delta : '0')))));
-    }
   }
 
   // Everybody's drawing of the same word. While voting they have no names; after it they do.
