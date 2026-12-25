@@ -2,11 +2,13 @@
 
 A multiplayer party game for 2 to 8 friends. Whatever you sketch comes alive as a paper cut-out and fights everyone else's sketch. No sign-up, nothing to install.
 
-- **Ink is everything:** black is tough, red hurts, blue bounces, green grows back. Hits knock the ink off your drawing. Lose both eyes and you're out.
-- **One control:** click or tap where you want to leap. Arrow keys work too.
-- **Three fights:** you get more ink before each one, and whoever fell first gets extra.
+- **Drawn in three steps:** body, legs, arms. Each part has its own ink, a dotted line shows where to start, and the part moves as soon as it is drawn.
+- **Real creatures:** the legs walk and jump, the arms swing and hit. Lose a leg and you limp; lose them all and you hop on your belly.
+- **One control:** tap somebody to go and hit them, tap anywhere else to go there. Or use the arrow keys (or WASD) and space.
+- **Two eyes, one life bar:** the first eye pops off at half life, the second at zero, and then you're out.
+- **Three fights:** more ink for every part before each one, healing ink from the second fight, and extra for whoever fell first.
 - **Out early?** Drop paper balls on the others until the next fight.
-- **Computer players** fill empty seats, or play a whole game with you.
+- **Computer players** fill empty seats. Alone, you start against one, and one more joins in each fight.
 
 ## Put it online
 
@@ -14,9 +16,15 @@ This game is one folder of the whole site and shares its connection code (`../sh
 
 ## How it works
 
-The person who starts a room is its host. Their browser runs the rules and the physics, 240 steps a second, and sends everyone the positions 20 times a second. The other browsers smooth the movement in between.  If the host leaves, the next player takes over and the current fight restarts with scores and drawings intact.
+The person who starts a room is its host. Their browser runs the rules and the physics, 120 steps a second, and sends everyone the positions 20 times a second. The other browsers smooth the movement in between. If the host leaves, the next player takes over and the current fight restarts with scores and drawings intact.
 
-A drawing becomes a string of beads about every 18 units along each line. The beads are the fighter's body, its weight and its health at once: each one collides, and each one can be knocked off.
+**From drawing to creature** (`PK.rig` in `sim.js`): every line becomes a string of beads, about 18 units apart. A blue or red line is pinned where it meets the body, and whatever sticks out becomes a leg or an arm. One line across the body gives two, a hand drawn separately joins its arm, and a line that touches the body at both ends, like a crown, stays put.
+
+**Moving it** (`PK.pose`): there are no stored animations. A formula gives every arm and leg a turn and a bend for each moment, from how fast the creature walks and how far it is into a swing. The host uses the same formula to see what a swing touches, so what you see is what counts.
+
+**Damage:** a hit takes life, and tears off as much ink as that life was worth, nearest to the hit first. An arm or leg that is cut through falls off from there.
+
+The numbers to tune (life, damage, swing time) are in `PK.TUNE`.
 
 Players first meet on the site's own room server, which works on any network, and move to a direct line when their browsers find one. `../shared/net.js` explains how.
 
@@ -26,12 +34,12 @@ The host's browser decides who hit whom, so a technical host could cheat. That i
 
 | File | Job |
 | --- | --- |
-| `sim.js` | The physics: drawings as bodies, collisions, damage, arenas. |
+| `sim.js` | Drawings as creatures: finding the arms and legs, walking, swinging, damage, arenas. |
 | `engine.js` | The rules: drawing time, fights, points, ink, computer players. |
-| `drawings.js` | Ready-made fighters and the name maker. |
+| `drawings.js` | Ready-made fighters, the dotted suggestions, and the name maker. |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `view.js` | Everything drawn: fighters, arenas, effects, the poster. |
-| `main.js` | Screens, the drawing pad, controls, and running the room as host. |
+| `main.js` | Screens, the drawing steps, controls, and running the room as host. |
 | `sound.js` | Sounds made in code. |
 | `config.js` | Settings: player limit. |
 | `test.js` | Checks the rules and plays whole matches: `node test.js` |

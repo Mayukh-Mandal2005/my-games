@@ -16,7 +16,8 @@ var PK = globalThis.PK || (globalThis.PK = {});
   const SOUNDS = {
     pop: () => note(420, 0, .07, 'sine', .16, 700), tick: () => note(1100, 0, .04, 'square', .04),
     leap: () => note(210, 0, .16, 'sine', .16, 520), boing: () => { note(170, 0, .28, 'sine', .22, 420); note(340, .05, .2, 'sine', .08, 260); }, land: () => note(120, 0, .08, 'sine', .2, 60),
-    hit: n => { rip(.12 + n * .015, .3, 2600); note(190 - n * 8, 0, .13, 'square', .09, 60); }, thud: () => { note(140, 0, .09, 'triangle', .22, 60); rip(.05, .1, 900); },
+    hit: n => { rip(.12 + n * .015, .34, 2600); note(200 - n * 8, 0, .16, 'square', .1, 50); note(95, 0, .2, 'sine', .32, 42); }, swish: () => rip(.13, .09, 3800), snip: () => { rip(.05, .3, 5200); rip(.22, .2, 1900, .06); note(700, .05, .3, 'triangle', .1, 160); },
+    clang: () => { note(1480, 0, .22, 'square', .05, 1400); note(2210, 0, .3, 'triangle', .1, 2150); }, thud: () => { note(140, 0, .09, 'triangle', .22, 60); rip(.05, .1, 900); },
     eye: () => { note(900, 0, .06, 'sine', .22, 1700); note(500, .07, .3, 'sine', .14, 1100); }, out: () => { rip(.45, .4, 1500); note(420, 0, .5, 'sawtooth', .1, 60); },
     bell: () => [0, .16].forEach(t => { note(1245, t, .5, 'triangle', .16); note(1870, t, .35, 'sine', .07); }), done: () => [523, 659, 784].forEach((f, i) => note(f, i * .07, .16)),
     win: () => [523, 523, 523, 698, 880, 784, 880, 1047].forEach((f, i) => note(f, [0, .12, .24, .36, .5, .66, .78, .92][i], i === 7 ? .7 : .16, 'triangle', .2)),

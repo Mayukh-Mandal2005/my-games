@@ -29,7 +29,7 @@
   <main id="home">
     <section class="front">
       <h1>Paper Knuckles</h1>
-      <p class="lead">Draw a fighter. It comes alive. Knock the eyes off your friends’ drawings.</p>
+      <p class="lead">Draw a fighter. It walks, it swings. Knock the eyes off your friends’ drawings.</p>
       <form id="enter">
         <label for="name">Your name</label>
         <input id="name" maxlength="14" autocomplete="off" placeholder="Type a name">
@@ -66,8 +66,8 @@
     <div class="desk">
       <div class="padbox"><canvas id="pad" width="900" height="900" aria-label="Drawing pad"></canvas><span class="faces">Front</span></div>
       <div class="kit">
-        <div id="pens" role="group" aria-label="Ink"></div>
-        <div class="inkbar"><i id="inkLeft"></i><span id="inkText"></span></div>
+        <div id="pens" role="group" aria-label="Parts"></div>
+        <p id="inkText" role="status"></p>
         <div class="row"><button id="undo" class="mid pale" type="button">Undo</button><button id="wipe" class="mid pale" type="button">Start over</button><button id="auto" class="mid pale" type="button">Draw one for me</button></div>
         <button id="ready" class="big red" type="button">Ready to fight</button>
         <ul id="waiting"></ul>
@@ -76,8 +76,9 @@
   </main>
 
   <main id="fight">
-    <canvas id="ring" tabindex="0" aria-label="The fight. Click or tap where you want to leap, or use the arrow keys."></canvas>
+    <canvas id="ring" tabindex="0" aria-label="The fight. Click or tap somebody to hit them, or anywhere else to go there. Or use the arrow keys to move and space to hit."></canvas>
     <ul id="hud"></ul>
+    <ul id="news" aria-live="polite"></ul>
     <p id="tip"></p>
     <div id="card"></div>
   </main>

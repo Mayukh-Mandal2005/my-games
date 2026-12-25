@@ -1,17 +1,18 @@
-// The physics: drawings become bodies made of beads of ink, and beads can be knocked off.
+// The physics: a drawing becomes a creature with a body, legs that walk and arms that swing.
 // No browser code here, so it also runs in Node (see test.js).
 var PK = globalThis.PK || (globalThis.PK = {});
 {
-  const PAD = 600, GAP = 18, W = 1600, H = 900, FLOOR = 800, G = 1900, DT = 1 / 240;
+  const PAD = 600, GAP = 18, W = 1600, H = 900, FLOOR = 800, G = 2300, DT = 1 / 120, BODY = 0, ARM = 1, LEG = 2, HEAL = 3;
   PK.PAD = PAD; PK.W = W; PK.H = H; PK.FLOOR = FLOOR; PK.G = G;
   PK.R = 15; PK.EYE = 27;                      // radius of a bead of ink and of an eye, on the drawing pad
+  // Each ink makes one kind of part. The order of the numbers is kept from drawing to drawing, so don't change it.
   PK.INKS = [
-    { name: 'Black', does: 'tough', hex: '#1d1b26', hp: 4 },
-    { name: 'Red', does: 'hurts', hex: '#ee2a35', hp: 2 },
-    { name: 'Blue', does: 'bouncy', hex: '#1766ff', hp: 1.5 },
-    { name: 'Green', does: 'grows back', hex: '#12a150', hp: 1.5 },
+    { name: 'Body', does: 'takes the hits', hex: '#1d1b26' },
+    { name: 'Arms', does: 'hit people', hex: '#ee2a35' },
+    { name: 'Legs', does: 'walk and jump', hex: '#1766ff' },
+    { name: 'Healing', does: 'grows back', hex: '#12a150' },
   ];
-  const EYE_HP = 7;
+  PK.TUNE = { life: 62, body: .8, hit: 9, arm: .36, butt: 5, knock: 1, heal: .13, torn: .44, swing: .56, reach: .0016 };
 
   // A drawing is { s: [{ c: ink, p: [x, y, ...] }], e: [x, y, x, y] }. This lays beads along its lines.
   PK.strokeBeads = p => {
@@ -29,206 +30,254 @@ var PK = globalThis.PK || (globalThis.PK = {});
     for (const i of [0, 2]) out.push({ x: d.e[i], y: d.e[i + 1], c: 4, s: -1 });
     return out;
   };
-  PK.inkUsed = d => d.s.reduce((n, s) => n + PK.strokeBeads(s.p).length, 0);
-  // Checks a drawing that came over the network, and cuts it down to the ink its owner has.
+  // How much of each ink a drawing uses.
+  PK.inkUsed = d => { const n = [0, 0, 0, 0]; for (const s of d.s) n[s.c] += PK.strokeBeads(s.p).length; return n; };
+  // Checks a drawing that came over the network, and cuts it down to the ink its owner has: [body, arms, legs, healing].
   PK.cleanDesign = (d, ink) => {
     if (!d || !Array.isArray(d.s) || !Array.isArray(d.e)) return null;
-    const n = v => Math.max(PK.R, Math.min(PAD - PK.R, Math.round(+v) || 0)), s = []; let left = ink;
+    const n = v => Math.max(PK.R, Math.min(PAD - PK.R, Math.round(+v) || 0)), s = [], left = [...ink];
     for (const q of d.s.slice(0, 250)) {
-      if (!q || !Array.isArray(q.p) || q.p.length < 2 || left <= 0) continue;
+      if (!q || !Array.isArray(q.p) || q.p.length < 2) continue; const c = [0, 1, 2, 3].includes(q.c) ? q.c : 0; if (left[c] <= 0) continue;
       let p = q.p.slice(0, 3000).map(n); if (p.length % 2) p.pop();
-      while (PK.strokeBeads(p).length > left) p = p.length > 2 ? p.slice(0, -2) : p;
-      left -= PK.strokeBeads(p).length; s.push({ c: [0, 1, 2, 3].includes(q.c) ? q.c : 0, p });
+      while (p.length > 2 && PK.strokeBeads(p).length > left[c]) p = p.slice(0, -2);
+      left[c] -= PK.strokeBeads(p).length; s.push({ c, p });
     }
     return { s, e: [0, 1, 2, 3].map(i => n(d.e[i] ?? 300)) };
   };
   PK.middle = beads => { let x = 0, y = 0; for (const b of beads) { x += b.x; y += b.y; } return [x / beads.length, y / beads.length]; };
 
-  // ---- places to fight ---- x, y, width, height; b = bounce
-  PK.ARENAS = [
-    { name: 'The ruler', sky: '#19b5ad', far: '#109a94', solid: [{ x: 540, y: 520, w: 520, h: 30, k: 'ruler' }] },
-    { name: 'The bookshelf', sky: '#f7a928', far: '#ee9412', solid: [{ x: 170, y: 560, w: 360, h: 34, k: 'book' }, { x: 1070, y: 560, w: 360, h: 34, k: 'book' }, { x: 630, y: 350, w: 340, h: 34, k: 'book' }] },
-    { name: 'The jelly', sky: '#a98bf0', far: '#9474e2', solid: [{ x: 500, y: 740, w: 600, h: 70, k: 'jelly', b: 1.25 }, { x: 90, y: 500, w: 270, h: 30, k: 'ruler' }, { x: 1240, y: 500, w: 270, h: 30, k: 'ruler' }] },
-    { name: 'The tins', sky: '#ff8a70', far: '#f4745a', solid: [{ x: 360, y: 640, w: 170, h: 170, k: 'tin' }, { x: 1070, y: 640, w: 170, h: 170, k: 'tin' }, { x: 650, y: 430, w: 300, h: 30, k: 'jelly', b: 1.15 }] },
-  ];
-  const edges = [{ x: -400, y: FLOOR, w: W + 800, h: 400 }, { x: -400, y: -2000, w: 400, h: 3200 }, { x: W, y: -2000, w: 400, h: 3200 }, { x: -400, y: -900, w: W + 800, h: 400 }];
+  // ---- from drawing to creature ----
+  // Finds the arms and legs. A red or blue line is pinned where it meets the body, and what sticks out can move.
+  // Lines that touch the body at both ends (a crown, a collar) stay put.
+  const NEAR = 36, far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  PK.rig = d => {
+    const bs = PK.beads(d), eyes = bs.slice(-2), strokes = d.s.map((s, i) => bs.filter(b => b.s === i)); bs.forEach((b, i) => { b.i = i; b.limb = -1; });
+    let torso = bs.filter(b => b.c === BODY || b.c === HEAL);
+    if (!torso.length) torso = [...strokes].sort((a, b) => b.length - a.length)[0] || []; // no body drawn: the longest line has to do
+    const isTorso = new Set(torso), core = [...torso, ...eyes];
+    const inside = p => { const a = core.filter(b => b !== p).map(b => Math.atan2(b.y - p.y, b.x - p.x)).sort((x, y) => x - y); if (a.length < 6) return false; let gap = a[0] + Math.PI * 2 - a.at(-1); for (let i = 1; i < a.length; i++) gap = Math.max(gap, a[i] - a[i - 1]); return gap < 1.75; };
+    const touches = p => core.some(b => far(b, p) < (b.c === 4 ? 30 : NEAR)) || inside(p), limbs = [], loose = [];
+    const add = (c, run, pin) => { // run starts at the pin
+      const len = Math.max(...run.map(b => far(b, pin))); if (len < (c === ARM ? 56 : 45)) return; const tip = run.reduce((a, b) => far(b, pin) > far(a, pin) ? b : a), n = limbs.length;
+      limbs.push({ k: c === ARM ? 'arm' : tip.y > pin.y + len * .3 ? 'leg' : 'tail', px: pin.x, py: pin.y, len, dir: Math.atan2(tip.y - pin.y, tip.x - pin.x), c, runs: [run] }); for (const b of run) b.limb = n;
+    };
+    for (const run of strokes) {
+      if (!run.length || isTorso.has(run[0]) || ![ARM, LEG].includes(run[0].c)) continue; const on = run.map(touches), a = on.indexOf(true), z = on.lastIndexOf(true);
+      if (a < 0) { loose.push(run); continue; }
+      if (a > 1) add(run[0].c, run.slice(0, a + 1).reverse(), run[a]); if (z < run.length - 2) add(run[0].c, run.slice(z), run[z]);
+    }
+    for (let pass = 0; pass < 3; pass++) for (const run of [...loose]) { // hands and feet drawn as lines of their own
+      let hit = null; for (const [n, l] of limbs.entries()) if (l.c === run[0].c && l.runs.flat().some(b => run.some(q => far(b, q) < NEAR + 4))) { hit = [n, l]; break; }
+      if (!hit) continue; const [n, l] = hit; l.runs.push(run); for (const b of run) { b.limb = n; l.len = Math.max(l.len, Math.hypot(b.x - l.px, b.y - l.py)); } loose.splice(loose.indexOf(run), 1);
+    }
+    for (const run of loose) { let pin = run[0], near = 1e9; for (const b of run) for (const q of core) if (far(b, q) < near) { near = far(b, q); pin = b; } add(run[0].c, run, pin); } // floats beside the body
+    limbs.forEach((l, n) => { l.runs = l.runs.map(r => r.map(b => b.i)); l.n = limbs.filter((q, i) => q.k === l.k && (q.px < l.px || q.px === l.px && i < n)).length; });
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const b of core) { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x); y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y); }
+    let ax = x0, bx = x1, ay = y0, by = y1; for (const b of bs) { ax = Math.min(ax, b.x); bx = Math.max(bx, b.x); ay = Math.min(ay, b.y); by = Math.max(by, b.y); }
+    return { beads: bs, limbs, mid: [(x0 + x1) / 2, (y0 + y1) / 2], hw: (x1 - x0) / 2 + PK.R, top: ay, size: Math.max(bx - ax, by - ay, 120) };
+  };
+  // Small drawings are blown up a little and huge ones shrunk, so that everyone can be seen.
+  PK.scaleOf = (rig, n) => (n > 5 ? .33 : n > 3 ? .39 : .44) * Math.max(.8, Math.min(1.45, Math.sqrt(430 / rig.size)));
 
-  PK.scaleFor = n => n > 5 ? .31 : .37;
+  // How every arm and leg is held at one moment, as [turn, bend]. Used for drawing and for hitting, so what you see is what counts.
+  // s: ph = where in the step, run = 0..1, act = 0 nothing, 1 swing, 2 hurt, 3 cheering, p = how far into it (0..1), air = off the ground, t = seconds
+  const mix = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k), wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return (a < 0 ? a + 2 * Math.PI : a) - Math.PI; };
+  PK.WIND = .44; PK.STRIKE = .64;
+  PK.pose = (limbs, s) => limbs.map(l => {
+    if (s.still) return [0, 0];
+    const o = l.n * Math.PI, sway = Math.sin(s.t * 3.2 + l.n * 2);
+    if (l.k === 'leg') return s.air ? [l.n % 2 ? .55 : -.6, .75] : [-Math.sin(s.ph + o) * .62 * s.run, Math.max(0, Math.cos(s.ph + o)) * 1 * s.run];
+    if (l.k === 'tail') return [sway * .14 + s.run * .15, sway * .3];
+    if (s.act === 3) return [wrap(-1.57 - l.dir) + Math.sin(s.t * 13 + l.n) * .45, 0];
+    if (s.act === 2) return [Math.sin(s.t * 34 + l.n) * .4, .3];
+    if (s.act === 1) {
+      const back = wrap(-2.35 - l.dir), end = back + 2.95, late = l.n * .03, p = s.p - late; // both arms go up and back, then come down in front
+      if (p < PK.WIND) return [mix(0, back, ease(Math.max(0, Math.min(1, p / (PK.WIND - .1))))), .25];
+      if (p < PK.STRIKE) { const q = (p - PK.WIND) / (PK.STRIKE - PK.WIND); return [mix(back, end, q), -1.1 * Math.sin(q * Math.PI)]; }
+      return [mix(wrap(end), 0, ease(Math.min(1, (p - PK.STRIKE) / (1 - PK.STRIKE - late)))), 0];
+    }
+    return s.air ? [wrap(-1.1 - l.dir) * .35, .2] : [Math.sin(s.ph + o + Math.PI) * .38 * s.run + sway * .07, .1 + sway * .1];
+  });
+  // Turns a point of an arm or leg about its pin. The further out, the more it bends.
+  PK.bend = (l, [turn, bend], x, y) => { const dx = x - l.px, dy = y - l.py, q = Math.hypot(dx, dy) / l.len, a = turn + bend * q * q, c = Math.cos(a), s = Math.sin(a); return [l.px + dx * c - dy * s, l.py + dx * s + dy * c]; };
+
+  // ---- places to fight ---- x, y, width, height; b = bounce. You can jump up through everything and stand on top.
+  PK.ARENAS = [
+    { name: 'The ruler', sky: '#19b5ad', far: '#109a94', solid: [{ x: 540, y: 560, w: 520, h: 30, k: 'ruler' }] },
+    { name: 'The bookshelf', sky: '#f7a928', far: '#ee9412', solid: [{ x: 170, y: 585, w: 360, h: 34, k: 'book' }, { x: 1070, y: 585, w: 360, h: 34, k: 'book' }, { x: 630, y: 385, w: 340, h: 34, k: 'book' }] },
+    { name: 'The jelly', sky: '#a98bf0', far: '#9474e2', solid: [{ x: 500, y: 740, w: 600, h: 70, k: 'jelly', b: 760 }, { x: 90, y: 540, w: 270, h: 30, k: 'ruler' }, { x: 1240, y: 540, w: 270, h: 30, k: 'ruler' }] },
+    { name: 'The tins', sky: '#ff8a70', far: '#f4745a', solid: [{ x: 330, y: 640, w: 200, h: 170, k: 'tin' }, { x: 1070, y: 640, w: 200, h: 170, k: 'tin' }, { x: 650, y: 440, w: 300, h: 30, k: 'jelly', b: 640 }] },
+  ];
+  const ground = { x: -400, y: FLOOR, w: W + 800, k: 'floor' };
+
   // How fast to leave the ground so that the leap passes through (dx, dy), as far as strength allows.
   PK.aim = (dx, dy, max) => {
-    const T = Math.max(.26, Math.min(.72, Math.hypot(dx, dy) / 1050)); let vx = dx / T, vy = dy / T - G * T / 2;
-    const v = Math.hypot(vx, vy); if (v > max) { vx *= max / v; vy *= max / v; }
-    return [vx, vy];
+    dy = Math.min(dy, -90); const up = Math.min(max, Math.sqrt(2 * G * (-dy + 45))), T = up / G; // reaches the point at the top of the leap
+    return [Math.max(-640, Math.min(640, dx / T)), -up];
   };
-  PK.maxLeap = blue => 1230 * (1 + .45 * Math.min(1, blue * 1.4));
 
   PK.Sim = class {
     // fighters: [{ id, design }]
-    constructor(fighters, arena, { shrink = 24 } = {}) {
-      this.arena = arena; this.solid = [...edges, ...PK.ARENAS[arena].solid]; this.t = 0; this.acc = 0; this.shrink = shrink; this.wall = -80;
-      this.events = []; this.balls = []; this.ballId = 0; this.outs = []; this.scale = PK.scaleFor(fighters.length); this.push = new Map();
-      const n = fighters.length;
+    constructor(fighters, arena, { shrink = 32 } = {}) {
+      this.arena = arena; this.solid = [ground, ...PK.ARENAS[arena].solid]; this.t = 0; this.clock = 0; this.freeze = 0; this.froze = 0; this.slowTo = 0; this.acc = 0; this.shrink = shrink; this.wall = -80;
+      this.events = []; this.balls = []; this.ballId = 0; this.outs = []; const n = fighters.length, T = PK.TUNE;
       this.f = fighters.map((q, i) => {
-        const bs = PK.beads(q.design), [mx, my] = PK.middle(bs), k = this.scale;
-        const x = n === 1 ? W / 2 : 190 + (W - 380) * i / (n - 1);
-        const f = { i, id: q.id, x, y: 260, vx: 0, vy: 0, a: 0, w: 0, flip: x > W / 2 ? -1 : 1, cd: 0, ghostCd: 0, roll: 0, alive: true, ground: 0, by: null, kos: 0, dealt: 0, lost: 0, grow: 0,
-          b: bs.map(b => ({ lx: (b.x - mx) * k, ly: (b.y - my) * k, k: b.c, r: (b.c === 4 ? PK.EYE : PK.R) * k, hp: b.c === 4 ? EYE_HP : PK.INKS[b.c].hp, on: true, cool: 0, rx: 0, ry: 0 })), cx: 0, cy: 0 };
-        this.weigh(f, true); return f;
+        const rig = PK.rig(q.design), k = PK.scaleOf(rig, n), x = n === 1 ? W / 2 : n === 2 ? [560, 1040][i] : 190 + (W - 380) * i / (n - 1), ink = PK.inkUsed(q.design), life = T.life + T.body * Math.min(90, ink[BODY] + ink[HEAL] * .5);
+        const f = { i, id: q.id, rig, k, x, y: 300, vx: 0, vy: 0, a: 0, w: 0, face: x > W / 2 ? -1 : 1, hp: life, life, ph: i, act: 0, actAt: 0, dur: 1, struck: new Set(), stun: 0, ready: .5, air: true, on: null, thru: 0, leapt: 0, ghostCd: 0, safe: 0,
+          go: null, dir: 0, up: false, jab: false, alive: true, by: null, byT: -9, kos: 0, dealt: 0, eyes: 2, heal: 0, b: rig.beads.map(b => ({ c: b.c, limb: b.limb, lx: b.x - rig.mid[0], ly: b.y - rig.mid[1], r: (b.c === 4 ? PK.EYE : PK.R) * k, on: true, x: 0, y: 0 })) };
+        f.root = rig.limbs.map(l => l.runs[0].reduce((a, j) => far(rig.beads[j], { x: l.px, y: l.py }) < far(rig.beads[a], { x: l.px, y: l.py }) ? j : a)); this.shape(f, true); f.legs0 = f.legs; return f;
       });
     }
-    // Works out weight, centre and ink shares again after a change of shape.
-    weigh(f, first) {
-      let n = 0, x = 0, y = 0, blue = 0, green = 0, ink = 0;
-      for (const b of f.b) if (b.on) { n++; x += b.lx; y += b.ly; if (b.k !== 4) ink++; if (b.k === 2) blue++; if (b.k === 3) green++; }
-      if (!n) return;
-      x /= n; y /= n;
-      if (!first) { const c = Math.cos(f.a), s = Math.sin(f.a), dx = (x - f.cx) * f.flip, dy = y - f.cy; f.x += dx * c - dy * s; f.y += dx * s + dy * c; }
-      f.cx = x; f.cy = y; let I = 0, r = 0;
-      for (const b of f.b) if (b.on) { const q = (b.lx - x) ** 2 + (b.ly - y) ** 2; I += q; r = Math.max(r, Math.sqrt(q) + b.r); }
-      f.m = 18 + n; f.I = Math.max(I + n * 60, 3000) * f.m / n; f.r = r; f.ink = ink; f.blue = ink ? blue / ink : 0; f.green = green;
-      this.turn(f);
+    // What this creature can do with the parts it still has.
+    shape(f, first) {
+      const n = [0, 0, 0, 0], T = PK.TUNE; let foot = 0, reach = 0; f.legs = 0; f.arms = 0;
+      for (const b of f.b) if (b.on) { if (b.c < 4) n[b.c]++; if (b.limb < 0 || f.rig.limbs[b.limb].k === 'leg') foot = Math.max(foot, b.ly * f.k + b.r); }
+      f.rig.limbs.forEach(l => {
+        let out = 0; for (const r of l.runs) for (const j of r) if (f.b[j].on) out = Math.max(out, far(f.rig.beads[j], { x: l.px, y: l.py })); l = { ...l, out };
+        if (l.k === 'leg' && out > l.len * .5) f.legs++; if (l.k === 'arm' && out > 25) { f.arms++; reach = Math.max(reach, (l.px - f.rig.mid[0]) * f.k + out * f.k); }
+      });
+      f.foot = foot; f.hw = f.rig.hw * f.k; f.reach = f.arms ? Math.max(f.hw + 34, reach) : f.hw + 34; f.ink = n; if (first) f.ink0 = [...n];
+      const legs = f.legs ? .55 + .45 * f.legs / Math.max(f.legs, f.legs0 || f.legs) : 0;
+      f.speed = legs ? (250 + 5.5 * Math.min(40, n[LEG])) * legs : 150; f.leap = legs ? (1080 + 8 * Math.min(40, n[LEG])) * (.7 + .3 * legs) : 760;
+      f.power = f.arms ? T.hit + T.arm * Math.min(70, Math.max(n[ARM], f.ink0[ARM] * .6)) : T.butt + .12 * Math.min(40, n[ARM]); f.dur = T.swing + (f.arms ? f.reach - f.hw : 0) * T.reach;
     }
-    turn(f) { const c = Math.cos(f.a), s = Math.sin(f.a); for (const b of f.b) { const x = (b.lx - f.cx) * f.flip, y = b.ly - f.cy; b.rx = x * c - y * s; b.ry = x * s + y * c; } }
-    // Where the middle of the original drawing is now: this is what gets sent and drawn.
-    spot(f) { const c = Math.cos(f.a), s = Math.sin(f.a), x = -f.cx * f.flip, y = -f.cy; return [f.x + x * c - y * s, f.y + x * s + y * c]; }
 
-    leap(id, tx, ty) {
-      const f = this.f.find(f => f.id === id); if (!f || !Number.isFinite(tx) || !Number.isFinite(ty)) return false;
+    // What a player asks for: { x, y } go there, { foe } go and hit them, { dir, up, hit } from the keyboard.
+    order(id, m) {
+      const f = this.f.find(f => f.id === id); if (!f || !m) return false; const x = +m.x, y = +m.y, at = Number.isFinite(x) && Number.isFinite(y);
       if (!f.alive) { // knocked out: drop a paper ball instead
-        if (f.ghostCd > this.t) return false; f.ghostCd = this.t + 2.6;
-        this.balls.push({ id: ++this.ballId, x: Math.max(40, Math.min(W - 40, tx)), y: 40, vx: 0, vy: 250, r: 30, m: 45, until: this.t + 4 }); return true;
+        if (!at || f.ghostCd > this.t) return false; f.ghostCd = this.t + 2.6;
+        this.balls.push({ id: ++this.ballId, x: Math.max(40, Math.min(W - 40, x)), y: 40, vx: 0, vy: 250, r: 30, until: this.t + 4, hit: new Set(), by: f }); return true;
       }
-      if (f.cd > this.t) return false;
-      const [vx, vy] = PK.aim(tx - f.x, ty - f.y, PK.maxLeap(f.blue));
-      f.cd = this.t + .85 * (1 - .4 * Math.min(1, f.blue * 1.4));
-      const side = Math.abs(vx) < 40 ? f.flip : Math.sign(vx);
-      if (side !== f.flip) { f.flip = side; f.a = -f.a; this.turn(f); }
-      f.vx = f.vx * .1 + vx; f.vy = f.vy * .1 + (f.ground > this.t ? Math.min(vy, -160) : vy);
-      f.w = side * 8.5; f.roll = this.t + .42; this.events.push(['j', f.i]); return true;
+      if (m.dir !== undefined || m.up || m.hit) { if ([-1, 0, 1].includes(m.dir)) { f.dir = m.dir; f.go = null; } if (m.up) f.up = this.t + .2; if (m.hit) f.jab = this.t + .3; return true; }
+      const g = Number.isInteger(m.foe) ? this.f[m.foe] : null;
+      if (g && g !== f && g.alive) f.go = { foe: g, until: this.t + 2.4 }; else if (at) f.go = { x: Math.max(0, Math.min(W, x)), y, until: this.t + 5, hop: y < f.y - 110 || y < f.y + f.foot - 230 }; else return false;
+      f.dir = 0; return true;
     }
 
-    step(dt) { this.acc = Math.min(this.acc + dt, .25); while (this.acc >= DT) { this.acc -= DT; this.tick(); } }
+    // `clock` is real time. Time in the fight stops for a moment on a big hit, and slows down for the last knockout.
+    step(dt) {
+      this.clock += dt; const wait = Math.min(this.freeze, dt); this.freeze -= wait; dt -= wait; if (this.slowTo > this.clock) dt *= .28;
+      this.acc = Math.min(this.acc + dt, .25); while (this.acc >= DT) { this.acc -= DT; this.tick(); }
+    }
     tick() {
-      this.t += DT; const live = this.f.filter(f => f.alive);
-      if (this.t > this.shrink) this.wall = Math.min(W / 2 + 10, -60 + (this.t - this.shrink) * 30);
-      for (const f of live) {
-        f.vy += G * DT; f.vx *= 1 - .25 * DT;
-        let a = (f.a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; f.a = a - Math.PI;
-        if (f.roll < this.t) f.w += (-f.a * 55 - f.w * 7) * DT;      // fighters like to stand the right way up
-        f.w = Math.max(-16, Math.min(16, f.w)); const v = Math.hypot(f.vx, f.vy); if (v > 1700) { f.vx *= 1700 / v; f.vy *= 1700 / v; }
-        f.x += f.vx * DT; f.y += f.vy * DT; f.a += f.w * DT; this.turn(f);
-        if (f.green && this.t > f.grow) { f.grow = this.t + Math.max(.35, 7 / f.green); if (f.lost) this.regrow(f); }
-      }
-      for (const f of live) this.scenery(f);
-      for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) this.clash(live[i], live[j]);
+      this.t += DT; const live = this.left();
+      if (this.t > this.shrink) this.wall = Math.min(W / 2 + 10, -60 + (this.t - this.shrink) * 34);
+      for (const f of live) { this.think(f); this.move(f); }
+      for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) this.crowd(live[i], live[j]);
+      for (const f of live) if (f.act === 1 && f.alive) { const p = (this.t - f.actAt) / f.dur; if (p > PK.WIND + .02 && p < PK.STRIKE + .06) this.strike(f, live); }
       if (this.balls.length) this.rollBalls(live);
-      for (const f of live) if (f.alive && f.changed) { f.changed = false; if (!f.b.some(b => b.k === 4 && b.on)) this.out(f); else this.weigh(f); }
+      for (const f of live) if (f.alive && f.hp <= 0) this.out(f);
     }
+    foes(f) { return this.left().filter(g => g !== f).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y)); }
+    swing(f, g) { if (g) f.face = g.x < f.x ? -1 : 1; f.act = 1; f.actAt = this.t; f.struck.clear(); f.ready = this.t + f.dur + .1; this.events.push(['s', f.i]); }
+    jump(f, vx, vy) { f.vx = vx; f.vy = vy; f.air = true; f.on = null; f.leapt = this.t; this.events.push(['j', f.i]); }
 
-    // One contact: point (rx, ry) on body f, optional point on body g, normal (nx, ny) pointing towards f.
-    hit(f, rx, ry, g, sx, sy, nx, ny, bounce, grip) {
-      const vx = f.vx - f.w * ry - (g ? g.vx - (g.w || 0) * sy : 0), vy = f.vy + f.w * rx - (g ? g.vy + (g.w || 0) * sx : 0);
-      const vn = vx * nx + vy * ny; if (vn >= 0) return;
-      const im = 1 / f.m + (g ? 1 / g.m : 0), rn = rx * ny - ry * nx, sn = g ? sx * ny - sy * nx : 0, gi = g?.I ? 1 / g.I : 0;
-      const j = -(1 + (vn < -110 ? bounce : 0)) * vn / (im + rn * rn / f.I + sn * sn * gi);
-      const tx = -ny, ty = nx, vt = vx * tx + vy * ty, rt = rx * ty - ry * tx, st = g ? sx * ty - sy * tx : 0;
-      const jt = Math.max(-grip * j, Math.min(grip * j, -vt / (im + rt * rt / f.I + st * st * gi)));
-      const px = nx * j + tx * jt, py = ny * j + ty * jt;
-      f.vx += px / f.m; f.vy += py / f.m; f.w += (rx * py - ry * px) / f.I;
-      if (g) { g.vx -= px / g.m; g.vy -= py / g.m; if (gi) g.w -= (sx * py - sy * px) * gi; }
+    // Turns what the player asked for into walking, jumping and swinging.
+    think(f) {
+      const t = this.t; if (f.act && t > f.actAt + (f.act === 1 ? f.dur : .3)) f.act = 0; if (t < f.stun) { f.want = 0; return; }
+      const busy = f.act === 1; let want = f.dir * f.speed, g = f.go; if (g && t > g.until || g?.foe && !g.foe.alive) g = f.go = null;
+      if (g?.foe) {
+        const e = g.foe, dx = e.x - f.x, d = Math.abs(dx), gap = d - e.hw * .7, high = e.y - f.y; if (!busy) f.face = dx < 0 ? -1 : 1;
+        if (gap < f.reach * .92 && Math.abs(high) < (f.foot + e.foot) * .75 + 20) { if (!busy && t > f.ready) { this.swing(f, e); f.go = null; } }
+        else if (!busy) { want = Math.sign(dx) * f.speed; if (!f.air && high < -110 && d < 420 && t > f.leapt + .5) this.jump(f, ...PK.aim(dx, high, f.leap)); if (!f.air && high > 110 && f.on?.k !== 'floor') f.thru = t + .25; }
+        if (gap < f.reach * .7) want = 0;
+      } else if (g) {
+        const dx = g.x - f.x; if (g.hop && !f.air && !busy) { g.hop = false; this.jump(f, ...PK.aim(dx, g.y - f.y, f.leap)); if (Math.abs(dx) > 30) f.face = Math.sign(dx); }
+        if (Math.abs(dx) > 16) { want = Math.sign(dx) * Math.min(f.speed, Math.abs(dx) * 9); if (!busy && Math.abs(dx) > 40) f.face = Math.sign(dx); } else if (!f.air) f.go = null;
+        if (!f.air && g.y > f.y + f.foot + 60 && f.on?.k !== 'floor' && Math.abs(dx) < 260) f.thru = t + .25;
+      } else if (f.dir && !busy) f.face = f.dir;
+      if (f.up > t && !f.air) { f.up = false; this.jump(f, f.dir * f.speed * 1.15, -f.leap * .92); }
+      if (f.jab > t && !busy && t > f.ready) { f.jab = false; const e = this.foes(f).find(e => Math.abs(e.x - f.x) < f.reach + e.hw + 90); this.swing(f, e); }
+      f.want = busy ? want * .35 : want;
     }
-    scenery(f) {
-      for (const s of this.solid) {
-        if (f.x + f.r < s.x || f.x - f.r > s.x + s.w || f.y + f.r < s.y || f.y - f.r > s.y + s.h) continue;
-        for (const b of f.b) {
-          if (!b.on) continue; const n = this.touch(f.x + b.rx, f.y + b.ry, b.r, s); if (!n) continue;
-          const speed = -(f.vx * n[0] + f.vy * n[1]);
-          if (speed > 260) this.events.push(['l', f.i, Math.round(speed), s.k === 'jelly' ? 1 : 0]);
-          this.hit(f, b.rx - n[0] * b.r, b.ry - n[1] * b.r, null, 0, 0, n[0], n[1], s.b || (b.k === 2 ? .85 : .15), .55);
-          f.x += n[0] * n[2] * .5; f.y += n[1] * n[2] * .5; if (n[1] < -.5) f.ground = this.t + .1;
+    move(f) {
+      const t = this.t, still = t < f.stun, pull = f.air ? 1100 : still ? 700 : 3000, by = (f.want || 0) - f.vx; if (!(f.air && !f.want)) f.vx += Math.sign(by) * Math.min(Math.abs(by), pull * DT); else f.vx *= 1 - .4 * DT;
+      if (!f.legs && !f.air && !still && Math.abs(f.want) > 20) { f.vy = -330; f.air = true; f.on = null; } // no legs left: hop along on the belly
+      f.vy = Math.min(1500, f.vy + G * DT); const p = f.act === 1 ? (t - f.actAt) / f.dur : 0;
+      if (f.act === 1 && p > PK.WIND && p < PK.STRIKE && !f.lunged) { f.lunged = true; f.vx += f.face * (f.arms ? 240 + 7 * Math.max(0, 85 - f.reach + f.hw) : 560); } if (f.act !== 1 || p < PK.WIND) f.lunged = false;
+      const lean = f.act === 1 ? (p < PK.WIND ? -.2 : p < PK.STRIKE + .1 ? (f.arms ? .22 : .75) : 0) : Math.min(.13, Math.abs(f.vx) / 3200) * Math.sign(f.vx * f.face || 1);
+      f.w += ((lean - f.a) * 260 - f.w * 20) * DT; f.a += f.w * DT; f.ph += Math.abs(f.vx) * DT / Math.max(26, f.foot * .33);
+      const was = f.y + f.foot; f.x += f.vx * DT; f.y += f.vy * DT;
+      if (f.x < f.hw + 8 || f.x > W - f.hw - 8) { f.x = Math.max(f.hw + 8, Math.min(W - f.hw - 8, f.x)); f.vx *= -.3; } if (f.y < 30) { f.y = 30; f.vy = Math.max(0, f.vy); }
+      let on = null; if (f.vy >= 0) for (const s of this.solid) if (f.x > s.x - f.hw * .4 && f.x < s.x + s.w + f.hw * .4 && was <= s.y + 9 && f.y + f.foot >= s.y && (s === ground || f.thru < t)) if (!on || s.y < on.y) on = s;
+      if (f.y + f.foot > FLOOR) on ||= ground;
+      if (on) {
+        const v = f.vy; f.y = on.y - f.foot;
+        if (on.b && v > 120) { f.vy = -Math.max(on.b, Math.min(1150, v * .95)); f.air = true; f.on = null; this.events.push(['l', f.i, Math.round(v), 1]); }
+        else { if (f.air && v > 260) this.events.push(['l', f.i, Math.round(v), 0]); f.vy = 0; f.air = false; f.on = on; f.landed = t; }
+      } else if (f.vy > 60) { f.air = true; f.on = null; }
+      if (this.wall > 0) { // the erasers close in from both sides
+        const l = this.wall - (f.x - f.hw), r = f.x + f.hw - (W - this.wall); for (const [d, side] of [[l, 1], [r, -1]]) if (d > 0) { f.x += side * Math.min(d, 5); f.vx = side * Math.max(f.vx * side, 90); if (f.safe < t) { f.safe = t + .16; const y = f.y + (Math.random() - .5) * f.foot; this.hurt(f, 4, f.x - side * f.hw, y, null); this.events.push(['w', Math.round(f.x - side * f.hw), Math.round(y)]); } }
+      }
+      if (f.ink[HEAL] && f.hp < f.life) { f.hp = Math.min(f.life, f.hp + f.ink[HEAL] * PK.TUNE.heal * DT); if (t > f.heal) { f.heal = t + .5; this.regrow(f); } }
+    }
+    // Creatures don't stand inside each other, and landing on a head hurts it.
+    crowd(f, g) {
+      const dx = f.x - g.x, room = (f.hw + g.hw) * .72, over = room - Math.abs(dx), dy = f.y - g.y; if (over <= 0 || Math.abs(dy) > (f.foot + g.foot) * .8) return;
+      const [up, down] = dy < 0 ? [f, g] : [g, f];
+      if (up.air && up.vy > 330 && up.y + up.foot < down.y + down.foot * .35 && this.t > (up.stomp || 0)) {
+        up.stomp = this.t + .5; up.vy = -640; const x = (f.x + g.x) / 2, y = down.y - down.foot * .5; this.events.push(['h', Math.round(x), Math.round(y), 3, 0, down.i, up.i]); down.a += .3; this.hurt(down, 7, x, y, up); return;
+      }
+      const s = Math.sign(dx) || (f.i < g.i ? -1 : 1), push = Math.min(over, 3.2) * .5; f.x += s * push; g.x -= s * push;
+    }
+    state(f) { return { ph: f.ph, run: Math.min(1, Math.abs(f.vx) / 210), act: f.act, p: f.act === 1 ? (this.t - f.actAt) / f.dur : 0, air: f.air, t: this.t }; }
+    // Puts every bead where it is right now.
+    lay(f) {
+      if (f.laid === this.t) return; f.laid = this.t; const L = f.rig.limbs, pose = PK.pose(L, this.state(f)), c = Math.cos(f.a), s = Math.sin(f.a), [mx, my] = f.rig.mid;
+      for (const b of f.b) { let x = b.lx, y = b.ly; if (b.limb >= 0) { const q = PK.bend(L[b.limb], pose[b.limb], x + mx, y + my); x = q[0] - mx; y = q[1] - my; } b.x = f.x + (x * c - y * s) * f.k * f.face; b.y = f.y + (x * s + y * c) * f.k; }
+    }
+    // One swing: whoever the arms touch gets hit, once.
+    strike(f, live) {
+      for (const g of live) {
+        if (g === f || !g.alive || f.struck.has(g) || Math.abs(g.x - f.x) > f.reach + g.reach + 140 || Math.abs(g.y - f.y) > 420) continue; this.lay(f); this.lay(g); let best = null, near = 1e9, body = false;
+        for (const a of f.b) {
+          if (!a.on || (f.arms ? a.limb < 0 || f.rig.limbs[a.limb].k !== 'arm' : a.limb >= 0)) continue;
+          for (const b of g.b) { if (!b.on) continue; const d = Math.hypot(a.x - b.x, a.y - b.y) - (a.r + b.r) * 1.15; if (d > 0) continue; const arm = b.limb >= 0 && f.rig && g.rig.limbs[b.limb].k === 'arm'; if (!arm && !body) { body = true; near = 1e9; } if (arm && body) continue; if (d < near) { near = d; best = b; } }
         }
-      }
-      if (this.wall > 0) for (const side of [1, -1]) { // the erasers close in from both sides
-        const edge = side > 0 ? this.wall : W - this.wall; if ((f.x - edge) * side > f.r) continue;
-        for (const b of f.b) {
-          if (!b.on) continue; const d = b.r - (f.x + b.rx - edge) * side; if (d <= 0) continue;
-          f.x += side * Math.min(d, 6) * .5; f.vx = side * Math.max(f.vx * side, 130);
-          if (b.cool < this.t) this.hurt(f, b, 1.1, null, true);
-        }
+        if (!best) continue; f.struck.add(g); const x = best.x, y = best.y, way = Math.sign(g.x - f.x) || f.face, block = !body && g.act === 1, dmg = f.power * (block ? .3 : 1), kick = PK.TUNE.knock * (block ? .7 : 1);
+        g.vx = way * (330 + dmg * 13) * kick; g.vy = -(230 + dmg * 7) * kick; g.air = true; g.on = null; g.stun = this.t + (block ? .16 : .3); g.act = 2; g.actAt = this.t; g.w -= way * g.face * -7; f.vx -= way * (block ? 420 : 160);
+        this.events.push(['h', Math.round(x), Math.round(y), Math.round(Math.min(9, dmg / 3)), block ? 2 : 1, g.i, f.i]); if (this.clock > this.froze) { this.freeze = block ? .04 : .075; this.froze = this.clock + .3; } this.hurt(g, dmg, x, y, f);
       }
     }
-    touch(x, y, r, s) { // circle against box: [normal x, normal y, depth]
-      const qx = Math.max(s.x, Math.min(x, s.x + s.w)), qy = Math.max(s.y, Math.min(y, s.y + s.h)), dx = x - qx, dy = y - qy, d = Math.hypot(dx, dy);
-      if (d >= r) return null; if (d > 0) return [dx / d, dy / d, r - d];
-      const o = [[-1, 0, x - s.x], [1, 0, s.x + s.w - x], [0, -1, y - s.y], [0, 1, s.y + s.h - y]].sort((a, b) => a[2] - b[2])[0]; return [o[0], o[1], o[2] + r];
+    // Takes life, and tears off as much ink as that life was worth, nearest to the hit first.
+    hurt(f, dmg, x, y, by) {
+      if (!f.alive) return; const was = f.hp; f.hp -= dmg; if (by) { f.by = by.id; f.byT = this.t; by.dealt += Math.min(dmg, was); } this.lay(f);
+      const pins = f.rig.limbs, guard = f.b.map((b, j) => b.c === 4 || !b.on || b.limb < 0 && pins.some(l => Math.hypot(f.rig.beads[j].x - l.px, f.rig.beads[j].y - l.py) < 42) || b.limb >= 0 && (f.root[b.limb] === j || f.rig.limbs[b.limb].k === 'arm' && Math.hypot(b.lx + f.rig.mid[0] - f.rig.limbs[b.limb].px, b.ly + f.rig.mid[1] - f.rig.limbs[b.limb].py) < f.rig.limbs[b.limb].len * .5)); // an arm always keeps a stump to fight with
+      const all = f.b.length - 2, gone = f.b.filter(b => b.c < 4 && !b.on).length, n = Math.ceil(all * PK.TUNE.torn * (1 - Math.max(0, f.hp) / f.life) - gone);
+      if (n > 0) { const off = f.b.map((b, j) => [guard[j] ? 1e9 : Math.hypot(b.x - x, b.y - y), j]).sort((a, b) => a[0] - b[0]).slice(0, n).filter(q => q[0] < 1e8).map(q => q[1]); for (const j of off) f.b[j].on = false; if (off.length) this.events.push(['d', f.i, off]); this.loose(f); this.shape(f); }
+      if (f.hp < f.life / 2 && f.eyes === 2) { f.eyes = 1; const e = [f.b.length - 2, f.b.length - 1].sort((a, b) => Math.hypot(f.b[a].x - x, f.b[a].y - y) - Math.hypot(f.b[b].x - x, f.b[b].y - y))[0]; f.b[e].on = false; this.events.push(['e', f.i, e, by ? by.i : -1]); }
     }
-    clash(f, g) {
-      const far = Math.hypot(f.x - g.x, f.y - g.y); if (far > f.r + g.r) return;
-      let deep = 0, burst = null;
-      for (const a of f.b) {
-        if (!a.on) continue; const ax = f.x + a.rx, ay = f.y + a.ry; if (Math.hypot(ax - g.x, ay - g.y) > g.r + a.r) continue;
-        for (const b of g.b) {
-          if (!b.on) continue; const dx = f.x + a.rx - g.x - b.rx, dy = f.y + a.ry - g.y - b.ry, rr = a.r + b.r, q = dx * dx + dy * dy; if (q >= rr * rr) continue;
-          const d = Math.sqrt(q) || .01; let nx = dx / d, ny = dy / d; deep++;
-          const sx = b.rx + nx * b.r, sy = b.ry + ny * b.r, rx = a.rx - nx * a.r, ry = a.ry - ny * a.r;
-          const speed = Math.hypot(f.vx - f.w * ry - g.vx + g.w * sy, f.vy + f.w * rx - g.vy - g.w * sx);
-          const into = -((f.vx - g.vx) * nx + (f.vy - g.vy) * ny);
-          this.hit(f, rx, ry, g, sx, sy, nx, ny, a.k === 2 || b.k === 2 ? .95 : .3, .3);
-          const p = (rr - d) * .4, t = f.m + g.m; f.x += nx * p * g.m / t; f.y += ny * p * g.m / t; g.x -= nx * p * f.m / t; g.y -= ny * p * f.m / t;
-          for (const [me, mine, you, yours] of [[f, a, g, b], [g, b, f, a]]) {
-            if (yours.cool > this.t) continue;
-            const dmg = mine.k === 1 ? (speed > 50 ? 2.6 + Math.min(4.6, speed / 230) : 0) : into > 380 ? Math.min(2, into / 600) : 0;
-            if (dmg) { this.hurt(you, yours, dmg, me); if (mine.k === 1 || dmg > .9) burst = [ax, ay, Math.round(Math.min(9, dmg * 1.6)), mine.k === 1 ? 1 : 0]; }
-          }
-        }
-      }
-      if (!deep) return; const key = f.i * 10 + g.i, now = this.t, next = this.push.get(key) || 0;
-      // A good hit, or a tangle, throws both fighters apart.
-      if (now > next && (burst || deep > 14)) {
-        this.push.set(key, now + .28); let nx = (f.x - g.x) / (far || 1), ny = (f.y - g.y) / (far || 1); if (far < 5) { nx = 1; ny = 0; }
-        const kick = burst ? 330 + burst[2] * 25 : 260, t = f.m + g.m;
-        f.vx += nx * kick * 2 * g.m / t; f.vy += (ny * kick - 170) * 2 * g.m / t; g.vx -= nx * kick * 2 * f.m / t; g.vy += (-ny * kick - 170) * 2 * f.m / t;
-        if (burst) this.events.push(['h', Math.round(burst[0]), Math.round(burst[1]), burst[2], burst[3]]);
-      }
+    // An arm or leg that is cut through falls off from there.
+    loose(f) {
+      f.rig.limbs.forEach((l, n) => {
+        const all = l.runs.flat(), root = f.root[n], seen = new Set([root]), go = [root]; while (go.length) { const a = f.rig.beads[go.pop()]; for (const j of all) if (!seen.has(j) && f.b[j].on && (f.rig.beads[j].s === a.s ? Math.abs(j - a.i) === 1 : far(a, f.rig.beads[j]) < NEAR + 6)) { seen.add(j); go.push(j); } }
+        const off = all.filter(j => f.b[j].on && !seen.has(j)); if (!off.length) return; for (const j of off) f.b[j].on = false; this.events.push(off.length > 2 ? ['c', f.i, off, n] : ['d', f.i, off]);
+      });
     }
-    hurt(f, b, dmg, by, wall) {
-      b.cool = this.t + .11; b.hp -= dmg; if (by) { f.by = by.id; f.byT = this.t; by.dealt += Math.min(dmg, 3); }
-      const j = f.b.indexOf(b);
-      if (b.hp <= 0) { b.on = false; f.lost++; f.changed = true; this.events.push(['d', f.i, j]); }
-      else if (b.k === 4) this.events.push(['o', f.i, j]);
-      if (wall && Math.random() < .2) this.events.push(['w', Math.round(f.x + b.rx), Math.round(f.y + b.ry)]);
-    }
-    regrow(f) {
-      let best = null, near = 60 * this.scale; near *= near;
-      for (const d of f.b) if (!d.on && d.k !== 4) for (const b of f.b) if (b.on) { const q = (d.lx - b.lx) ** 2 + (d.ly - b.ly) ** 2; if (q < near) { near = q; best = d; } }
-      if (best) { best.on = true; best.hp = PK.INKS[best.k].hp * .7; f.lost--; f.changed = true; this.events.push(['g', f.i, f.b.indexOf(best)]); }
+    regrow(f) { // only next to ink that is still there
+      const gone = f.b.filter(b => b.c < 4 && !b.on).length; if (gone <= (f.b.length - 2) * PK.TUNE.torn * (1 - f.hp / f.life)) return; let best = -1, near = 60;
+      f.b.forEach((d, j) => { if (d.on || d.c === 4) return; for (const b of f.b) if (b.on && b.limb === d.limb) { const q = Math.hypot(d.lx - b.lx, d.ly - b.ly); if (q < near) { near = q; best = j; } } });
+      if (best >= 0) { f.b[best].on = true; this.shape(f); this.events.push(['g', f.i, best]); }
     }
     rollBalls(live) {
       this.balls = this.balls.filter(q => q.until > this.t);
       for (const q of this.balls) {
-        q.vy += G * DT; q.x += q.vx * DT; q.y += q.vy * DT;
-        for (const s of this.solid) { const n = this.touch(q.x, q.y, q.r, s); if (!n) continue; q.x += n[0] * n[2]; q.y += n[1] * n[2]; const v = q.vx * n[0] + q.vy * n[1]; if (v < 0) { q.vx -= 1.5 * v * n[0]; q.vy -= 1.5 * v * n[1]; } }
-        for (const f of live) {
-          if (!f.alive || Math.hypot(f.x - q.x, f.y - q.y) > f.r + q.r) continue;
-          for (const b of f.b) {
-            if (!b.on) continue; const dx = f.x + b.rx - q.x, dy = f.y + b.ry - q.y, d = Math.hypot(dx, dy) || .01; if (d >= b.r + q.r) continue;
-            const nx = dx / d, ny = dy / d, into = -((f.vx - q.vx) * nx + (f.vy - q.vy) * ny);
-            this.hit(f, b.rx, b.ry, q, 0, 0, nx, ny, .3, .2); const p = (b.r + q.r - d) * .4; f.x += nx * p * .4; f.y += ny * p * .4; q.x -= nx * p * .6; q.y -= ny * p * .6;
-            if (into > 380 && b.cool < this.t) { this.hurt(f, b, 1.2, null); this.events.push(['h', Math.round(f.x + b.rx), Math.round(f.y + b.ry), 2, 0]); }
-          }
-        }
+        q.vy += G * DT; q.x += q.vx * DT; q.y += q.vy * DT; for (const s of this.solid) if (q.vy > 0 && q.x > s.x && q.x < s.x + s.w && q.y + q.r > s.y && q.y + q.r - q.vy * DT <= s.y + 12) { q.y = s.y - q.r; q.vy *= -.45; q.vx += (Math.random() - .5) * 160; }
+        for (const f of live) if (f.alive && !q.hit.has(f) && q.vy > 200 && Math.abs(f.x - q.x) < f.hw + q.r && Math.abs(f.y - q.y) < f.foot) { q.hit.add(f); q.vy = -380; q.vx = (q.x - f.x) * 4; f.stun = this.t + .25; f.act = 2; f.actAt = this.t; this.events.push(['h', Math.round(q.x), Math.round(q.y), 2, 0, f.i, q.by.i]); this.hurt(f, 6, q.x, q.y, null); }
       }
     }
     out(f) {
-      if (!f.alive) return; f.alive = false; f.ghostCd = this.t + 1.5; this.outs.push(f.id);
+      f.alive = false; f.ghostCd = this.t + 1.5; this.outs.push(f.id);
       const by = f.byT > this.t - 6 && this.f.find(g => g.id === f.by); if (by) by.kos++;
-      this.events.push(['k', f.i, by ? by.i : -1]);
+      this.events.push(['k', f.i, by ? by.i : -1]); const last = this.left(); if (last.length === 1) { this.freeze = .14; this.slowTo = this.clock + 1.1; this.won = this.t + .5; }
     }
     left() { return this.f.filter(f => f.alive); }
 
-    // ---- for the network ----
+    // ---- for the network ---- one row per living fighter:
+    // number, x, y, tilt, facing, life left in %, speed, place in the step, in the air, act, how far into the act
     snap(full) {
-      const s = { T: Math.round(this.t * 1000), f: this.left().map(f => { const [x, y] = this.spot(f); return [f.i, Math.round(x), Math.round(y), Math.round(f.a * 100), f.flip, Math.max(0, Math.round((f.cd - this.t) * 1000))]; }) };
+      const cheer = this.won && this.t > this.won, s = { T: Math.round(this.clock * 1000), f: this.left().map(f => { const act = cheer ? 3 : f.act; return [f.i, Math.round(f.x), Math.round(f.y), Math.round(f.a * 100), f.face, Math.max(1, Math.round(f.hp / f.life * 100)), Math.round(Math.abs(f.vx) / 10), Math.round(f.ph * 100), f.air ? 1 : 0, act, act === 1 ? Math.round((this.t - f.actAt) / f.dur * 100) : 0]; }) };
       if (this.balls.length) s.b = this.balls.map(q => [q.id, Math.round(q.x), Math.round(q.y)]);
       if (this.wall > -80) s.w = Math.round(this.wall);
       if (full) s.m = this.f.map(f => f.alive ? PK.pack(f.b.map(b => b.on)) : '');
