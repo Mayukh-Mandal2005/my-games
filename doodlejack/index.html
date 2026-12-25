@@ -42,7 +42,7 @@
           <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code">
           <button id="join" class="mid" type="button">Join</button>
         </div>
-        <button id="solo" class="mid pale" type="button">Play now against the computer</button>
+        <div class="alone"><b>On your own?</b><div><button id="run" class="mid pale" type="button">Beat the clock<small id="runBest">The computer guesses</small></button><button id="solo" class="mid pale" type="button">Full game<small>Against the computer</small></button></div></div>
         <p id="note" role="status"></p>
         <button type="button" class="fb-open fb-link">Send feedback</button>
       </form>
@@ -102,8 +102,9 @@
     <p id="gifNote" role="status"></p>
   </dialog>
   <dialog id="look">
-    <h2>Your look</h2>
-    <div id="lookFace"></div>
+    <div class="lookTop"><div id="lookFace"></div><div><h2 id="lookName">Your look</h2><p id="lookNote"></p></div></div>
+    <div class="tabs"><button id="tabCast" type="button">Characters</button><button id="tabOwn" type="button">Make your own</button></div>
+    <div id="lookCast"></div>
     <div id="lookParts"></div>
     <div class="row"><button id="lookAny" class="big pale" type="button">Surprise me</button><button id="lookOk" class="big" type="button">Done</button></div>
   </dialog>
@@ -118,6 +119,7 @@
 <script src="eye.js"></script>
 <script src="engine.js"></script>
 <script src="bots.js"></script>
+<script src="run.js"></script>
 <script src="ink.js"></script>
 <script src="../shared/version.js"></script>
 <script src="../shared/net.js"></script>

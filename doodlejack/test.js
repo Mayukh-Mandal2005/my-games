@@ -1,6 +1,6 @@
 // Plays whole games without a browser: node test.js
 const assert = require('assert');
-for (const f of ['words', 'sketches', 'doodles', 'eye', 'engine', 'bots', 'ink', '../shared/net']) require('./' + f + '.js');
+for (const f of ['words', 'sketches', 'doodles', 'eye', 'engine', 'bots', 'run', 'ink', '../shared/net']) require('./' + f + '.js');
 const DJ = globalThis.DJ, file = require('fs').readFileSync(__dirname + '/eye.bin');
 DJ.openEye(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 let clock = 0; const box = {};
@@ -112,6 +112,38 @@ test('faker round: the faker never receives the word; voting and stealing work',
   assert.equal(g.phase, 'steal'); assert(last(fk).choices.includes(word));
   g.handle(fk, { t: 'steal', word: 'nope' }); assert.equal(g.phase, 'reveal'); assert.equal(g.get(fk).score, 0); assert.equal(rest[0].score, 130);
 });
+test('draw-off: nobody sees who drew what before the votes are in, and the catch is real', () => {
+  for (const tw of Object.keys(DJ.TWISTS)) {
+    const g = make(), ps = ['A', 'B', 'C'].map(name => g.add({ name })), line = x => [{ k: 'b', c: 3, w: 14, p: [x, 100] }, { k: 'a', p: [x + 200, 300] }, { k: 'b', c: 0, w: 14, p: [900, 900, 1000, 1000] }];
+    g.queue = ['duel']; g.round = 9; g.next(); g.duel.tw = tw; until(g, () => g.phase === 'duel'); assert.equal(last(ps[1].id).word, g.word.word);
+    ps.forEach((p, i) => g.handle(p.id, { t: 'sheet', d: g.did, log: line(100 + i * 100) })); assert.equal(g.phase, 'judge', 'no waiting once everyone is done');
+    const v = last(ps[0].id), names = ps.slice(1).map(p => g.duel.order.indexOf(p.id)); assert(!v.du.who && !v.du.votes && v.du.mine === g.duel.order.indexOf(ps[0].id));
+    g.handle(ps[0].id, { t: 'wall', d: g.did }); const list = box[ps[0].id].at(-1).list; assert.equal(list.length, 3); const mine = list[v.du.mine];
+    assert.equal(mine.length, tw === 'line' ? 1 : 2); assert.deepEqual(mine[0].p, tw === 'flip' ? [1500, 1100, 1300, 900] : [100, 100, 300, 300]); if (tw === 'fat') assert(mine.every(o => o.w === 90));
+    g.handle(ps[0].id, { t: 'fav', i: v.du.mine }); assert.equal(Object.keys(g.duel.votes).length, 0, 'not your own');
+    g.handle(ps[0].id, { t: 'fav', i: names[0] }); g.handle(ps[2].id, { t: 'fav', i: names[0] }); g.handle(ps[1].id, { t: 'fav', i: names[1] });
+    assert.equal(g.phase, 'reveal'); assert.deepEqual(ps.map(p => p.score), [20, 200, 80]); assert.equal(g.gallery[0].by, 'B'); assert.equal(last(ps[2].id).du.who.length, 3);
+  }
+});
+test('draw-off: people who leave or draw nothing hold nobody up', () => {
+  const g = make(), ps = ['A', 'B', 'C', 'D'].map(name => g.add({ name })), log = [{ k: 'b', c: 0, w: 9, p: [1, 1, 500, 500] }]; g.queue = ['duel', ps[0].id]; g.round = 1; g.next(); until(g, () => g.phase === 'duel');
+  g.handle(ps[0].id, { t: 'sheet', log }); g.handle(ps[1].id, { t: 'sheet', log: 'nonsense' }); g.leave(ps[2].id); until(g, () => g.phase !== 'duel' && g.phase !== 'gather'); assert.equal(g.phase, 'choose', 'one drawing is not a contest');
+});
+test('beat the clock: good drawings are recognised, scribbles are not, and it ends', () => {
+  const play = draw => {
+    clock = 0; const out = [], r = new DJ.Run({ now: () => clock, send: (id, m) => out.push(JSON.parse(JSON.stringify(m))), name: 'Me', av: [0], eyeAv: [0] }); let did = -1, plan = [], tries = 0;
+    for (let t = 0; t < 1200000 && r.phase !== 'over'; t += 100) {
+      clock += 100; r.tick();
+      if (r.phase === 'draw' && !r.solved && did !== r.did) { did = r.did; tries++; plan = draw(r.word.word).flatMap(s => { const p = DJ.hand(s), o = [{ k: 'b', c: 0, w: 14, p: p.slice(0, 2) }]; for (let i = 2; i < p.length; i += 12) o.push({ k: 'a', p: p.slice(i, i + 12) }); return o; }); }
+      if (plan.length) r.handle('p1', { t: 'op', d: did, o: plan.shift() });
+      if (r.phase === 'draw' && clock - r.since > 18000) r.handle('p1', { t: 'skip' });
+    }
+    assert.equal(r.phase, 'over'); const v = out.filter(m => m.t === 'v').at(-1).s; assert.equal(v.gal.length, v.run.score); if (r.gallery[0]) { r.handle('p1', { t: 'gal', d: r.gallery[0].did }); assert(out.at(-1).log.length); }
+    r.handle('p1', { t: 'start' }); assert.equal(r.score, 0); assert.equal(r.best, v.run.score); return v.run.score;
+  };
+  const good = play(w => DJ.art(w).filter(s => s.k === 'l')), bad = play(() => [{ k: 'l', c: 0, w: 14, p: [400, 400, 900, 500, 420, 640, 880, 720] }]);
+  console.log(`     ${good} words with good drawings, ${bad} with a scribble`); assert(good >= 12 && bad <= 4);
+});
 test('lost messages are noticed and repaired', () => {
   const g = make(), a = g.add({ name: 'A' }), b = g.add({ name: 'B' }); g.start(); g.pick(0);
   for (let i = 0; i < 5; i++) g.handle(a.id, { t: 'op', d: g.did, n: i, o: { k: 'b', c: 0, w: 9, p: [i, i] } });
@@ -120,7 +152,7 @@ test('lost messages are noticed and repaired', () => {
   box[a.id] = []; g.handle(a.id, { t: 'op', d: g.did, n: 7, o: { k: 'u' } }); assert.equal(box[a.id][0].n, 5); assert.equal(g.log.length, 5);
 });
 test('the host can change the settings, but not the words', () => {
-  const g = make(), a = g.add({ name: 'A' }), b = g.add({ name: 'B' }), c = { rounds: 3, secs: 50, pick: 4, hints: 1, hide: false, desi: true, pranks: true, faker: false }, custom = 'one, two, three, four, five, six, seven';
+  const g = make(), a = g.add({ name: 'A' }), b = g.add({ name: 'B' }), c = { rounds: 3, secs: 50, pick: 4, hints: 1, hide: false, desi: true, pranks: true, faker: false, duel: true }, custom = 'one, two, three, four, five, six, seven';
   g.handle(a.id, { t: 'cfg', c: { ...c, custom } }); g.flush(); assert.deepEqual(last(a.id).cfg, c); assert.deepEqual(last(b.id).cfg, c);
   g.handle(a.id, { t: 'start' }); assert(g.choices.length === 4 && g.choices.every(w => DJ.words.includes(w) || DJ.desi.includes(w)));
   const v = last(b.id), h = make(); h.adopt({ ...v, cfg: { ...c, custom } }, b.id, 't'); assert.deepEqual(h.cfg, c, 'an old saved room brings no words either');

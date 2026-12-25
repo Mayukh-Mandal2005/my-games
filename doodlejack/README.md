@@ -4,6 +4,9 @@ A multiplayer drawing and guessing game for 2 to 12 friends. One draws, the rest
 
 - **Pranks:** guess right to earn ink, then flip the artist's canvas, shake it, hide the ink, mix up the colours or swap the pen for a fat marker.
 - **Faker round:** everyone adds one line to the same drawing, but one player only knows the category.
+- **Draw-off:** once a round, everyone draws the same word at the same time with a catch (eyes shut, one line, upside down, twelve seconds, fat pen). Then all vote, and nobody sees who drew what until the end.
+- **Beat the clock:** a game for one. You draw word after word, the computer calls out what it sees, and every right answer adds time. High scores win extra characters.
+- **Characters:** 26 film and series types to play as, or a face you make yourself.
 - **Gallery:** every drawing replays at the end and can be saved as a GIF, and so can the whole game at once.
 - **Drawing tools:** 26 colours, eraser, fill, undo and five pen sizes. Keys: B pen, E eraser, F fill, U undo, C clear, 1 to 5 or the mouse wheel for the size. The right mouse button draws in a second colour.
 - **Room settings:** rounds, drawing time, how many words to choose from, how many letters appear, hidden word length, and Desi words.
@@ -32,6 +35,7 @@ The host's browser knows the secret word, so a technical host could peek. That i
 | `words.js` | Over 900 words in easy, medium and hard, grouped by category (only the faker is told the category), and 120 Desi words. |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |
 | `ink.js` | The canvas: drawing, fill, undo, replays and the GIF maker. |
+| `run.js` | Beat the clock, the game for one. It answers the same messages as a room. |
 | `bots.js` | Computer players: when they speak, what they guess, how they draw, and what they do when nobody gets it. |
 | `doodles.js`, `sketches.js` | The pictures they can draw: ours in colour, and real people's doodles. |
 | `eye.js`, `eye.bin` | How they recognise a drawing: a small neural network that runs in the host's browser. Loaded only in rooms with computer players. |

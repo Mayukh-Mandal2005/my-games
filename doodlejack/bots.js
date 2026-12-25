@@ -23,7 +23,9 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
 
   DJ.addBot = game => {
     const name = any(NAMES.filter(n => !game.players.some(p => p.name.startsWith(n)))) || 'Bot';
-    return game.add({ name, av: [6, 10, 6, 6, 14].map((n, i) => { const v = Math.floor(Math.random() * n); return i === 4 && v > 6 ? 0 : v; }), bot: true });
+    let av = [0]; // somebody nobody else is dressed as
+    for (let i = 0; i < 20 && DJ.botFace; i++) { av = DJ.botFace(); if (!av[5] || !game.players.some(p => p.av[5] === av[5])) break; }
+    return game.add({ name, av, bot: true });
   };
 
   // Rounds off gentle bends, as a hand does. Sharp corners stay sharp.
@@ -96,6 +98,12 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const t = this.draw(id, [s], 1800, 900);
         this.at(t + 400, () => g.handle(id, { t: 'done', d: g.did, s: f.step }));
       }
+      if (g.phase === 'duel') for (const [i, b] of bots.entries()) this.at(g.span * (0.5 + Math.random() * 0.4), () => g.handle(b.id, { t: 'sheet', d: g.did, log: this.quick(g.duel.tw, i) }));
+      if (g.phase === 'judge') for (const b of bots) this.at(4000 + Math.random() * 8000, () => { // votes for the drawing that looks most like the word, give or take a mood
+        const like = i => (DJ.look(g.duel.sheets[g.duel.order[i]].filter(o => o.k === 'b').map(o => o.p))?.get(g.word.word) || 0) + Math.random() * 0.7;
+        const list = g.duel.order.map((id, i) => ({ id, i, like: like(i) })).filter(x => x.id !== b.id).sort((a, b) => b.like - a.like);
+        if (list.length) g.handle(b.id, { t: 'fav', i: list[0].i });
+      });
       if (g.phase === 'vote') for (const b of bots) {
         const others = g.fake.order.filter(id => id !== b.id);
         this.at(3000 + Math.random() * 7000, () => g.handle(b.id, { t: 'vote', who: b.id !== g.fake.id && Math.random() < 0.45 ? g.fake.id : any(others) }));
@@ -105,6 +113,18 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         g.handle(g.fake.id, { t: 'steal', word: eye ? g.fake.options.reduce((a, b) => (eye.get(b) || 0) > (eye.get(a) || 0) ? b : a) : any(g.fake.options) });
       });
       if (g.phase === 'reveal') for (const b of bots) if (Math.random() < 0.6) this.at(1000 + Math.random() * 3000, () => g.handle(b.id, { t: 'react', k: any(['love', 'lol']) }));
+    }
+    // A drawing for the draw-off, with the trouble that the catch gives a person.
+    quick(tw, i) {
+      const ways = DJ.ways(this.g.word.word); let art = (ways[i % ways.length] || [this.bluff()]).filter(s => s.k === 'l');
+      const far = s => s.p.reduce((n, v, i) => i < 2 ? n : n + Math.abs(v - s.p[i - 2]), 0);
+      if (tw === 'line') art = [...art].sort((a, b) => far(b) - far(a)).slice(0, 1);
+      if (tw === 'fast') art = art.slice(0, Math.ceil(art.length * 0.7));
+      return art.map(s => {
+        const dx = tw === 'blind' ? Math.random() * 260 - 130 : 0, dy = tw === 'blind' ? Math.random() * 200 - 100 : 0;
+        const p = thick(s, tw === 'fast' || tw === 'blind' ? 18 : 10).map((v, i) => { const q = v + (i % 2 ? dy : dx); return tw === 'flip' ? (i % 2 ? DJ.H : DJ.W) - q : q; });
+        return { k: 'b', c: s.c, w: s.w, p: p.slice(0, 400) };
+      });
     }
     // ---- drawing, the way a person does it ----
     // It draws, waits for guesses, and when nobody gets it, points out what matters, adds colour, or draws the word another way.
