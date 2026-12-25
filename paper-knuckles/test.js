@@ -36,6 +36,14 @@ test('arms do the hitting, eyes decide it, and knockouts are credited', () => {
   for (let i = 0; i < 60 * 40 && s.left().length > 1; i++) { s.step(1 / 60); if (i % 30 === 0) s.order('a', { foe: 1 }); seen.push(...s.events); s.events = []; if (s.f[1].alive) assert.equal(s.f[1].eyes, s.f[1].hp < s.f[1].life / 2 ? 1 : 2); }
   assert.equal(s.left()[0].id, 'a'); assert.equal(s.f[0].kos, 1); assert.deepEqual(s.outs, ['b']); assert.equal(s.f[0].hp, s.f[0].life); assert(seen.some(q => q[0] === 'e') && seen.some(q => q[0] === 'h' && q[5] === 1 && q[6] === 0));
 });
+test('weapons: each one hurts in its own way, and the special needs time', () => {
+  const duel = w => { const s = new PK.Sim([{ id: 'a', design: { ...PK.ready('king'), w } }, { id: 'b', design: PK.ready('cat') }], 0, { shrink: 1e9 }), seen = [], run = (sec, ok = () => false) => { for (let i = 0; i < sec * 120 && !ok(); i++) { s.step(1 / 120); seen.push(...s.events); s.events = []; } }; run(1); return { s, seen, run, a: s.f[0], b: s.f[1] }; };
+  for (const w of [0, 1, 2, 3]) { const { s, run, a, b, seen } = duel(w); const hp = b.hp; for (let i = 0; i < 60 && b.hp === hp; i++) { s.order('a', { foe: 1 }); run(.3); } assert(b.hp < hp, 'weapon ' + w); assert.equal(seen.find(q => q[0] === 'h' && q[6] === 0 && q[4] % 2 + (q[4] === 4))[4], w === 2 ? 4 : 1, 'weapon ' + w); assert.equal(a.wn, w); }
+  const far = duel(2); far.a.x = 300; far.b.x = 800; far.a.face = 1; far.s.order('a', { hit: 1 }); far.run(2); assert(far.seen.some(q => q[0] === 'q') && far.b.hp < far.b.life && far.a.x < 420, 'the gun hits from far away');
+  const t = duel(1); t.a.x = 300; t.b.x = 900; t.s.order('a', { power: 1 }); t.run(.3); assert(!t.seen.some(q => q[0] === 'y'), 'not ready at the start'); t.run(8); const hp = t.b.hp; t.s.order('b', { dir: 0 }); t.s.order('a', { power: 1 }); t.run(2.5); assert(t.seen.some(q => q[0] === 'z') && t.b.hp < hp, 'lightning'); const n = t.seen.filter(q => q[0] === 'y').length; t.s.order('a', { power: 1 }); t.run(1); assert.equal(t.seen.filter(q => q[0] === 'y').length, n, 'needs time again');
+  const k = duel(0); k.a.x = 700; k.b.x = 760; k.a.face = 1; k.s.order('a', { kick: 1 }); k.run(1); assert(k.seen.some(q => q[0] === 'h' && q[4] === 3), 'a kick');
+  for (const w of [-1, 4, 1.5, 'gun', null, {}]) assert.equal(PK.cleanDesign({ ...PK.ready('cat'), w }, PK.INK).w, 0); assert.equal(PK.cleanDesign({ ...PK.ready('cat'), w: 3 }, PK.INK).w, 3);
+});
 test('a leg that is cut through falls off and the creature gets slower; an arm keeps a stump', () => {
   const s = new PK.Sim([{ id: 'a', design: PK.ready('king') }, { id: 'b', design: PK.ready('cat') }], 0, { shrink: 1e9 }), f = s.f[0], leg = f.rig.limbs.findIndex(l => l.k === 'leg'), speed = f.speed;
   f.b[f.rig.limbs[leg].runs[0][2]].on = false; s.loose(f); s.shape(f); assert(s.events.some(q => q[0] === 'c' && q[3] === leg)); assert.equal(f.legs, 1); assert(f.speed < speed);

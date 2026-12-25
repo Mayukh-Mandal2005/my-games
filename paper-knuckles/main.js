@@ -185,30 +185,35 @@
     { c: 1, title: 'Draw the arms', hint: 'Start on the body. A fist, a sword, anything. Arms do the hitting.' },
     { c: 3, title: 'Add healing ink', hint: 'Draw on the body. It slowly brings life back.' },
   ];
-  let sketch = null, step = 0, max = [0, 0, 0, 0], used = [0, 0, 0, 0], stroke = null, eye = -1, look = [1, 0], isReady = false, doll = null, showOff = 0, guide = null, warn = '';
-  const fresh = () => ({ s: [], e: [270, 210, 345, 210] }), ink = () => STEPS[step].c, again = () => view.round > 1, tint = () => PK.TINTS[player(me)?.tint || 0];
+  let sketch = null, step = 0, max = [0, 0, 0, 0], used = [0, 0, 0, 0], stroke = null, eye = -1, look = [1, 0], isReady = false, rack = false, doll = null, showOff = 0, guide = null, warn = '';
+  const fresh = () => ({ s: [], e: [270, 210, 345, 210], w: sketch?.w }), ink = () => STEPS[step].c, again = () => view.round > 1, tint = () => PK.TINTS[player(me)?.tint || 0];
   function startPad() {
     max = player(me)?.ink || PK.INK; const mine = designs[me]; sketch = view.round > 1 && mine ? clone(mine) : view.round > 1 && sketch || fresh();
-    stroke = null; eye = -1; isReady = false; step = 0; redo(); if (!touch) document.activeElement?.blur();
+    stroke = null; eye = -1; isReady = false; step = 0; rack = false; redo(); if (!touch) document.activeElement?.blur();
   }
   function padInfo() {
     const p = player(me); if (!p) return; max = p.ink; isReady = p.ready;
     $('waiting').replaceChildren(...view.players.filter(q => q.on && q.id !== me).map(q => el('li', { className: q.ready ? 'ok' : '' }, `${q.name} ${q.ready ? 'is ready' : 'is drawing'}`))); kit();
   }
   $('pens').append(...STEPS.map((q, i) => el('button', { type: 'button', onclick: () => { if (i && !used[0]) return; go(i); PK.sound.play('pop'); } }, el('i', { style: `background:${PK.INKS[q.c].hex}` }), el('span', {}, el('b', {}, PK.INKS[q.c].name), el('small', {}, PK.INKS[q.c].does)), el('u', {}, el('s', { style: `background:${PK.INKS[q.c].hex}` })))));
-  function go(i) { step = i; warn = ''; redo(); }
+  // After the drawing: what it holds. The creature tries it out on the pad.
+  $('rack').append(...[1, 2, 3, 0].map(w => { const c = el('canvas', { width: 96, height: 96 }), q = PK.WEAPONS[w]; PK.icon(c, 'hit' + w); return Object.assign(el('button', { type: 'button', onclick: () => { sketch.w = w; PK.sound.play('pop'); changed(); } }, c, el('b', {}, q.name), el('small', {}, q.does), el('small', {}, q.power)), { weapon: w }); }));
+  function go(i) { step = i; rack = false; warn = ''; redo(); }
+  function choose() { rack = true; warn = ''; if (!PK.WEAPONS[sketch.w]) sketch.w = 1; changed(); }
+  $('back').onclick = () => { PK.sound.play('pop'); go(again() ? 0 : 2); };
   // Everything around the pad: which part you are on, how much ink each part has left, and what the big button does.
   function kit() {
-    if (!sketch || !view) return; used = PK.inkUsed(sketch); const q = STEPS[step], left = Math.max(0, max[q.c] - used[q.c]), last = step >= 2 || again();
-    $('drawTitle').textContent = isReady ? 'Waiting for the others' : again() ? `Fight ${view.round} of ${view.cfg.rounds}. ${used[0] ? ['More body', 'More legs', 'More arms', 'Healing'][step] : q.title}` : `${step + 1} of 3. ${q.title}`;
-    $('drawHint').textContent = isReady ? 'Your fighter is warming up.' : warn || (again() && !stroke && step === 0 ? (player(me)?.extra ? 'More ink for every part, and extra because you were knocked out first.' : view.round === 2 ? 'More ink for every part, and a new one: healing.' : 'More ink for every part. Fix it up, or start over.') : q.hint);
+    if (!sketch || !view) return; used = PK.inkUsed(sketch); const q = STEPS[step], left = Math.max(0, max[q.c] - used[q.c]), last = step >= 2 || again(), W = PK.WEAPONS[sketch.w];
+    app.toggleAttribute('data-rack', rack); [...$('rack').children].forEach(b => { press(b, b.weapon === sketch.w); b.disabled = isReady; }); $('back').disabled = isReady;
+    $('drawTitle').textContent = isReady ? 'Waiting for the others' : again() ? `Fight ${view.round} of ${view.cfg.rounds}. ${used[0] ? ['More body', 'More legs', 'More arms', 'Healing'][step] : q.title}` : `${step + 1} of 4. ${q.title}`; if (rack && !isReady) $('drawTitle').textContent = again() ? 'Pick a weapon for this fight' : '4 of 4. Pick a weapon';
+    $('drawHint').textContent = isReady ? 'Your fighter is warming up.' : rack ? `Special move, ${W.power.toLowerCase()}: ${W.about.toLowerCase()}.` : warn || (again() && !stroke && step === 0 ? (player(me)?.extra ? 'More ink for every part, and extra because you were knocked out first.' : view.round === 2 ? 'More ink for every part, and a new one: healing.' : 'More ink for every part. Fix it up, or start over.') : q.hint);
     [...$('pens').children].forEach((b, i) => { const c = STEPS[i].c; press(b, i === step); b.hidden = !max[c]; b.disabled = isReady || i > 0 && !used[0]; b.querySelector('s').style.transform = `scaleX(${max[c] ? Math.max(0, 1 - used[c] / max[c]) : 0})`; });
     $('inkText').textContent = `${left || 'No'} ${['body', 'arm', 'leg', 'healing'][q.c]} ink left`;
-    $('ready').textContent = isReady ? 'Waiting for the others' : last ? 'Ready to fight' : `Next: ${step ? 'arms' : 'legs'}`; $('ready').disabled = isReady || !used[0]; $('undo').disabled = $('wipe').disabled = $('auto').disabled = isReady;
+    $('ready').textContent = isReady ? 'Waiting for the others' : rack ? 'Ready to fight' : last ? 'Next: weapon' : `Next: ${step ? 'arms' : 'legs'}`; $('ready').disabled = isReady || !used[0]; $('undo').disabled = $('wipe').disabled = $('auto').disabled = isReady;
   }
   function redo() { // after every change: a new living drawing, and the dotted line that shows what to draw next
-    doll = sketch.s.length ? PK.doll(clone(sketch), tint()) : null; const c = ink(), has = { 0: () => used[0] > 0, 1: () => doll?.rig.limbs.some(l => l.k === 'arm'), 2: () => doll?.rig.limbs.some(l => l.k === 'leg'), 3: () => used[3] > 0 }[c];
-    used = PK.inkUsed(sketch); const done = has(); guide = done || isReady || (c && !used[0]) ? null : PK.suggest(sketch, c);
+    doll = sketch.s.length ? PK.doll({ ...clone(sketch), w: rack || isReady ? sketch.w : 0 }, tint()) : null; const c = ink(), has = { 0: () => used[0] > 0, 1: () => doll?.rig.limbs.some(l => l.k === 'arm'), 2: () => doll?.rig.limbs.some(l => l.k === 'leg'), 3: () => used[3] > 0 }[c];
+    used = PK.inkUsed(sketch); const done = has(); guide = done || isReady || rack || (c && !used[0]) ? null : PK.suggest(sketch, c);
     warn = !done && used[c] > 2 && c === 1 ? 'Arms have to stick out of the body, or they can’t swing.' : !done && used[c] > 2 && c === 2 ? 'Legs have to go down from the body, or it can’t walk.' : ''; kit();
   }
   let sendT = 0;
@@ -216,7 +221,7 @@
   const changed = () => { showOff = performance.now(); redo(); sendSketch(false); };
   const padAt = e => { const r = pad.getBoundingClientRect(), f = (v, a, b) => Math.max(PK.R, Math.min(585, Math.round((v - a) / b * 600))); return [f(e.clientX, r.left, r.width), f(e.clientY, r.top, r.height)]; };
   pad.addEventListener('pointerdown', e => {
-    if (view?.ph !== 'draw' || isReady || stroke || eye >= 0 || e.button) return; e.preventDefault(); pad.setPointerCapture(e.pointerId); PK.sound.unlock(); const [x, y] = padAt(e), c = ink();
+    if (view?.ph !== 'draw' || isReady || rack || stroke || eye >= 0 || e.button) return; e.preventDefault(); pad.setPointerCapture(e.pointerId); PK.sound.unlock(); const [x, y] = padAt(e), c = ink();
     const near = [0, 2].map(i => Math.hypot(sketch.e[i] - x, sketch.e[i + 1] - y)); if (Math.min(...near) < 34) { eye = near[0] < near[1] ? 0 : 2; return; }
     if (used[c] >= max[c]) { warn = again() || step >= 2 ? 'That ink is used up. Undo something to draw more.' : `That ink is used up. Now the ${step ? 'arms' : 'legs'}.`; kit(); $('ready').classList.remove('nudge'); void $('ready').offsetWidth; $('ready').classList.add('nudge'); return; }
     warn = ''; stroke = { c, p: [x, y], id: e.pointerId }; sketch.s.push({ c, p: stroke.p }); kit();
@@ -231,19 +236,21 @@
   });
   const lift = () => { if (!stroke && eye < 0) return; stroke = null; eye = -1; changed(); }; pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift);
   $('undo').onclick = () => { const c = ink(), i = sketch.s.findLastIndex?.(q => q.c === c) ?? -1; sketch.s.splice(i < 0 ? sketch.s.length - 1 : i, 1); changed(); if (!used[0]) go(0); }; $('wipe').onclick = () => { sketch = fresh(); changed(); go(0); };
-  let lastAuto; $('auto').onclick = () => { const n = PK.drawingNames.filter(n => n !== lastAuto); lastAuto = n[Math.floor(Math.random() * n.length)]; sketch = PK.ready(lastAuto, max); step = 2; PK.sound.play('pop'); changed(); };
-  $('ready').onclick = () => { if (step < 2 && !again()) { PK.sound.play('pop'); return go(step + 1); } PK.sound.play('done'); isReady = true; kit(); sendSketch(true); };
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && shown === 'draw' && !isReady && sketch?.s.length) { e.preventDefault(); $('undo').click(); } });
+  let lastAuto; $('auto').onclick = () => { const n = PK.drawingNames.filter(n => n !== lastAuto); lastAuto = n[Math.floor(Math.random() * n.length)]; sketch = { ...PK.ready(lastAuto, max), w: sketch.w }; step = 2; PK.sound.play('pop'); changed(); };
+  $('ready').onclick = () => { if (!rack) { PK.sound.play('pop'); return step < 2 && !again() ? go(step + 1) : choose(); } PK.sound.play('done'); isReady = true; redo(); sendSketch(true); };
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && shown === 'draw' && !isReady && !rack && sketch?.s.length) { e.preventDefault(); $('undo').click(); } });
   // How the drawing shows off the part that was just drawn.
   function warmUp(now) {
-    const t = now / 1000, since = now - showOff, c = ink(), swing = { ph: 0, run: 0, act: 1, p: t % 1.15 / .75, air: 0, t }, walk = { ph: t * 9, run: 1, act: 0, p: 0, air: 0, t };
-    if (isReady) return t % 5 < 3 ? walk : swing.p < 1 ? swing : { ...walk, run: 0 }; if (PK.calm || stroke || eye >= 0 || !showOff || since > 2300) return { still: true };
-    return c === 2 ? walk : c === 1 ? { ...swing, p: since / 1150 % 1 / .72, act: since / 1150 % 1 < .72 ? 1 : 0 } : { still: true };
+    const t = now / 1000, since = now - showOff, c = ink(), A = PK.ACT, w = sketch.w || 0, hit = [A.SWING, A.SWING, A.SHOOT, A.STAB][w], special = [A.SPIN, A.CAST, A.SHOOT, A.STAB][w], swing = { ph: 0, run: 0, act: hit, p: t % 1.15 / .75, air: 0, t }, walk = { ph: t * 9, run: 1, act: 0, p: 0, air: 0, t };
+    if (isReady) return t % 5 < 3 ? walk : swing.p < 1 ? swing : { ...walk, run: 0 }; if (rack && !PK.calm) { const u = since / 1000 % 3.4, act = u < 1.5 ? hit : special, p = u < 1.5 ? u / .8 : (u - 1.5) / 1; return p < 1 ? { ph: 0, run: 0, act, p, air: 0, t, special: u >= 1.5 } : { ph: 0, run: 0, act: 0, p: 0, air: 0, t }; }
+    if (PK.calm || stroke || eye >= 0 || !showOff || since > 2300) return { still: true };
+    return c === 2 ? walk : c === 1 ? { ...swing, act: 1, p: since / 1150 % 1 / .72, act: since / 1150 % 1 < .72 ? 1 : 0 } : { still: true };
   }
   function drawPad(now) {
     if (!sketch) return; pg.setTransform(1, 0, 0, 1, 0, 0); pg.fillStyle = '#fff'; pg.fillRect(0, 0, 900, 900); pg.fillStyle = '#d9d5e6'; for (let x = 45; x < 900; x += 45) for (let y = 45; y < 900; y += 45) pg.fillRect(x - 2, y - 2, 4, 4);
     pg.setTransform(Z, 0, 0, Z, 0, 0);
-    if (doll && !stroke && eye < 0) { doll.look = look; PK.drawDoll(pg, doll, warmUp(now), now); }
+    if (doll && !stroke && eye < 0) { doll.look = look; if (rack) { const m = doll.rig.mid; pg.translate(265, 330); pg.scale(.68, .68); pg.translate(-m[0], -m[1]); } // step back so the weapon fits
+      const st = warmUp(now), r = doll.rig, x = Math.min(500, r.mid[0] + r.hw + 90); PK.drawDoll(pg, doll, st, now); if (rack && st.act === PK.ACT.CAST && st.p > .5 && st.p < .72) PK.bolt(pg, x, -220, 560, 14); if (rack && st.act === PK.ACT.SHOOT && st.p > .32) { const [hx, hy] = PK.grip(r, () => true, PK.pose(r, { ...st, p: .29 }), { ...st, p: .29 }, 2), k = (st.p - .32) * 1100; pg.fillStyle = '#3a7bff'; pg.beginPath(); pg.arc(hx + 110 + k, hy, st.special ? 46 : 19, 0, 7); pg.fill(); } }
     else { PK.paint(pg, sketch, tint()); for (const i of [0, 2]) PK.eye(pg, sketch.e[i], sketch.e[i + 1], PK.EYE + (eye === i ? 5 : 0), look[0], look[1], now % 3400 < 110); }
     if (!guide || stroke || eye >= 0) return; const c = PK.INKS[ink()].hex; pg.save(); pg.strokeStyle = c; pg.globalAlpha = .5; pg.lineWidth = 9; pg.lineCap = pg.lineJoin = 'round'; pg.setLineDash([3, 19]); pg.lineDashOffset = PK.calm ? 0 : -now / 40;
     for (const { p } of guide) { pg.beginPath(); for (let i = 0; i < p.length; i += 2) pg.lineTo(p[i], p[i + 1]); pg.stroke(); } pg.restore();
@@ -257,36 +264,47 @@
   function act(to, drag) {
     if (view?.ph !== 'fight' || !stage.css) return; const f = mine(), now = performance.now(); if (!f) return; sent = now; lastTo = to; const x = Math.round(to[0]), y = Math.round(to[1]);
     if (f.out) { if (!drag) ask({ x, y }); return; } const foe = drag ? null : stage.foeAt(...to);
-    if (foe) { ask({ foe: foe.i }); stage.mark = { foe, until: now + 2400 }; if (++hits < 9) { keep.set('hits', hits); if (hits === 2) { stage.hint = false; say(`${touch ? 'Tap' : 'Click'} anywhere else to walk or jump there`, 6000); } } } else { ask({ x, y }); stage.mark = { x: to[0], y: to[1], until: now + 700 }; }
+    if (foe) { ask({ foe: foe.i }); stage.mark = { foe, until: now + 2400 }; if (++hits < 9) { keep.set('hits', hits); if (hits === 2) { stage.hint = false; say(`${touch ? 'Tap' : 'Click'} anywhere else to walk or jump there`, 4500, movesTip); } } } else { ask({ x, y }); stage.mark = { x: to[0], y: to[1], until: now + 700 }; }
   }
   ring.addEventListener('pointerdown', e => { if (view?.ph !== 'fight' || e.button || !stage.css) return; e.preventDefault(); PK.sound.unlock(); held = [e.clientX, e.clientY]; try { ring.setPointerCapture(e.pointerId); } catch { /* fine without */ } act(stage.toWorld(...held)); });
   ring.addEventListener('pointermove', e => { const p = [e.clientX, e.clientY]; if (e.pointerType === 'mouse') hover = p; if (held) held = p; });
   const release = () => { held = null; }; ring.addEventListener('pointerup', release); ring.addEventListener('pointercancel', release); ring.addEventListener('pointerleave', () => { hover = null; });
   ring.addEventListener('contextmenu', e => e.preventDefault());
   // Keyboard: arrows or WASD to move and jump, space to hit.
-  const down = new Set(), KEYS = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'u', w: 'u', ArrowDown: 'd', s: 'd', ' ': 'x', Enter: 'x', x: 'x' }, keyOf = e => KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key], way = () => down.has('r') - down.has('l');
+  const down = new Set(), KEYS = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'u', w: 'u', ArrowDown: 'd', s: 'd', ' ': 'hit', j: 'hit', z: 'hit', k: 'kick', x: 'kick', l: 'power', c: 'power' }, keyOf = e => KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key], way = () => down.has('r') - down.has('l');
   addEventListener('keydown', e => {
-    const k = keyOf(e); if (!k || shown !== 'fight' || e.ctrlKey || e.metaKey || e.target.closest?.('button, dialog') && k === 'x') return; e.preventDefault(); if (e.repeat || view?.ph !== 'fight') return; PK.sound.unlock(); const f = mine(); if (!f) return;
-    if (f.out) { const foe = stage.f.filter(q => !q.out); if (k === 'x' && foe.length) ask({ x: Math.round(foe[Math.floor(Math.random() * foe.length)].x), y: 40 }); return; }
-    if (k === 'l' || k === 'r') { down.add(k); ask({ dir: way() }); } else if (k === 'u') ask({ up: 1 }); else if (k === 'd') ask({ x: Math.round(f.x), y: Math.round(f.y + 400) }); else { ask({ hit: 1 }); hits = 9; stage.hint = false; }
+    const k = keyOf(e); if (!k || shown !== 'fight' || e.ctrlKey || e.metaKey || e.target.closest?.('dialog') || e.key === ' ' && e.target.closest?.('button')) return; e.preventDefault(); if (e.repeat || view?.ph !== 'fight') return; PK.sound.unlock(); const f = mine(); if (!f) return;
+    if (f.out) { const foe = stage.f.filter(q => !q.out); if (k === 'hit' && foe.length) ask({ x: Math.round(foe[Math.floor(Math.random() * foe.length)].x), y: 40 }); return; }
+    if (k === 'l' || k === 'r') { down.add(k); ask({ dir: way() }); } else if (k === 'u') ask({ up: 1 }); else if (k === 'd') ask({ x: Math.round(f.x), y: Math.round(f.y + 400) }); else { move(k); hits = Math.max(hits, 9); stage.hint = false; }
   });
   addEventListener('keyup', e => { const k = keyOf(e); if (down.delete(k) && view?.ph === 'fight') ask({ dir: way() }); }); addEventListener('blur', () => { if (down.size && view?.ph === 'fight') ask({ dir: 0 }); down.clear(); held = null; });
-  let tipT;
-  function say(t, ms) { $('tip').textContent = t; clearTimeout(tipT); if (ms) tipT = setTimeout(() => { $('tip').textContent = ''; }, ms); }
+  // The three attacks, as buttons. On a computer they also show which key to press.
+  const pads = Object.fromEntries(['hit', 'kick', 'power'].map((k, i) => { const c = el('canvas', { width: 128, height: 128 }), name = el('span', {}), b = el('button', { type: 'button' }, c, name, touch ? null : el('kbd', {}, 'JKL'[i])); b.addEventListener('pointerdown', e => { e.preventDefault(); PK.sound.unlock(); move(k, true); }); b.addEventListener('click', e => { if (!e.detail) move(k, true); }); $('moves').append(b); return [k, Object.assign(b, { pic: c, label: name })]; }));
+  $('moves').classList.toggle('keys', !touch); $('moves').addEventListener('contextmenu', e => e.preventDefault());
+  function move(k, button) {
+    const f = mine(); if (view?.ph !== 'fight' || !f || f.out) return; const b = pads[k]; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+    if (k === 'power' && f.full < 100) return PK.sound.play('tick'); if (k === 'hit' && button) { const foe = stage.f.filter(q => q !== f && !q.out).sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[0]; if (foe && Math.hypot(foe.x - f.x, foe.y - f.y) > 150) { ask({ foe: foe.i }); stage.mark = { foe, until: performance.now() + 2400 }; return; } } // too far away: walks up to them first
+    ask({ [k]: 1 });
+  }
+  function arm() { const w = designs[me]?.w || 0; for (const [k, b] of Object.entries(pads)) { PK.icon(b.pic, k === 'kick' ? k : k + w); b.label.textContent = k === 'kick' ? 'Kick' : k === 'hit' ? ['Punch', 'Smash', 'Shoot', 'Stab'][w] : PK.WEAPONS[w].power; } }
+  const movesTip = () => { const w = PK.WEAPONS[designs[me]?.w || 0].power.toLowerCase(); say(touch ? `The buttons kick, and do your special: ${w}` : `Press K to kick, and L for ${w}`, 5000); };
+  let tipT, padsAt = 0;
+  function say(t, ms, then) { $('tip').textContent = t; clearTimeout(tipT); if (ms) tipT = setTimeout(() => { $('tip').textContent = ''; if (then && view?.ph === 'fight' && !mine()?.out) then(); }, ms); }
   function tip() {
-    if (!mine()) return say('You’re in from the next fight', 6000); down.clear(); const tap = touch ? 'Tap' : 'Click'; stage.hint = hits < 2 ? `${tap} them to attack` : false;
-    if (view.round === 1) say(touch ? 'You have the yellow ring. Tap somebody to hit them' : 'You have the yellow ring. Click somebody to hit them, or use the arrows and space', 8000);
+    if (!mine()) return say('You’re in from the next fight', 6000); down.clear(); arm(); const tap = touch ? 'Tap' : 'Click'; stage.hint = hits < 2 ? `${tap} them to attack` : false;
+    if (view.round === 1) say(touch ? 'You have the yellow ring. Tap somebody to hit them' : 'You have the yellow ring. Click somebody to hit them, or use the arrows and J', 8000); else if (view.round === 2) movesTip();
   }
   stage.onout = (f, by) => { koBy[f.id] = by ? by.id : 0; if (f.id === me) { stage.hint = false; say(`You’re out. ${touch ? 'Tap' : 'Click'} to drop paper balls on them`, 7000); } };
   // What just happened, in words, at the top of the screen.
   stage.onnews = (kind, f, by, part) => {
     if (kind === 'cut' && part === 'arm' && f.id !== me) return;
-    const who = q => el('b', { style: `background:${q.tint}` }, q.id === me ? 'You' : q.name), out = kind === 'out', li = el('li', { className: out ? 'big' : '' }, ...(out ? by ? [who(by), ' knocked out ', who(f)] : [who(f), f.id === me ? ' are out' : ' is out'] : [who(f), kind === 'eye' ? ' lost an eye' : part === 'leg' ? ' lost a leg' : ' lost part of an arm']));
+    const who = q => el('b', { style: `background:${q.tint}` }, q.id === me ? 'You' : q.name), out = kind === 'out', li = el('li', { className: out ? 'big' : '' }, ...(out ? by ? [who(by), ' knocked out ', who(f), { 0: ' by landing on their head', 3: ' with a kick', 4: ' with ink', 5: ' with lightning' }[f.why] || ''] : [who(f), f.id === me ? ' are out' : ' is out'] : [who(f), kind === 'eye' ? ' lost an eye' : part === 'leg' ? ' lost a leg' : ' lost part of an arm']));
     $('news').prepend(li); while ($('news').children.length > 3) $('news').lastChild.remove(); setTimeout(() => li.remove(), out ? 5000 : 2600);
   };
   let hudKey = '', chips = [];
   function hud() {
     const key = view.key + stage.f.map(f => f.id + f.out).join(); if (key !== hudKey) { hudKey = key; $('hud').replaceChildren(...(chips = stage.f.map(f => el('li', { className: f.out ? 'out' : '', style: `--c:${f.tint}` }, f.id === me ? 'You' : f.name)))); }
+    const f = mine(); $('moves').hidden = !f || f.out; if (performance.now() - padsAt > 500) { padsAt = performance.now(); stage.pads = [$('moves').offsetWidth, $('moves').offsetHeight]; } if (f) { pads.power.style.setProperty('--full', `${f.full ?? 0}%`); pads.power.classList.toggle('full', f.full >= 100); }
     stage.f.forEach((f, i) => chips[i]?.style.setProperty('--life', `${f.out ? 0 : f.hp}%`));
   }
 
@@ -325,7 +343,7 @@
   // ---------------- every frame ----------------
   let show = null, lastSec = -1;
   function startDemo() {
-    const names = [...PK.drawingNames].sort(() => Math.random() - .5).slice(0, 4), list = names.map((n, i) => ({ id: n, name: '', tint: PK.TINTS[i], design: PK.ready(n) }));
+    const names = [...PK.drawingNames].sort(() => Math.random() - .5).slice(0, 4), list = names.map((n, i) => ({ id: n, name: '', tint: PK.TINTS[i], design: PK.ready(n, PK.INK, (i + 1) % 4) }));
     show = { sim: new PK.Sim(list, Math.floor(Math.random() * 4), { shrink: 1e9 }), at: {}, mind: {}, was: 0, end: 0 }; demo.load(list, show.sim.arena, null); demo.live = () => show.sim.snap();
   }
   function playDemo(now) {

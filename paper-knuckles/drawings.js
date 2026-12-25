@@ -21,7 +21,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     ghost: { e: [280, 210, 345, 210], s: [l(K, 215, 400, 215, 220, 255, 140, 312, 115, 370, 140, 410, 220, 410, 400, 365, 370, 312, 405, 260, 370, 215, 400), l(B, 275, 392, 268, 490, 300, 490), l(B, 352, 392, 360, 490, 392, 490), l(R, 418, 280, 500, 260, 585, 160), l(R, 208, 290, 125, 240, 80, 275), l(K, 285, 285, 312, 303, 342, 285), l(G, 250, 340, 375, 340), l(R, 420, 330, 545, 345)] },
   };
   PK.drawingNames = Object.keys(PK.drawings);
-  PK.ready = (name, ink = PK.INK) => PK.cleanDesign(JSON.parse(JSON.stringify(PK.drawings[name])), ink);
+  PK.ready = (name, ink = PK.INK, w = 0) => PK.cleanDesign({ ...JSON.parse(JSON.stringify(PK.drawings[name])), w }, ink);
 
   // Simple parts that fit a drawing: shown as dotted lines on the pad, and given to people who run out of time.
   PK.suggest = (d, c) => {
@@ -33,7 +33,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     return [l(G, ...put(mx - w * .4, my + 40), ...put(mx + w * .4, my + 40))];
   };
   PK.finish = (d, ink) => {
-    const out = { s: [...d.s], e: d.e }; for (const [c, k] of [[B, 'leg'], [R, 'arm']]) if (!PK.rig(out).limbs.some(l => l.k === k)) out.s.push(...PK.suggest(out, c)); return PK.cleanDesign(out, ink);
+    const out = { s: [...d.s], e: d.e, w: d.w }; for (const [c, k] of [[B, 'leg'], [R, 'arm']]) if (!PK.rig(out).limbs.some(l => l.k === k)) out.s.push(...PK.suggest(out, c)); return PK.cleanDesign(out, ink);
   };
 
   const FIRST = [['Iron', 'Grumpy', 'Solid', 'Midnight', 'Stubborn'], ['Stabby', 'Spiky', 'Furious', 'Pointy', 'Scarlet'], ['Boingy', 'Bouncy', 'Springy', 'Wobbly', 'Hoppy'], ['Mossy', 'Leafy', 'Sprouting', 'Pickled', 'Swampy']];

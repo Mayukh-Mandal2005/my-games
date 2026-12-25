@@ -2,9 +2,11 @@
 
 A multiplayer party game for 2 to 8 friends. Whatever you sketch comes alive as a paper cut-out and fights everyone else's sketch. No sign-up, nothing to install.
 
-- **Drawn in three steps:** body, legs, arms. Each part has its own ink, a dotted line shows where to start, and the part moves as soon as it is drawn.
+- **Drawn in three steps, then armed:** body, legs, arms. Each part has its own ink, a dotted line shows where to start, and the part moves as soon as it is drawn.
 - **Real creatures:** the legs walk and jump, the arms swing and hit. Lose a leg and you limp; lose them all and you hop on your belly.
 - **One control:** tap somebody to go and hit them, tap anywhere else to go there. Or use the arrow keys (or WASD) and space.
+- **A weapon for every fight:** Mjolnir (slow and heavy, calls lightning), an ink gun (hits from far away, fires one big shot), a knife (very fast, dashes through people), or bare hands (more life, spins and hits everyone around). The special move needs a few seconds before it can be used again.
+- **Attack keys:** J to hit, K to kick, L for the special move (or space, X and C). Phones and tablets get the same three as buttons.
 - **Two eyes, one life bar:** the first eye pops off at half life, the second at zero, and then you're out.
 - **Three fights:** more ink for every part before each one, healing ink from the second fight, and extra for whoever fell first.
 - **Out early?** Drop paper balls on the others until the next fight.
@@ -22,9 +24,11 @@ The person who starts a room is its host. Their browser runs the rules and the p
 
 **Moving it** (`PK.pose`): there are no stored animations. A formula gives every arm and leg a turn and a bend for each moment, from how fast the creature walks and how far it is into a swing. The host uses the same formula to see what a swing touches, so what you see is what counts.
 
+**Weapons** (`PK.WEAPONS`): the arm furthest forward holds the weapon. Each weapon is one row of numbers: how hard it hits, how long a swing takes, how far it pushes, and how long the special needs. Shots and lightning are part of the physics on the host, which tells everyone else where they are. Lightning marks the ground for half a second first, so it can be dodged.
+
 **Damage:** a hit takes life, and tears off as much ink as that life was worth, nearest to the hit first. An arm or leg that is cut through falls off from there.
 
-The numbers to tune (life, damage, swing time) are in `PK.TUNE`.
+The numbers to tune (life, damage, swing time) are in `PK.TUNE` and `PK.WEAPONS`.
 
 Players first meet on the site's own room server, which works on any network, and move to a direct line when their browsers find one. `../shared/net.js` explains how.
 
@@ -34,7 +38,7 @@ The host's browser decides who hit whom, so a technical host could cheat. That i
 
 | File | Job |
 | --- | --- |
-| `sim.js` | Drawings as creatures: finding the arms and legs, walking, swinging, damage, arenas. |
+| `sim.js` | Drawings as creatures: finding the arms and legs, walking, weapons, damage, arenas. |
 | `engine.js` | The rules: drawing time, fights, points, ink, computer players. |
 | `drawings.js` | Ready-made fighters, the dotted suggestions, and the name maker. |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |

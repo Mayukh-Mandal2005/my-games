@@ -54,8 +54,9 @@ var PK = globalThis.PK || (globalThis.PK = {});
   PK.portrait = (d, tint, size, on = null) => {
     const c = sheet(size, size), g = c.getContext('2d'); let x0 = 600, x1 = 0, y0 = 600, y1 = 0;
     for (const b of PK.beads(d)) { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x); y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y); }
+    const rig = d.w && PK.rig(d), hand = d.w && PK.grip(rig, j => !on || on[j], rig.limbs.map(() => [0, 0]), { act: 0, p: 0 }, d.w); if (hand) { const [x, y, a] = hand, r = PK.WEAPONS[d.w].len; x1 = Math.max(x1, Math.min(760, x + Math.cos(a) * r)); y0 = Math.min(y0, Math.max(-150, y + Math.sin(a) * r)); }
     const s = Math.max(x1 - x0, y1 - y0, 160) + 70, k = size / s; g.setTransform(k, 0, 0, k, size / 2 - (x0 + x1) / 2 * k, size / 2 - (y0 + y1) / 2 * k);
-    const beads = PK.beads(d), n = beads.length - 2; PK.paint(g, d, tint, { cut: true, on, beads: on && beads }); for (const i of [0, 1]) if (!on || on[n + i]) PK.eye(g, d.e[i * 2], d.e[i * 2 + 1], PK.EYE, 1, .1); else cross(g, d.e[i * 2], d.e[i * 2 + 1]); return c;
+    const beads = PK.beads(d), n = beads.length - 2; PK.paint(g, d, tint, { cut: true, on, beads: on && beads }); if (hand) { g.save(); g.translate(hand[0], hand[1]); g.rotate(hand[2]); PK.weapon(g, d.w); g.restore(); } for (const i of [0, 1]) if (!on || on[n + i]) PK.eye(g, d.e[i * 2], d.e[i * 2 + 1], PK.EYE, 1, .1); else cross(g, d.e[i * 2], d.e[i * 2 + 1]); return c;
   };
   PK.rays = (g, x, y, r, n, color, turn = 0) => { g.fillStyle = color; for (let i = 0; i < n; i++) { const a = turn + i / n * TAU; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a + Math.PI / n) * r, y + Math.sin(a + Math.PI / n) * r); g.fill(); } };
 
@@ -80,6 +81,31 @@ var PK = globalThis.PK || (globalThis.PK = {});
     return c;
   };
 
+  // ---- weapons ---- drawn from the hand outwards, in pad units
+  const shape = (...p) => { const q = new Path2D(); for (let i = 0; i < p.length; i += 2) i ? q.lineTo(p[i], p[i + 1]) : q.moveTo(p[0], p[1]); q.closePath(); return q; }, slab = (x, y, w, h, r) => { const q = new Path2D(); q.roundRect(x, y, w, h, r); return q; }, disc = (x, y, r) => { const q = new Path2D(); q.arc(x, y, r, 0, TAU); return q; };
+  let arsenal; // made on first use
+  const ARSENAL = () => arsenal ||= [null,
+    // Thor's hammer the way Vikings wore it around the neck: a broad, pointed head on a short handle.
+    [[disc(-26, 0, 11), '#e8b93c'], [slab(-18, -10, 122, 20, 6), '#8a5a33'], [slab(8, -11, 9, 22, 2), '#e8b93c'], [slab(34, -11, 9, 22, 2), '#e8b93c'], [slab(60, -11, 9, 22, 2), '#e8b93c'], [shape(94, -26, 108, -66, 146, -58, 170, 0, 146, 58, 108, 66, 94, 26), '#9fb0c6'], [shape(112, -44, 120, -48, 120, 48, 112, 44), '#e8b93c'], [shape(130, -20, 137, -20, 137, -12, 152, 0, 137, 12, 137, 20, 130, 20), '#4fd0ff']],
+    [[shape(4, 6, 30, 6, 22, 54, -4, 54), '#ff8a1f'], [slab(-10, -18, 84, 34, 10), '#ffd23f'], [slab(72, -10, 24, 18, 3), '#ff8a1f'], [slab(94, -15, 12, 28, 4), '#1d1b26'], [disc(26, -30, 19), '#3a7bff']],
+    [[shape(36, -13, 104, -17, 128, 6, 100, 16, 36, 14), '#dfe7f0'], [slab(-22, -11, 54, 22, 8), '#d0452f'], [slab(28, -19, 11, 38, 4), '#e8b93c']],
+  ];
+  PK.weapon = (g, w, cut = true) => { const list = ARSENAL()[w]; if (!list) return; g.lineJoin = 'round'; if (cut) { g.strokeStyle = '#fff'; g.lineWidth = 24; for (const [q] of list) g.stroke(q); } g.strokeStyle = INK; g.lineWidth = 9; for (const [q] of list) g.stroke(q); for (const [q, c] of list) { g.fillStyle = c; g.fill(q); g.lineWidth = 3; g.stroke(q); } };
+  // A bolt of lightning from (x, y0) down to (x, y1).
+  PK.bolt = (g, x, y0, y1, w = 16) => { const p = [[x + (Math.random() - .5) * 90, y0]], n = Math.max(4, Math.round((y1 - y0) / 80)); for (let i = 1; i < n; i++) p.push([x + (Math.random() - .5) * 74, y0 + (y1 - y0) * i / n]); p.push([x, y1]); g.lineJoin = 'round'; g.lineCap = 'round'; for (const [c, k] of [['rgba(120,200,255,.5)', 2.6], ['#ffe14d', 1.4], ['#fff', .6]]) { g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); for (const q of p) g.lineTo(...q); g.stroke(); } };
+  // Small pictures for the buttons, drawn in a 100 x 100 square.
+  PK.icon = (c, what) => {
+    const g = c.getContext('2d'), k = c.width / 100; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, 100, 100); g.lineJoin = g.lineCap = 'round';
+    const arm = w => { g.save(); if (w) { g.translate(24, 76); g.rotate(-.8); const s = [0, .5, .72, .68][w]; g.scale(s, s); PK.weapon(g, w); } g.restore(); }, stroke = (c, w, f) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); f(); g.stroke(); };
+    if (what === 'hit1' || what === 'hit2' || what === 'hit3') arm(+what[3]);
+    else if (what === 'hit0') { for (const [col, w] of [['#fff', 34], ['#ee2a35', 24]]) stroke(col, w, () => { g.moveTo(16, 78); g.quadraticCurveTo(52, 74, 62, 42); }); dot(g, 64, 36, 23, '#fff'); dot(g, 64, 36, 18, '#ee2a35'); }
+    else if (what === 'kick') { for (const [col, w] of [['#fff', 32], ['#1766ff', 22]]) stroke(col, w, () => { g.moveTo(22, 24); g.lineTo(46, 54); g.lineTo(80, 44); g.moveTo(80, 44); g.lineTo(74, 20); }); }
+    else if (what === 'power1') { const q = shape(58, 4, 22, 56, 46, 56, 36, 96, 80, 40, 54, 40); g.strokeStyle = INK; g.lineWidth = 12; g.stroke(q); g.fillStyle = '#ffe14d'; g.fill(q); }
+    else if (what === 'power2') { dot(g, 56, 50, 33, INK); dot(g, 56, 50, 28, '#3a7bff'); dot(g, 46, 40, 8, '#fff'); for (const [x, y, r] of [[16, 34, 6], [10, 54, 8], [18, 74, 5]]) dot(g, x, y, r, '#3a7bff'); }
+    else if (what === 'power3') { stroke('#fff', 6, () => { for (const y of [28, 50, 72]) { g.moveTo(4, y); g.lineTo(30, y); } }); g.save(); g.translate(38, 50); g.scale(.5, .5); PK.weapon(g, 3); g.restore(); }
+    else stroke('#ffe14d', 10, () => { for (let i = 0; i < 44; i++) { const a = i / 44 * TAU * 2.1, r = 6 + i * .85; g.lineTo(50 + Math.cos(a) * r, 50 + Math.sin(a) * r); } });
+  };
+
   // ---- a living drawing: the body is a picture, the arms and legs are drawn fresh in every frame ----
   PK.doll = (design, tint) => { const rig = PK.rig(design); return { design, tint, rig, beads: rig.beads, on: rig.beads.map(() => true), limb: rig.beads.map(b => b.limb >= 0), art: sheet(360, 360), dirty: true, look: [1, 0], blink: Math.random() * 3000 }; };
   const paintBody = (f, now) => { f.dirty = false; f.painted = now; f.sh = f.white = null; const g = f.art.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 360, 360); g.setTransform(.5, 0, 0, .5, 30, 30); PK.paint(g, f.design, f.tint, { on: f.on, beads: f.beads, cut: true, limb: f.limb }); };
@@ -88,20 +114,22 @@ var PK = globalThis.PK || (globalThis.PK = {});
   const inked = (g, c, list, cut) => { g.lineCap = g.lineJoin = 'round'; if (cut) { g.strokeStyle = '#fff'; g.lineWidth = 50; for (const p of list) line(g, p); } g.strokeStyle = PK.INKS[c].hex; g.lineWidth = 30; for (const p of list) line(g, p); g.lineWidth = 7; g.strokeStyle = c === 1 ? 'rgba(120,0,20,.3)' : 'rgba(255,255,255,.4)'; g.setLineDash([2, 17]); for (const p of list) line(g, p); g.setLineDash([]); };
   // Draws it in pad units. st: how it moves, see PK.pose.
   PK.drawDoll = (g, f, st, now, { shut = false, flash = false, shadow = 0 } = {}) => {
-    if (f.dirty && (!f.painted || now - f.painted > 60)) paintBody(f, now); const L = f.rig.limbs, pose = PK.pose(L, st), lines = L.map((l, i) => limbLines(f, l, pose[i])), body = c => g.drawImage(c, -60, -60, 720, 720);
+    if (f.dirty && (!f.painted || now - f.painted > 60)) paintBody(f, now); const L = f.rig.limbs, pose = PK.pose(f.rig, st), w = f.design.w || 0, lines = L.map((l, i) => limbLines(f, l, pose[i])), body = c => g.drawImage(c, -60, -60, 720, 720);
+    g.save(); if (st.act === PK.ACT.SPIN) { const [mx, my] = f.rig.mid; g.translate(mx, my); g.rotate(st.p * TAU * 2); g.translate(-mx, -my); }
     if (shadow) { g.save(); g.globalAlpha = .2; g.translate(16 * shadow, 26); body(f.sh ||= flat(f.art, '#1a0f33')); g.strokeStyle = '#1a0f33'; g.lineWidth = 46; g.lineCap = g.lineJoin = 'round'; for (const q of lines) for (const p of q) line(g, p); g.restore(); }
     const some = arms => L.forEach((l, i) => { if ((l.k === 'arm') !== arms) return; inked(g, l.c, lines[i], true); });
-    some(false); body(f.art); some(true); if (flash) { g.save(); g.globalAlpha = .75; body(f.white ||= flat(f.art, '#fff')); g.restore(); }
+    some(false); body(f.art); if (w) { const [x, y, a] = PK.grip(f.rig, j => f.on[j], pose, st, w); g.save(); g.translate(x, y); g.rotate(a); PK.weapon(g, w); g.restore(); } some(true); if (flash) { g.save(); g.globalAlpha = .75; body(f.white ||= flat(f.art, '#fff')); g.restore(); }
     L.forEach((l, i) => { if (!lines[i].length || l.k === 'tail') return; dot(g, l.px, l.py, 10, INK); dot(g, l.px, l.py, 7, '#ffcf4a'); dot(g, l.px - 2, l.py - 2, 2.5, '#fff8dc'); }); // held on by paper pins
     f.beads.forEach((b, j) => { if (b.c !== 4) return; if (f.on[j]) PK.eye(g, b.x, b.y, PK.EYE * (shut ? 1.15 : 1), f.look[0], f.look[1], shut || (now + f.blink) % 3700 < 110); else cross(g, b.x, b.y); });
+    g.restore();
   };
   const cross = (g, x, y) => { g.lineCap = 'round'; for (const [c, w] of [['#fff', 17], [INK, 9]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - 15, y - 15); g.lineTo(x + 15, y + 15); g.moveTo(x + 15, y - 15); g.lineTo(x - 15, y + 15); g.stroke(); } };
   // A copy in one flat colour, for shadows and for the flash when somebody is hit.
   const flat = (art, c) => { const s = sheet(180, 180), g = s.getContext('2d'); g.drawImage(art, 0, 0, 180, 180); g.globalCompositeOperation = 'source-in'; g.fillStyle = c; g.fillRect(0, 0, 180, 180); return s; };
   // Shows a doll on a small canvas of its own, cropped to fit.
   PK.drawOn = (c, f, st, now) => {
-    const g = c.getContext('2d'), r = f.rig; if (!f.box) { let x0 = 600, x1 = 0, y0 = 600, y1 = 0; for (const b of f.beads) { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x); y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y); } f.box = [(x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0, 160) + 100]; }
-    const k = c.width / f.box[2], hop = st.act === 3 ? Math.abs(Math.sin(st.t * 6.5)) * 26 : 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, c.width / 2 - f.box[0] * k, c.height / 2 - (f.box[1] + hop - 10) * k); PK.drawDoll(g, f, st, now);
+    const g = c.getContext('2d'), r = f.rig; if (!f.box) { let x0 = 600, x1 = 0, y0 = 600, y1 = 0; for (const b of f.beads) { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x); y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y); } f.box = [(x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0, 160) + (f.design.w ? 210 : 100)]; }
+    const k = c.width / f.box[2], hop = st.act === PK.ACT.CHEER ? Math.abs(Math.sin(st.t * 6.5)) * 26 : 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, c.width / 2 - f.box[0] * k, c.height / 2 - (f.box[1] + hop - 10) * k); PK.drawDoll(g, f, st, now);
   };
 
   const WORDS = ['BIFF!', 'WHAM!', 'THWACK!', 'BONK!', 'SPLAT!', 'KAPOW!'];
@@ -109,7 +137,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     constructor(canvas) { this.el = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.f = []; this.bits = []; this.pops = []; this.snaps = []; this.quality = 1; this.slow = 0; this.shake = 0; this.queue = []; this.camX = W / 2; this.camB = PK.FLOOR + 80; this.vw = W; }
     // fighters: [{ id, name, tint, design }] in fighting order
     load(fighters, arena, me) {
-      this.arena = arena; this.bg = scenery(arena); this.me = me; this.snaps = []; this.queue = []; this.bits = []; this.pops = []; this.offset = null; this.live = null; this.balls = []; this.wall = -80; this.mark = null; this.last = null; this.hint = false;
+      this.arena = arena; this.bg = scenery(arena); this.me = me; this.snaps = []; this.queue = []; this.bits = []; this.pops = []; this.offset = null; this.live = null; this.balls = []; this.shots = []; this.bolts = []; this.flash = 0; this.zap = []; this.wall = -80; this.mark = null; this.last = null; this.hint = false;
       this.f = fighters.map((q, i) => { const d = PK.doll(q.design, q.tint); return { ...d, ...q, i, k: PK.scaleOf(d.rig, fighters.length), x: 0, y: -400, a: 0, face: 1, hp: 100, ghost: 100, vx: 0, ph: 0, air: 1, act: 0, p: 0, sq: 0, out: false, seen: false, ouch: 0, flash: 0, trail: [] }; });
       this.camX = W / 2; this.vw = W;
     }
@@ -124,7 +152,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     }
     state(f, now) { return { ph: f.ph, run: Math.min(1, f.vx / 210), act: f.act, p: f.p, air: f.air, t: now / 1000 }; }
     toStage(f, x, y) { const c = Math.cos(f.a), s = Math.sin(f.a), dx = x - f.rig.mid[0], dy = y - f.rig.mid[1]; return [f.x + (dx * c - dy * s) * f.k * f.face, f.y + (dx * s + dy * c) * f.k]; }
-    world(f, j, now = performance.now()) { const b = f.beads[j]; let x = b.x, y = b.y; if (b.limb >= 0) { const L = f.rig.limbs; [x, y] = PK.bend(L[b.limb], PK.pose(L, this.state(f, now))[b.limb], x, y); } return this.toStage(f, x, y); }
+    world(f, j, now = performance.now()) { const b = f.beads[j]; let x = b.x, y = b.y; if (b.limb >= 0) { const L = f.rig.limbs; [x, y] = PK.bend(L[b.limb], PK.pose(f.rig, this.state(f, now))[b.limb], x, y); } return this.toStage(f, x, y); }
     top(f) { return f.y - (f.rig.mid[1] - f.rig.top) * f.k - 34; }
     event(e) {
       const f = this.f[e[1]], S = PK.sound, now = performance.now();
@@ -133,11 +161,16 @@ var PK = globalThis.PK || (globalThis.PK = {});
         case 'g': if (f && !f.on[e[2]]) { f.on[e[2]] = true; f.dirty = true; const [x, y] = this.world(f, e[2], now); this.pops.push({ x, y, s: 1.4, t: 0, c: '#5be08a' }); } break;
         case 'c': { if (!f) return; const l = f.rig.limbs[e[3]], [x, y] = this.world(f, e[2][0], now); this.chunk(f, l, e[2], now); for (const j of e[2]) f.on[j] = false; this.pops.push({ x, y, s: 5, t: 0, text: 'SNIP!', c: '#fff' }); S?.play('snip'); if (l.k !== 'tail') this.onnews?.('cut', f, null, l.k); break; }
         case 'e': { if (!f) return; const [x, y] = this.world(f, e[2], now); f.on[e[2]] = false; this.bits.push({ x, y, vx: Math.random() * 500 - 250, vy: -700, r: PK.EYE * f.k, eye: 1, t: 2.4 }); this.pops.push({ x, y, s: 6, t: 0, text: 'POP!' }); S?.play('eye'); this.onnews?.('eye', f, this.f[e[3]]); break; }
-        case 'h': { const [, x, y, p, kind, v, a] = e, him = this.f[v], big = kind === 1 && p > 5; if (big || kind === 2) this.pops = this.pops.filter(q => !q.small || !q.text || Math.hypot(q.x - x, q.y - y) > 300); this.pops.push({ x, y, s: kind === 2 ? 4 : p + 1, t: 0, c: kind === 2 ? '#cfd8ea' : kind ? '#ffe14d' : '#fff', text: kind === 2 ? 'CLANG!' : big ? WORDS[(x + y) % WORDS.length] : null, small: true });
-          if (him) { him.flash = now + 90; him.ouch = now + 380; him.sq = .22; } const mine = him?.id === this.me || this.f[a]?.id === this.me; this.shake = Math.max(this.shake, mine ? p + 3 : p * .5); S?.play(kind === 2 ? 'clang' : kind ? 'hit' : 'thud', p); if (mine && !S?.hush) try { navigator.vibrate?.(him?.id === this.me ? 40 : 15); } catch { /* no buzzer */ } break; }
+        case 'h': { const [, x, y, p, kind, v, a] = e, him = this.f[v], big = kind === 1 && p > 5, word = kind === 2 ? 'CLANG!' : kind === 3 ? 'BOOT!' : kind === 5 ? 'ZAP!' : kind === 4 ? p > 4 ? 'SPLOTCH!' : null : big ? WORDS[(x + y) % WORDS.length] : null; if (him) him.why = kind;
+          if (kind === 4) for (let i = 0; i < (p > 4 ? 16 : 6); i++) this.scrap(x, y, '#3a7bff'); if (word) this.pops = this.pops.filter(q => !q.small || !q.text || Math.hypot(q.x - x, q.y - y) > 300); this.pops.push({ x, y, s: kind === 2 ? 4 : p + 1, t: 0, c: ['#fff', '#ffe14d', '#cfd8ea', '#ffb14d', '#7fb0ff', '#ffe14d'][kind], text: word, small: true });
+          if (him) { him.flash = now + 90; him.ouch = now + 380; him.sq = .22; } const mine = him?.id === this.me || this.f[a]?.id === this.me; this.shake = Math.max(this.shake, mine ? p + 3 : p * .5); S?.play(['thud', 'hit', 'clang', 'kick', 'splat', 'hit'][kind], p); if (mine && !S?.hush) try { navigator.vibrate?.(him?.id === this.me ? 40 : 15); } catch { /* no buzzer */ } break; }
         case 'l': if (f) { f.sq = Math.min(.26, e[2] / 4200); if (!e[3]) this.puff(f.x, f.y + this.feet(f), e[2] / 500); } if (e[3]) S?.play('boing'); else if (e[2] > 700) S?.play('land'); break;
         case 'j': if (f) { f.sq = -.2; this.puff(f.x, f.y + this.feet(f), 1); if (f.id === this.me) S?.play('leap'); } break;
-        case 's': S?.play('swish'); break;
+        case 's': S?.play(e[2] === 2 ? 'none' : 'swish'); break;
+        case 'q': S?.play(e[4] ? 'cannon' : 'shot'); this.pops.push({ x: e[2], y: e[3], s: e[4] ? 5 : 1.6, t: 0, c: '#7fb0ff' }); break;
+        case 'y': S?.play(['spin', 'charge', 'none', 'dash'][e[2]]); break;
+        case 'r': if (f?.id === this.me) this.pops.push({ x: f.x, y: this.top(f) - 10, s: 0, t: 0, text: 'refilling ink', c: '#fff' }); break;
+        case 'z': this.zap.push({ x: e[1], until: now + 260 }); this.flash = now + 90; this.shake = Math.max(this.shake, 12); S?.play('thunder'); for (let i = 0; i < 10; i++) this.scrap(e[1], PK.FLOOR - 20, i % 2 ? '#ffe14d' : '#fff', 1.4); break;
         case 'w': this.scrap(e[1], e[2], '#ff9fb8'); break;
         case 'k': if (f && !f.out) { f.out = true; f.hp = 0; this.last = { x: f.x, y: f.y, until: now + 1100 }; for (const l of f.rig.limbs) { const left = l.runs.flat().filter(j => f.on[j]); if (left.length) this.chunk(f, l, left, now, 1.8); }
           f.beads.forEach((b, j) => { if (!f.on[j]) return; const [x, y] = this.world(f, j, now); if (b.c === 4) this.bits.push({ x, y, vx: Math.random() * 700 - 350, vy: -800, r: PK.EYE * f.k, eye: 1, t: 3 }); else if (b.limb < 0) this.scrap(x, y, j % 2 ? f.tint : PK.INKS[b.c].hex, 2); }); f.fin = [...f.on]; f.on = f.on.map((v, j) => v && f.beads[j].c < 4);
@@ -146,7 +179,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     }
     feet(f) { if (f.footOf !== f.dirty || !f.footY) { f.footOf = f.dirty; f.footY = Math.max(40, ...f.beads.map((b, j) => f.on[j] && (b.limb < 0 || f.rig.limbs[b.limb].k === 'leg') ? (b.y - f.rig.mid[1] + PK.R) * f.k : 0)); } return f.footY; }
     chunk(f, l, list, now, k = 1) { // an arm or a leg flies off in one piece
-      const has = new Set(list), pose = PK.pose(f.rig.limbs, this.state(f, now))[f.rig.limbs.indexOf(l)], runs = []; for (const run of l.runs) { let p = null; for (const j of run) if (has.has(j)) { if (!p) runs.push(p = []); p.push(...PK.bend(l, pose, f.beads[j].x, f.beads[j].y)); } else p = null; }
+      const has = new Set(list), pose = PK.pose(f.rig, this.state(f, now))[f.rig.limbs.indexOf(l)], runs = []; for (const run of l.runs) { let p = null; for (const j of run) if (has.has(j)) { if (!p) runs.push(p = []); p.push(...PK.bend(l, pose, f.beads[j].x, f.beads[j].y)); } else p = null; }
       if (!runs.length) return; const all = runs.flat(); let mx = 0, my = 0; for (let i = 0; i < all.length; i += 2) { mx += all[i]; my += all[i + 1]; } mx /= all.length / 2; my /= all.length / 2; const [x, y] = this.toStage(f, mx, my);
       this.bits.push({ x, y, vx: (Math.random() * 380 - 190) * k - f.face * 120, vy: -(420 + Math.random() * 260) * k, r: 14, a: f.a, w: (Math.random() * 16 - 8), t: 3.2, runs: runs.map(p => p.map((v, i) => v - (i % 2 ? my : mx))), ink: l.c, k: f.k, flip: f.face });
     }
@@ -163,8 +196,9 @@ var PK = globalThis.PK || (globalThis.PK = {});
       const to = new Map(b.f.map(q => [q[0], q]));
       for (const q of a.f) {
         const f = this.f[q[0]], r = to.get(q[0]) || q; if (!f) continue; const mix = n => q[n] + (r[n] - q[n]) * k;
-        f.x = mix(1); f.y = mix(2); f.a = (q[4] === r[4] ? mix(3) : q[3]) / 100; f.face = q[4]; f.hp = q[5]; f.vx = mix(6) * 10; f.ph = mix(7) / 100; f.air = q[8]; f.act = q[9]; f.p = (q[9] === r[9] && r[10] >= q[10] ? mix(10) : q[9] === 1 && r[9] !== 1 ? q[10] + (100 - q[10]) * k : q[10]) / 100; f.seen = true;
+        f.x = mix(1); f.y = mix(2); f.a = (q[4] === r[4] ? mix(3) : q[3]) / 100; f.face = q[4]; f.hp = q[5]; f.vx = mix(6) * 10; f.ph = mix(7) / 100; f.air = q[8]; f.act = q[9]; f.p = (q[9] === r[9] && r[10] >= q[10] ? mix(10) : q[10] && r[9] !== q[9] ? q[10] + (100 - q[10]) * k : q[10]) / 100; f.full = q[11]; f.seen = true;
       }
+      this.shots = (a.p || []).map(q => { const r = (b.p || []).find(r => r[0] === q[0]) || q; return [q[1] + (r[1] - q[1]) * k, q[2] + (r[2] - q[2]) * k, q[3], q[4]]; }); this.bolts = a.z || [];
       this.balls = (a.b || []).map(q => { const r = (b.b || []).find(r => r[0] === q[0]) || q; return [q[1] + (r[1] - q[1]) * k, q[2] + (r[2] - q[2]) * k, q[0]]; });
       this.wall = (a.w ?? -80) + ((b.w ?? -80) - (a.w ?? -80)) * k;
     }
@@ -178,12 +212,13 @@ var PK = globalThis.PK || (globalThis.PK = {});
     foeAt(x, y) { let best = null, near = 1e9; for (const f of this.f) { if (f.out || !f.seen || f.id === this.me) continue; const d = Math.hypot(f.x - x, (f.y - y) * .8), r = Math.max(70, f.rig.size * f.k * .55 + 26); if (d < r && d < near) { near = d; best = f; } } return best; }
 
     // Keeps you and as many others as fit in the picture, and moves in closer when there are few.
+    // On a phone on its side the attack buttons (`pads`) cover a corner, so the fight sits to the left of them.
     camera(now, dt, cw, ch, mine) {
-      const shape = cw / ch, tall = shape < .8, under = tall ? .17 : .1, most = tall ? 960 : Math.max(W, H * shape), least = tall ? 570 : Math.max(900, 560 * shape), alive = this.f.filter(f => !f.out && f.seen), me = mine && !mine.out ? mine : null;
+      const shape = cw / ch, tall = shape < .8, pads = this.pads || [0, 0], css = this.css, room = pads[1] / Math.max(1, css.height), under = tall ? .17 : Math.max(.1, Math.min(.17, room + .02)), side = !tall && room > .2 ? pads[0] / css.width : 0, most = tall ? 960 : Math.max(W, H * shape), least = tall ? 570 : Math.max(900, 560 * shape), alive = this.f.filter(f => !f.out && f.seen), me = mine && !mine.out ? mine : null;
       const list = alive.map(f => ({ x: f.x, y: this.top(f) - 40, d: me ? Math.abs(f.x - me.x) : Math.abs(f.x - this.camX) })).sort((a, b) => a.d - b.d); if (this.last && now < this.last.until) list.push({ x: this.last.x, y: this.last.y - 100 });
       let x0 = 1e9, x1 = -1e9, y0 = 640; for (const q of list) { const a = Math.min(x0, q.x), b = Math.max(x1, q.x); if (x1 > x0 - 1 && b - a + 300 > most) continue; x0 = a; x1 = b; y0 = Math.min(y0, q.y); } if (x0 > x1) { x0 = 400; x1 = 1200; }
-      const need = Math.max(least, Math.min(most, Math.max(x1 - x0 + (tall ? 300 : 460), (PK.FLOOR - y0 + 20) / (1 - under) * shape))), rate = PK.calm ? 1 : Math.min(1, dt * (need > this.vw ? 7 : 1.8)); this.vw += (need - this.vw) * rate; const vw = this.vw;
-      const wantX = vw >= W ? W / 2 : Math.max(vw / 2 - 30, Math.min(W - vw / 2 + 30, (x0 + x1) / 2)); this.camX += (wantX - this.camX) * Math.min(1, dt * 4); this.z = cw / vw; this.left = this.camX - vw / 2; this.top0 = PK.FLOOR + ch / this.z * under - ch / this.z; return alive;
+      const need = Math.max(least, Math.min(most, Math.max((x1 - x0 + (tall ? 300 : side ? 330 : 460)) / (1 - side), (PK.FLOOR - y0 + 20) / (1 - under) * shape))), rate = PK.calm ? 1 : Math.min(1, dt * (need > this.vw ? 7 : 1.8)); this.vw += (need - this.vw) * rate; const vw = this.vw;
+      const wantX = vw * (1 - side) >= W ? W / 2 + vw * side / 2 : Math.max(vw / 2 - 30, Math.min(W - vw / 2 + 30 + vw * side, (x0 + x1 + vw * side) / 2)); this.camX += (wantX - this.camX) * Math.min(1, dt * 4); this.z = cw / vw; this.left = this.camX - vw / 2; this.top0 = PK.FLOOR + ch / this.z * under - ch / this.z; return alive;
     }
     draw(now, aim) {
       const dt = Math.min(.05, (now - (this.was || now)) / 1000); this.was = now; const g = this.g; if (!this.bg) return;
@@ -192,27 +227,35 @@ var PK = globalThis.PK || (globalThis.PK = {});
       this.place(now); const cw = this.el.width, ch = this.el.height, mine = this.f.find(f => f.id === this.me), alive = this.camera(now, dt, cw, ch, mine), z = this.z, vw = this.vw; this.shake *= .86; const sh = PK.calm ? 0 : this.shake;
       g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PK.ARENAS[this.arena].sky; g.fillRect(0, 0, cw, ch);
       g.setTransform(z, 0, 0, z, (-this.left + (Math.random() - .5) * sh) * z, (-this.top0 + (Math.random() - .5) * sh) * z);
-      g.drawImage(this.bg, X0, Y0, BW, BH);
+      g.drawImage(this.bg, X0, Y0, BW, BH); g.fillStyle = '#2b2740'; g.fillRect(X0 + BW - 4, Y0, 900, BH);
       for (const s of PK.ARENAS[this.arena].solid) if (s.k === 'jelly') { const q = Math.sin(now / 260) * 4; g.fillStyle = 'rgba(255,60,130,.86)'; g.beginPath(); g.roundRect(s.x - q / 2, s.y + q * .4, s.w + q, s.h - q * .4, 18); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.roundRect(s.x + 16, s.y + 7 + q * .4, s.w * .4, 6, 3); g.fill(); }
       if (mine && !mine.out) this.spot(g, mine, now); this.goal(g, now, aim, mine);
       for (const f of [...this.f].sort((a, b) => (a === mine) - (b === mine))) if (!f.out && f.seen) this.fighter(g, f, now, alive);
       for (const [x, y, id] of this.balls) { g.save(); g.translate(x, y); g.rotate(now / 200 + id); g.fillStyle = '#fff'; g.strokeStyle = '#b9b4c9'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 9; i++) { const r = i % 2 ? 25 : 32, a = i / 9 * TAU; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-14, -8); g.lineTo(4, 2); g.lineTo(-4, 14); g.moveTo(4, 2); g.lineTo(16, -10); g.stroke(); g.restore(); }
+      for (const [x, p] of this.bolts) { // lightning is coming down here
+        const k = p / 100, y = PK.FLOOR; g.globalAlpha = .25 + .35 * k; g.fillStyle = '#ffe14d'; g.beginPath(); g.moveTo(x - 20, this.top0); g.lineTo(x + 20, this.top0); g.lineTo(x + 70, y); g.lineTo(x - 70, y); g.fill(); g.globalAlpha = 1; g.strokeStyle = now % 160 < 80 ? '#fff' : '#ffe14d'; g.lineWidth = 8; g.beginPath(); g.ellipse(x, y, 74 * (1.5 - .5 * k), 17, 0, 0, TAU); g.stroke();
+      }
+      this.zap = this.zap.filter(q => q.until > now); for (const q of this.zap) PK.bolt(g, q.x, this.top0 - 20, PK.FLOOR, 18);
+      for (const [x, y, big, by] of this.shots) { const r = big ? 32 : 14, s = Math.sin(now / 40) * r * .12; dot(g, x, y, r + 5, '#fff'); dot(g, x, y, r + s, '#3a7bff'); dot(g, x - r * .3, y - r * .35, r * .24, '#fff'); }
       if (this.wall > -80) for (const s of [1, -1]) { g.save(); g.translate(s > 0 ? this.wall : W - this.wall, 0); g.scale(s, 1); g.fillStyle = '#ff86a6'; g.beginPath(); g.roundRect(-900, 120, 900, PK.FLOOR - 120, [0, 46, 14, 0]); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(-34, 170, 10, PK.FLOOR - 230); g.fillStyle = '#2f6fe4'; g.fillRect(-900, 120, 780, PK.FLOOR - 120); g.fillStyle = '#fff'; g.fillRect(-150, 120, 14, PK.FLOOR - 120); g.restore(); }
       this.effects(g, dt, now);
       for (const f of alive) if (!f.out) this.label(g, f, dt, now);
-      if (vw < W) this.pointers(g, alive, vw, now);
+      if (vw < W) this.pointers(g, alive, vw, now); if (this.flash > now && !PK.calm) { g.globalAlpha = .35; g.fillStyle = '#fff'; g.fillRect(this.left - 40, this.top0 - 40, vw + 80, ch / z + 80); g.globalAlpha = 1; }
     }
     fighter(g, f, now, alive) {
       f.sq *= .87; const run = Math.min(1, f.vx / 210), breathe = Math.sin(now / 260 + f.i * 2) * .016 * (1 - run), sq = f.sq + breathe, foe = alive.filter(q => q !== f).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0], foot = this.feet(f), hurt = f.flash > now, bob = f.air ? 0 : Math.abs(Math.sin(f.ph)) * 7 * run;
       if (foe) { const dx = (foe.x - f.x) * f.face, dy = foe.y - f.y, d = Math.hypot(dx, dy) || 1; f.look[0] += (dx / d - f.look[0]) * .14; f.look[1] += (dy / d - f.look[1]) * .14; }
-      if (f.act === 1 && f.p > PK.WIND - .02 && f.p < PK.STRIKE + .1) this.trail(g, f, now); else f.trail.length = 0;
-      const cheer = f.act === 3 && !f.air ? Math.abs(Math.sin(now / 150)) * 24 : 0;
+      const A = PK.ACT; if (f.act === A.SWING && f.p > PK.WIND - .02 && f.p < PK.STRIKE + .1 || f.act === A.KICK && f.p > .3 && f.p < .7 || f.act === A.STAB && f.p > .26 && f.p < .85 || f.act === A.SPIN) this.trail(g, f, now); else f.trail.length = 0;
+      const cheer = f.act === A.CHEER && !f.air ? Math.abs(Math.sin(now / 150)) * 24 : 0;
       g.save(); g.translate(f.x + (hurt && !PK.calm ? Math.sin(now) * 5 : 0), f.y + foot - bob - cheer); g.scale(1 + sq, 1 - sq); g.translate(0, -foot); g.scale(f.face, 1); g.rotate(f.a); g.scale(f.k, f.k); g.translate(-f.rig.mid[0], -f.rig.mid[1]);
       PK.drawDoll(g, f, this.state(f, now), now, { shut: f.ouch > now, flash: hurt, shadow: f.face }); g.restore();
     }
     trail(g, f, now) { // the sweep of a swing, in the owner's colour
-      let j = -1, out = 0; f.rig.limbs.forEach(l => { if (l.k === 'arm') for (const r of l.runs) for (const i of r) if (f.on[i]) { const d = Math.hypot(f.beads[i].x - l.px, f.beads[i].y - l.py) + l.px * .4; if (d > out) { out = d; j = i; } } }); if (j < 0) return;
-      f.trail.push(this.world(f, j, now)); if (f.trail.length > 9) f.trail.shift(); const t = f.trail; if (t.length < 2) return; g.lineCap = 'round'; for (let i = 1; i < t.length; i++) { g.globalAlpha = .75 * i / t.length; g.strokeStyle = i > t.length - 3 ? '#fff' : f.tint; g.lineWidth = 6 + 30 * i / t.length; g.beginPath(); g.moveTo(...t[i - 1]); g.lineTo(...t[i]); g.stroke(); } g.globalAlpha = 1;
+      const st = this.state(f, now), pose = PK.pose(f.rig, st), w = f.design.w || 0, kick = f.act === PK.ACT.KICK, l = f.rig.limbs[kick ? f.rig.front : f.rig.hold]; let at;
+      if (w && !kick) { const [x, y, a] = PK.grip(f.rig, j => f.on[j], pose, st, w), r = PK.WEAPONS[w].len * .9; at = [x + Math.cos(a) * r, y + Math.sin(a) * r]; }
+      else { if (!l) return; let j = -1, out = 0; for (const r of l.runs) for (const i of r) if (f.on[i]) { const d = Math.hypot(f.beads[i].x - l.px, f.beads[i].y - l.py); if (d > out) { out = d; j = i; } } if (j < 0) return; at = PK.bend(l, pose[f.rig.limbs.indexOf(l)], f.beads[j].x, f.beads[j].y); }
+      if (f.act === PK.ACT.SPIN) { const [mx, my] = f.rig.mid, a = st.p * TAU * 2, x = at[0] - mx, y = at[1] - my; at = [mx + x * Math.cos(a) - y * Math.sin(a), my + x * Math.sin(a) + y * Math.cos(a)]; }
+      f.trail.push(this.toStage(f, ...at)); if (f.trail.length > 9) f.trail.shift(); const t = f.trail; if (t.length < 2) return; g.lineCap = 'round'; for (let i = 1; i < t.length; i++) { g.globalAlpha = .75 * i / t.length; g.strokeStyle = i > t.length - 3 ? '#fff' : f.tint; g.lineWidth = 6 + 30 * i / t.length; g.beginPath(); g.moveTo(...t[i - 1]); g.lineTo(...t[i]); g.stroke(); } g.globalAlpha = 1;
     }
     // Name and life above every head. The mark in the middle is where the first eye goes.
     label(g, f, dt, now) {
