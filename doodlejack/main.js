@@ -274,7 +274,7 @@
       m.append(el('span', { className: 'long' }, s.mask.split(/[^\p{L}\p{N}_]+/u).filter(Boolean).map(t => t.length).join(' ')));
       w.append(m);
     } else if (s.hid) w.append('Hidden word');
-    const sub = s.ph === 'draw' ? (mine ? s.run ? 'Get the computer to say it' : 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : s.du && s.ph !== 'reveal' ? DJ.TWISTS[s.du.tw].name : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
+    const sub = s.ph === 'draw' ? (mine ? s.run ? 'Get the computer to say it' : 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : s.du && s.ph !== 'reveal' ? DJ.TWISTS[s.du.tw].name : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : s.ph === 'vote' && fk.inIt ? 'Who was faking? Vote under the drawing' : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
     if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
     worth();
 
@@ -282,7 +282,7 @@
     c.className = [canDraw() && 'mine', s.ph === 'duel' && !handed && s.du.tw === 'blind' && 'ghost', s.ph === 'draw' && mine && ['flip', 'ghost', 'quake'].includes(pk) && pk].filter(Boolean).join(' ');
     if (fresh || old.turn !== s.turn || s.ph === 'reveal') cover(mine, art); else if (s.ph === 'judge') hangWall();
     deck(mine, art); pack(); if (fresh) $('chat').scrollTop = 1e6;
-    app.classList.toggle('drawing', canDraw()); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
+    app.classList.toggle('drawing', canDraw()); $('game').classList.toggle('crowded', s.ph === 'vote' && s.fk.order.length > 5); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
   }
 
   const LEVELS = ['', 'Easy', 'Medium, 1.5× points', 'Hard, 2× points'];

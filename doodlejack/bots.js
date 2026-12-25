@@ -98,7 +98,12 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const t = this.draw(id, [s], 1800, 900);
         this.at(t + 400, () => g.handle(id, { t: 'done', d: g.did, s: f.step }));
       }
-      if (g.phase === 'duel') for (const [i, b] of bots.entries()) this.at(g.span * (0.5 + Math.random() * 0.4), () => g.handle(b.id, { t: 'sheet', d: g.did, log: this.quick(g.duel.tw, i) }));
+      if (g.phase === 'duel') for (const [i, b] of bots.entries()) {
+        const give = () => { if (!g.duel.sheets[b.id]) g.handle(b.id, { t: 'sheet', d: g.did, log: this.quick(g.duel.tw, i) }); };
+        this.at(g.span * (0.5 + Math.random() * 0.4), give);
+        // Nobody should sit waiting for the computer: once every person is done, it finishes within seconds.
+        for (let t = 2000; t < g.span * 0.9; t += 1000) this.at(t, () => { if (Math.random() < 0.6 && g.active().every(p => p.bot || g.duel.sheets[p.id])) give(); });
+      }
       if (g.phase === 'judge') for (const b of bots) this.at(4000 + Math.random() * 8000, () => { // votes for the drawing that looks most like the word, give or take a mood
         const like = i => (DJ.look(g.duel.sheets[g.duel.order[i]].filter(o => o.k === 'b').map(o => o.p))?.get(g.word.word) || 0) + Math.random() * 0.7;
         const list = g.duel.order.map((id, i) => ({ id, i, like: like(i) })).filter(x => x.id !== b.id).sort((a, b) => b.like - a.like);
