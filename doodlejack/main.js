@@ -325,7 +325,7 @@
     const li = shown === 'game' && [...$('players').children].find(l => l.dataset.id === id); if (!li) return;
     const r = li.getBoundingClientRect(), side = getComputedStyle($('players')).display === 'grid'; if (r.right < 10 || r.left > innerWidth - 20) return;
     talkT.get(id)?.remove(); const b = el('div', { className: `bubble ${kind}${side ? ' side' : ''}` }, text); talkT.set(id, b);
-    if (side) { b.style.left = r.right + 8 + 'px'; b.style.top = r.top + r.height / 2 + 'px'; } else { b.style.left = Math.max(6, Math.min(innerWidth - 150, r.left + 4)) + 'px'; b.style.top = Math.max(r.bottom + 7, $('board').getBoundingClientRect().top + 6) + 'px'; }
+    if (side) { b.style.left = r.right + 8 + 'px'; b.style.top = r.top + r.height / 2 + 'px'; } else { b.style.left = Math.max(6, Math.min(innerWidth - 150, r.left + 4)) + 'px'; b.style.top = Math.max(r.bottom + 7, $('board').getBoundingClientRect().top + ($('flash').classList.contains('on') ? 18 + $('flash').offsetHeight : 6)) + 'px'; }
     $('bubbles').append(b); setTimeout(() => b.remove(), 2600);
   }
   // Tap a player: mute them, or ask for them to go.
