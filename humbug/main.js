@@ -345,6 +345,8 @@
     if (!view || shown !== 'game') return;
     const left = Math.max(0, endAt - performance.now()), s = Math.ceil(left / 1000), timed = ['write', 'vote'].includes(view.ph);
     $('rock').style.width = `${view.span ? left / view.span * 100 : 0}%`; $('rock').parentElement.style.visibility = $('clock').style.visibility = timed ? '' : 'hidden';
+    // Out of time with an answer already tapped: it counts, without the bet.
+    if (view.ph === 'vote' && left < 700 && picked != null && !view.vote && view.about !== me && !view.opts[picked]?.mine) { const i = picked; picked = null; toHost({ t: 'vote', i, sure: false }); }
     if (s !== lastSec) { lastSec = s; $('clock').textContent = s; const tense = timed && s <= 10 && s > 0 && !player(me)?.done; $('time').classList.toggle('tense', tense); if (tense) HB.sound.play(s <= 5 ? 'tick' : 'heart'); if (tense && s <= 5) HB.sound.play('heart'); }
     if (view.ph === 'reveal') { const n = stepNow(); if (n > step) {
       step = n; const end = n > view.rev.seq.length * 2, open = n % 2 === 1; HB.sound.play(open ? end ? 'truth' : 'slam' : 'drum'); if (open) HB.sound.play('crinkle'); if (open && !end) HB.sound.play('humbug');

@@ -169,6 +169,7 @@ body { transition: background-color .5s; } body.night { background: var(--plum);
 }
 @media (max-height: 700px) and (max-width: 600px) { #hint { font-size: 15px; line-height: 1.25; } .ask { font-size: 22px; } #todo { font-size: 32px; } #stage { gap: 11px; } }
 @media (max-height: 430px) { /* a phone held sideways */
+  #deck.choose { position: sticky; bottom: 0; background: var(--pink); padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); z-index: 2; } #deck.choose .big { padding: 6px 14px; min-height: 48px; } #game { gap: 8px; } #hint { display: none; }
   #todo { font-size: 32px; } #stage { gap: 10px; } .night #time, #stage.show #q { display: none; } #stage.show { min-height: calc(var(--vh) - 80px); }
   #spot { gap: 8px; } .stamp { font-size: 40px; } #spot .pic { width: 44px; height: 44px; } #spot .taunt { display: none; }
 }
