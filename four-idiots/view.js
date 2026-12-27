@@ -1,9 +1,9 @@
-// What you see on top of the 3D picture: rings, words, bubbles, names and the pointing finger, on a clear 2D
-// canvas that lies over it. This file also decides where the camera looks. The man and the places: man.js, stage.js.
+// One picture: where the camera looks, then the place with the man in it, then everything that lies on top: rings, words,
+// bubbles, names and the pointing finger. How things are drawn: pen.js. The man: man.js. The places: places.js.
 var FI = globalThis.FI || (globalThis.FI = {});
 {
   const { sin, cos, abs, min, max, hypot, PI, floor, random } = Math, TAU = PI * 2;
-  const INK = '#1b1842', PAPER = '#fffaf0', HOT = '#ee4433';
+  const { INK, PAPER } = FI, HOT = '#ee4433';
   FI.LIMBS = [{ name: 'red arm', c: '#ee4433' }, { name: 'yellow arm', c: '#ffb81c' }, { name: 'green leg', c: '#12a45c' }, { name: 'blue leg', c: '#3467ea' }];
   const MUMMY = ['Khana khaya?', 'Where are you?', 'Sharma ji’s son is a doctor!', 'When will you marry?', 'Wear a sweater!', 'Who are these friends?', 'Bring dhaniya!', 'You sound thin!'];
   const SHOUTS = ['My turn!', 'Wait!', 'Sorry!', 'Push!'];
@@ -16,30 +16,30 @@ var FI = globalThis.FI || (globalThis.FI = {});
   // to show beside a form, where only he matters.
   const SLIM = { climb: 370, dance: 345, bite: 452, puri: 432, lobby: 330, road: 425, chai: 400, alarm: 385, goal: 545, ball: 398, bus: 372, pot: 395 }, CLOSE = [330, 330];
 
-  FI.View = class {
-    constructor(cv, over) { this.cv = over; this.g = over.getContext('2d'); this.stage = new FI.Stage(cv); this.cam = null; this.bits = []; this.props = []; this.words = []; this.pet = 0; this.punch = 0; this.print = null; this.talk = null; this.says = []; this.shake = 0; this.time = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.resize(); }
-    resize() { const r = min(devicePixelRatio || 1, 2); this.r = r; this.W = innerWidth; this.H = innerHeight; this.cv.width = this.W * r; this.cv.height = this.H * r; this.stage.size(this.W, this.H); }
+  FI.View = class extends FI.Places {
+    constructor(cv) { super(); this.cv = cv; this.g = cv.getContext('2d', { alpha: false }); this.night = this.far = 0; this.cam = null; this.bits = []; this.words = []; this.pet = 0; this.punch = 0; this.talk = null; this.says = []; this.shake = 0; this.level = this.warm = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.resize(); }
+    resize() { const r = min(devicePixelRatio || 1, [2, 1.5, 1.15][this.level || 0]); this.r = r; this.W = innerWidth; this.H = innerHeight; this.cv.width = this.W * r; this.cv.height = this.H * r; }
+    // A phone that can't keep up gets a slightly softer picture: fewer dots to paint.
+    pace() {
+      const now = performance.now(), dt = now - (this.tick || now); this.tick = now; if (!dt || dt > 1000 || document.hidden || this.level > 1) return; this.slow = (this.slow || 0) + dt; this.seen = (this.seen || 0) + 1; if (this.slow < 2000) return;
+      const ms = this.slow / this.seen; this.slow = this.seen = 0; if (this.warm++ && ms > 24) { this.level = (this.level || 0) + 1; this.warm = 1; this.resize(); }
+    }
     // screen spot to world spot
     spot(x, y) { const c = this.cam || { x: 0, y: 0, s: 1, ox: 0, oy: 0 }; return [(x - c.ox) / c.s + c.x, (y - c.oy) / c.s + c.y]; }
     get scale() { return this.cam?.s || 1; }
 
-    // ---- small drawing helpers ----
-    path(pts, close) { const g = this.g; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); if (close) g.closePath(); }
-    shape(pts, fill, line, lw = 3) { const g = this.g; this.path(pts, true); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = lw; g.stroke(); } }
-    box(x, y, w, h, fill, line, r = 3, lw = 3) { const g = this.g; g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = lw; g.stroke(); } }
-    oval(x, y, a, b, fill, line, lw = 3, turn = 0) { const g = this.g; g.beginPath(); g.ellipse(x, y, a, b, turn, 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = lw; g.stroke(); } }
-    line(x1, y1, x2, y2, c, lw = 3) { const g = this.g; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.strokeStyle = c; g.lineWidth = lw; g.stroke(); }
-    text(t, x, y, size, fill, line, lw = 6, font = 'Modak') { const g = this.g; if (this.see) y = max(y, this.see.t + size + 10 / this.cam.s); g.font = `${size}px ${font}, sans-serif`; g.textAlign = 'center'; if (line) { g.strokeStyle = line; g.lineWidth = lw; g.strokeText(t, x, y); } g.fillStyle = fill; g.fillText(t, x, y); }
+    // Words that lie on top never leave the screen at the top.
+    text(t, x, y, size, fill, line, lw) { if (this.see) y = max(y, this.see.t + size + 10 / this.cam.s); this.sign(t, x, y, size, fill, line, lw); }
 
     // ---- one frame ----
     draw(w, prev, a, err, o, dt) {
-      const g = this.g, b = w.b.map((v, i) => i % 4 < 2 ? (prev ? prev[i] + (v - prev[i]) * a : v) + (err?.[i] || 0) : v), q = w.q; this.time += dt;
+      const g = this.g, b = w.b.map((v, i) => i % 4 < 2 ? (prev ? prev[i] + (v - prev[i]) * a : v) + (err?.[i] || 0) : v), q = w.q; this.pace(); this.time += dt; this.step = min(3, dt * 60);
       if (!w.limp) { const up = sin(this.time * 2.6) * 1.6; b[5] -= up; b[9] -= up * 1.7; } /* he breathes */ this.react(w, b, dt); this.b = b; this.w = w; this.o = o; this.aim(w, b, o.hole, dt);
       if (q?.k === 'quake') this.shake = max(this.shake, w.t < q.t + 80 ? 3 : 13); if (w.job === 'bus' && !w.limp) this.shake = max(this.shake, 1.2);
       const c = this.cam, j = this.shake > .3 && !this.calm ? this.shake : 0; this.shake *= Math.exp(-7 * dt); if (this.punch > .002) this.punch *= Math.exp(-5 * dt); else this.punch = 0;
       const k = 1 + (this.calm ? 0 : this.punch), s = c.s * k, x = b[0] + (c.x - b[0]) / k, y = b[1] + (c.y - b[1]) / k, ox = c.ox + (random() - .5) * j, oy = c.oy + (random() - .5) * j, l = x - ox / s, t = y - oy / s; this.see = { l, t, r: l + this.W / s, b: t + this.H / s, w: this.W / s, h: this.H / s };
-      if (this.pet > 0) { this.stage.petAt = this.pet; this.pet = 0; } this.stage.man.printed = this.print; this.things(w, b, dt); this.stage.draw(w, b, o, dt, this.time, this.see, x, y); this.stage.show();
-      g.setTransform(this.r, 0, 0, this.r, 0, 0); g.clearRect(0, 0, this.W, this.H); g.translate(ox, oy); g.scale(s, s); g.translate(-x, -y); g.lineJoin = g.lineCap = 'round';
+      g.setTransform(this.r, 0, 0, this.r, 0, 0); g.fillStyle = FI.PLACES[w.job][0]; g.fillRect(0, 0, this.W, this.H); g.translate(ox, oy); g.scale(s, s); g.translate(-x, -y); g.lineJoin = g.lineCap = 'round';
+      this[w.job === 'lobby' ? 'alarm' : w.job](w, b, () => this.body(w, b, o)); this.things(w, b, dt); this.dark(w, b, dt);
       this.job(w, b); this.face(w, b); this.pulling(w, b, o); this.extras(w, b); this.signpost(w); if (o.coach) this.coach(b, ...o.coach); this.labels(w, b, o); this.effects(dt, w);
     }
     // A job won: arms in the air. Lost: hands on his head. Only a picture, the game itself does not know.
@@ -56,20 +56,11 @@ var FI = globalThis.FI || (globalThis.FI = {});
       const f = 1 - Math.exp(-6 * dt); c.x += (to.x - c.x) * f; c.y += (to.y - c.y) * f; c.s = to.s; c.ox += (to.ox - c.ox) * f; c.oy += (to.oy - c.oy) * f;
     }
 
-    // ---- small 3D things that he carries or that fly about ----
-    things(w, b, dt) {
-      const S = this.stage, t = this.time, q = w.q, T = this.talk;
-      if (w.job === 'chai' && !w.limp) { const a = FI.tilt(w), x = (b[12] + b[16]) / 2, y = (b[13] + b[17]) / 2 - 2; S.prop('tray', 'tray', x, y, 36, a).scale.set(88, 3, 52); w.s.cups.forEach((c, i) => { if (c.on) S.prop('cup' + i, 'glass', x + cos(a) * c.x + sin(a) * 4, y + sin(a) * c.x - cos(a) * 4, 36 + (i % 2 ? 9 : -9), a + FI.clamp(c.v * .12, -.3, .3)); }); }
-      if (T && t - T.t < 2.6 && !w.limp) { const k = T.i % 2 ? 1 : -1; S.prop('phone', 'phone', b[8] + k * 35, b[9] + 2, 14, k * .2, 1.1).rotation.y = -k * 1.1; }
-      if (q?.k === 'call' && !w.limp) { const buzz = sin(t * 60) * .16; if (q.h < 0) S.prop('phone', 'phone', b[0] + q.s * 22, b[1] + 2, 40, buzz, 1.25); else S.prop('phone', 'phone', b[(q.h + 3) * 4] + (q.h % 2 ? 3 : -3), b[(q.h + 3) * 4 + 1] - 16, 46, buzz, 1.15); }
-      if (q?.k === 'chappal') { const k = FI.clamp((w.t - q.t) / (q.end - q.t), 0, 1), r = 1 - k; S.prop('slip', 'slipper', b[8] - r * 560, b[9] - r * 210 - sin(k * PI) * 60, 20 + r * 200, t * 17, 1.15, 1); }
-      const f = dt * 60; this.props = this.props.filter((p, n) => {
-        p.x += p.vx * f; p.y += p.vy * f; p.vy += .5 * f; p.a += p.va * f; const floor = FI.ground(w, p.x) - 4;
-        if (p.y > floor && p.vy > 0) { if (p.kind === 'glass') { this.burst(p.x, floor - 6, 7, ['#ffffff', '#dfe9f2'], 4, 4); this.puddles(p.x, floor); this.broke?.(); return false; } p.y = floor; p.vy *= -.45; p.vx *= .6; p.va *= .5; p.l -= .3; if (abs(p.vy) < 2) { p.vy = 0; p.va = 0; p.a *= .6; } }
-        p.l -= dt; if (p.l <= 0) return false; const o = S.prop('fly' + (n % 12) + p.kind, p.kind, p.x, p.y, 20 + n * 3, p.a, min(1, p.l * 5)); if (p.kind === 'tray') o.scale.set(88, 3, 52); if (p.kind === 'tennis') o.scale.multiplyScalar(13); return true;
-      });
+    // Power cut: you only see what is close to him.
+    dark(w, b, dt) {
+      const q = w.q, on = w.tw === 'dark' || q?.k === 'dark' && w.t > q.t + 20 && w.t < q.end - 20; this.night += ((on ? 1 : 0) - this.night) * min(1, dt * 7); if (this.night < .02) return;
+      const g = this.g, s = this.see, x = b[4], y = b[5] + 40, r = 330 + sin(this.time * 23) * 3, light = g.createRadialGradient(x, y, 60, x, y, r), c = a => `rgba(15,11,46,${a * this.night})`; light.addColorStop(0, c(0)); light.addColorStop(.45, c(.42)); light.addColorStop(1, c(.88)); g.fillStyle = light; g.fillRect(s.l - 30, s.t - 30, s.w + 60, s.h + 60);
     }
-    toss(kind, x, y, vx, vy) { this.props.push({ kind, x, y, vx, vy, a: 0, va: (vx || 1) * .035, l: 1.6 }); if (this.props.length > 12) this.props.shift(); }
     puddles(x, y) { this.bits.push({ puddle: 1, x, y: y + 5, l: 2.4 }); }
 
     // ---- what a job needs you to see ----

@@ -7,7 +7,7 @@
   };
   // Names go in as text, never as markup.
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e && k !== 'style' ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
-  let view; try { view = new FI.View(cv, $('over')); } catch (e) { $('note').textContent = 'This browser can’t show 3D graphics, which this game needs. Try another browser, or turn on hardware acceleration in its settings.'; for (const b of $('enter').querySelectorAll('button:not(.fb-open)')) b.disabled = true; throw e; }
+  const view = new FI.View(cv);
   const sound = FI.sound, touch = matchMedia('(pointer: coarse)').matches, LIMBS = FI.LIMBS;
 
   let info = null, me = null, code = null, solo = false, game = null, guest = null, port = null, conns = null, stopLoop = null, clock = 0, carry = 0, prev = null, seenEv = 0, joinTok = null, hopping = false, heard = 0;

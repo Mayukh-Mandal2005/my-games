@@ -24,7 +24,7 @@ Players send only where their finger pulls: `[held, x, y]` per limb, measured fr
 
 The body is seven moving points (hips, chest, head, two hands, two feet) joined by springs. Muscles are only so strong and every limb has weight, so a hard swing also moves the body. Elbows, knees, fingers and the belly that keeps wobbling are worked out only for drawing (`man.js`). Standing on one foot turns him into an upside-down pendulum: weight away from the foot tips him, a stretched arm pulls him back, and it gets harder the longer you wait. When he falls, the muscles let go, and the seven points fall as seven weights tied together, with joints that bend only so far.
 
-The picture is 3D (Three.js), but the game itself is flat: he moves in one slice, and the camera is set so that this slice covers the screen exactly, which is why a hand is always where your finger is. Everything in it is built from simple shapes and surfaces painted in code, so there are no models or photos to download. Each place is melted into a few objects, and only what is near him throws moving shadows. If a device can't keep up, the picture gets softer first and then loses its moving shadows. Rings, words and names are on a second, clear canvas on top.
+The picture is flat 2D on one canvas, printed like an old matchbox label: each place gets two or three tints of one ink, and only the man's four limbs are in full colour, so you can find yours. Everything is drawn in code, so there are no pictures to download. A hand is always where your finger is, because the game itself is flat too. If a phone can't keep up, the picture gets a little softer.
 
 Players first meet on the site's own room server, which works on any network, and move to a direct line when their browsers find one. `../shared/net.js` explains how.
 
@@ -39,12 +39,11 @@ The host's browser decides everything, so a technical host could cheat. That is 
 | `bots.js` | Computer players, one small brain per limb and job. |
 | `sync.js` | Hides network delay for guests. |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |
-| `kit.js` | Building blocks for the 3D picture: painted surfaces, simple shapes, bystanders. |
-| `man.js` | The man: turns the seven points into a body with bones, hands and a face. |
-| `stage.js` | The camera, the light and the eleven places. |
+| `pen.js` | The inks and the basic shapes everything is drawn with, and the bystanders. |
+| `man.js` | The man: turns the seven points into a body with elbows, knees and a face, and the things he carries. |
+| `places.js` | The eleven places. |
 | `view.js` | Where the camera looks (`FRAME`, and `SLIM` for upright screens), what he does with his arms after a job, and the rings, words and names on top. |
 | `sound.js` | Sounds and the wedding band, made in code. |
 | `main.js` | Menus, pulling limbs, the frame loop, the replays, and running the room as host. |
 | `config.js` | Settings: player limit. |
-| `../drowned-bells/three.min.js` | Three.js r149, shared with The Drowned Bells. |
 | `test.js` | Plays 40 whole days, checks the surprises and the traitor, and simulates bad connections: `node test.js` |
