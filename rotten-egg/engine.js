@@ -11,7 +11,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     // send(playerId, message) delivers to one player.
     constructor({ send, now = Date.now, rnd = Math.random, max = 12 }) {
       Object.assign(this, { send, now, rnd, max });
-      this.players = []; this.host = null; this.cfg = { lives: 0 }; this.nextId = 1; this.v = 1; this.dirty = false; this.sentAt = 0;
+      this.players = []; this.host = null; this.cfg = { lives: 0 }; this.firstOut = null; this.lines = 0; this.nextId = 1; this.v = 1; this.dirty = false; this.sentAt = 0;
       this.phase = 'lobby'; this.end = this.span = this.round = this.quiet = 0; this.k = null; this.seed = 0;
       this.scores = {}; this.splats = {}; this.thrown = {}; this.res = null; this.hist = []; this.bag = []; this.seen = new Set(); this.ready = new Set(); this.hatched = null; this.usedHatch = false; this.winner = null; this.full = 1;
     }
@@ -23,16 +23,17 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     around() { return this.players.filter(p => p.on || this.now() - p.offAt < AWAY); }
     alive() { return this.players.filter(p => p.alive); }
     running() { return !['lobby', 'over'].includes(this.phase); }
-    add({ name, av, bot = false, tok = null }) {
+    add({ name, av, bot = false, tok = null, matches = 0 }) {
       if (this.players.length >= this.max) this.players = this.players.filter(p => p.on);
       if (this.players.length >= this.max) return null;
       const taken = new Set(this.players.map(p => p.slot)); let slot = 0; while (taken.has(slot)) slot++;
       const p = {
-        id: 'p' + this.nextId++, name: this.cleanName(name), av: (Array.isArray(av) ? av : []).slice(0, 5).map(n => (n | 0) & 15), slot, bot, tok,
+        id: 'p' + this.nextId++, name: this.cleanName(name), av: this.cleanLook(av), slot, bot, tok, matches: Math.max(0, matches | 0),
         on: true, offAt: 0, wins: 0, lives: 0, pan: 0, alive: !this.running(), skill: .15 + this.rnd() * .7,
       };
       this.players.push(p); if (!this.host && !bot) this.host = p.id; this.change(); return p; // joining mid-game means starting in the pan
     }
+    cleanLook(av) { return (Array.isArray(av) ? av : []).slice(0, 5).map(n => (n | 0) & 15); }
     cleanName(name) {
       const base = String(name || '').replace(/[\p{C}]/gu, '').trim().slice(0, 12) || 'Egg'; let n = base, i = 2;
       while (this.players.some(p => p.name === n)) n = `${base} ${i++}`; return n;
@@ -44,6 +45,9 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     }
     back(id) { const p = this.get(id); if (p) { p.on = true; this.change(); } return p; }
 
+    // One line of talk over a player's head, until the next round.
+    say(p, text) { p.say = { text, n: ++this.lines }; this.change(); }
+
     // ---- telling people things ----
     change() { this.v++; this.dirty = true; }
     flush() {
@@ -54,7 +58,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     view(id) {
       return {
         v: this.v, ph: this.phase, me: id, host: this.host, cfg: this.cfg, left: Math.max(0, this.end - this.now()), span: this.span, round: this.round, full: this.full, k: this.k, seed: this.seed, grace: GRACE,
-        players: this.players.map(p => ({ id: p.id, name: p.name, av: p.av, slot: p.slot, bot: p.bot, on: p.on, wins: p.wins, lives: p.lives, pan: p.pan, alive: p.alive, done: p.id in this.scores, ready: this.ready.has(p.id) })),
+        players: this.players.map(p => ({ id: p.id, name: p.name, av: p.av, slot: p.slot, bot: p.bot, on: p.on, wins: p.wins, lives: p.lives, pan: p.pan, alive: p.alive, full: p.full, boss: p.boss, say: p.say, king: p.king, stink: p.stink, matches: p.matches, done: p.id in this.scores, ready: this.ready.has(p.id) })),
         splats: this.splats, thrown: this.thrown, res: this.phase === 'result' ? this.res : null, hatched: this.hatched, usedHatch: this.usedHatch, winner: this.winner, hist: this.hist,
       };
     }
@@ -75,14 +79,16 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     start() {
       this.players = this.players.filter(p => p.on); const n = this.players.length; if (n < 2) return;
       const lives = this.cfg.lives || (n === 2 ? 3 : n < 6 ? 2 : 1);
-      for (const p of this.players) Object.assign(p, { lives, pan: 0, alive: true });
-      Object.assign(this, { full: lives, round: 0, quiet: 0, hist: [], splats: {}, thrown: {}, usedHatch: n < 4, winner: null, hatched: null, big: n }); this.next();
+      for (const p of this.players) Object.assign(p, { lives: p.own || lives, full: p.own || lives, pan: 0, alive: true });
+      Object.assign(this, { full: lives, round: 0, quiet: 0, hist: [], splats: {}, thrown: {}, usedHatch: n < 4 || !!this.cfg.level, firstOut: null, winner: null, hatched: null, big: n }); this.next();
     }
     next() {
       if (this.around().length < 2) return this.lobby(); if (this.alive().length < 2) return this.finish();
-      if (!this.bag.length) { this.bag = Object.keys(EGG.GAMES); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
+      const open = EGG.unlocked(Math.max(0, ...this.players.map(p => p.matches || 0))); // whoever has opened a mini-game brings it along for everybody
+      if (!this.bag.length) { this.bag = [...open]; for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
       if (!this.round) for (const k of ['fox', 'drop', 'mash']) if (!this.seen.has(k) && this.bag.includes(k)) this.bag.push(...this.bag.splice(this.bag.indexOf(k), 1)); // a new room starts with the games that need no explaining
-      this.k = this.bag.pop(); this.round++; this.seed = Math.floor(this.rnd() * 1e9); this.scores = {}; this.hatched = null; this.res = null;
+      if (!this.round && this.seen.has('mash')) { const novel = open.filter(k => EGG.GAMES[k].after && !this.seen.has(k)); this.bag = [...this.bag.filter(k => !novel.includes(k)), ...novel]; } // just opened: play it now
+      this.k = this.bag.pop(); this.round++; this.seed = Math.floor(this.rnd() * 1e9); this.scores = {}; this.hatched = null; this.res = null; for (const p of this.players) p.say = null;
       this.phase = 'intro'; this.time(this.seen.has(this.k) ? T.again : T.first); this.seen.add(this.k); this.change();
     }
     play() { this.phase = 'play'; this.time(EGG.GAMES[this.k].secs * 1000 + GRACE); this.change(); }
@@ -97,6 +103,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       for (const p of this.active()) if (!p.alive && p.id in this.scores) p.pan += up.filter(q => s(q) > s(p)).length; // fried eggs score by beating survivors
       for (const p of hit) { p.lives--; if (p.lives < 1) { p.alive = false; p.pan = 0; } }
       const out = hit.filter(p => !p.alive).map(p => p.id), res = {}; for (const p of this.players) if (p.alive || hit.includes(p) || p.id in this.scores) res[p.id] = s(p);
+      if (out.length) this.firstOut ??= out[0];
       const win = hit.length ? up.find(p => s(p) === best).id : null;
       this.res = { v: res, hit: hit.map(p => p.id), out, win }; this.hist.push({ k: this.k, win: this.get(win)?.name || '', out: out.map(id => this.get(id).name) });
       this.splats = {}; this.thrown = {}; this.phase = 'result'; this.time(this.soloOut() || this.alive().length < 2 ? T.last : T.result); this.change();
@@ -110,7 +117,8 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       }
       this.next();
     }
-    finish() { const w = this.alive()[0]; if (w) { w.wins++; this.winner = w.id; } this.phase = 'over'; this.end = 0; this.change(); }
+    // The crown and the smell are worn until the next match is over.
+    finish() { const w = this.alive()[0]; if (w) { w.wins++; this.winner = w.id; } for (const p of this.players) { if (p.on && !p.bot) p.matches++; p.say = null; p.king = p === w; p.stink = p !== w && p.id === this.firstOut; } this.phase = 'over'; this.end = 0; this.change(); }
 
     settle() { // moves on when nobody is left to wait for
       if (this.running() && this.around().length < 2) return this.lobby();
@@ -137,6 +145,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
           const list = this.splats[q.id] ||= []; if (list.length > 1) break; list.push(p.name); this.thrown[id] = q.id; this.change(); break;
         }
         case 'ping': if (m.v !== this.v && !this.dirty) this.send(id, { t: 'v', s: this.view(id) }); this.send(id, { t: 'pong' }); break;
+        case 'look': if (Array.isArray(m.av)) { p.av = this.cleanLook(m.av); this.change(); } break; // new clothes
         case 'cfg': if (boss && !this.running() && [0, 1, 2, 3].includes(m.lives)) { this.cfg = { lives: m.lives }; this.change(); } break;
         case 'start': if (boss && !this.running()) this.start(); break;
         case 'ready': if (m.at !== this.phase + this.round || this.ready.has(id)) break; this.ready.add(id); this.change(); this.settle(); break; // a late press from the screen before does not count
