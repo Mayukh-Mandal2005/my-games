@@ -199,7 +199,8 @@
   }
   $('pens').append(...STEPS.map((q, i) => el('button', { type: 'button', onclick: () => { if (i && !used[0]) return; go(i); PK.sound.play('pop'); } }, el('i', { style: `background:${PK.INKS[q.c].hex}` }), el('span', {}, el('b', {}, PK.INKS[q.c].name), el('small', {}, PK.INKS[q.c].does)), el('u', {}, el('s', { style: `background:${PK.INKS[q.c].hex}` })))));
   // After the drawing: what it holds. The creature tries it out on the pad.
-  $('rack').append(...[1, 2, 3, 4, 5, 6, 0].map(w => { const c = el('canvas', { width: 96, height: 96 }), q = PK.WEAPONS[w]; PK.icon(c, 'hit' + w); return Object.assign(el('button', { type: 'button', onclick: () => { sketch.w = w; PK.sound.play('pop'); changed(); } }, c, el('b', {}, q.name), el('small', {}, q.does), el('small', {}, q.power)), { weapon: w }); }));
+  // The weapon buttons hold pictures, not canvases: browsers may wipe a canvas that was drawn only once.
+  $('rack').append(...[1, 2, 3, 4, 5, 6, 0].map(w => { const draw = el('canvas', { width: 96, height: 96 }), q = PK.WEAPONS[w]; PK.icon(draw, 'hit' + w); const c = el('img', { src: draw.toDataURL(), alt: '' }); return Object.assign(el('button', { type: 'button', onclick: () => { sketch.w = w; PK.sound.play('pop'); changed(); } }, c, el('b', {}, q.name), el('small', {}, q.does), el('small', {}, q.power)), { weapon: w }); }));
   function go(i) { step = i; rack = false; warn = ''; redo(); }
   function choose() { rack = true; warn = ''; if (!PK.WEAPONS[sketch.w]) sketch.w = 1; changed(); }
   $('back').onclick = () => { PK.sound.play('pop'); go(again() ? 0 : 2); };

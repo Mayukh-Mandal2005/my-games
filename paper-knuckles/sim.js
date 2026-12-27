@@ -19,7 +19,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     { key: 'gun', name: 'Ink gun', does: 'Hits from far away', power: 'Big shot', about: 'One huge blot of ink', len: 105, hit: .6, slow: .72, knock: .4, life: 1, wait: 6 },
     { key: 'knife', name: 'Knife', does: 'Very fast', power: 'Dash', about: 'Rushes straight through people', len: 125, hit: .56, slow: .64, knock: .7, life: 1, wait: 5.5 },
     { key: 'pan', name: 'Frying pan', does: 'Sends them flying', power: 'Ground slam', about: 'Shakes the floor, so jump', len: 130, hit: 1.3, slow: 1.15, knock: 1.9, life: 1, wait: 6 },
-    { key: 'bow', name: 'Bow', does: 'Arrows from afar', power: 'Arrow rain', about: 'Arrows fall from above', len: 90, hit: .55, slow: .95, knock: .5, life: 1, wait: 9 },
+    { key: 'bow', name: 'Bow', does: 'Lobs three arrows and hops back', power: 'Arrow rain', about: 'Arrows fall from above', len: 90, hit: .55, slow: 1.6, knock: .5, life: 1, wait: 10 },
     { key: 'sword', name: 'Glow sword', does: 'Longest reach', power: 'Light wave', about: 'Goes through everyone', len: 195, hit: .66, slow: 1.05, knock: .8, life: 1, wait: 6 },
   ];
   const HANDS = 0, HAMMER = 1, GUN = 2, KNIFE = 3, PAN = 4, BOW = 5, SWORD = 6, AMMO = 6, shoots = w => w === GUN || w === BOW;
@@ -231,7 +231,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       const busy = this.busy(f); let want = f.dir * f.speed, g = f.go; if (g && t > g.until || g?.foe && !g.foe.alive) g = f.go = null;
       if (g?.foe) {
         const e = g.foe, dx = e.x - f.x, d = Math.abs(dx), gap = d - e.hw * .7, high = e.y - f.y; if (!busy) f.face = dx < 0 ? -1 : 1;
-        if (shoots(f.wn) ? gap < 620 && Math.abs(high) < Math.max(150, d * .5) : gap < f.reach * .92 && Math.abs(high) < (f.foot + e.foot) * .75 + 20) { if (!busy && t > f.ready) { this.begin(f, 'hit', e); f.go = null; } }
+        if (shoots(f.wn) ? gap < 620 && Math.abs(high) < (f.wn === BOW ? 420 : Math.max(150, d * .5)) : gap < f.reach * .92 && Math.abs(high) < (f.foot + e.foot) * .75 + 20) { if (!busy && t > f.ready) { this.begin(f, 'hit', e); f.go = null; } }
         else if (!busy) { want = Math.sign(dx) * f.speed; if (!f.air && high < -110 && d < 420 && t > f.leapt + .5) this.jump(f, ...PK.aim(dx, high, f.leap, this.g)); if (!f.air && high > 110 && f.on?.k !== 'floor') f.thru = t + .25; }
         if (gap < f.reach * .7) want = 0;
       } else if (g) {
@@ -294,9 +294,16 @@ var PK = globalThis.PK || (globalThis.PK = {});
       else if (a === SPIN && p > .12 && p < .88) { for (const g of live) if (g !== f && g.alive && !f.struck.has(g) && Math.abs(g.x - f.x) - g.hw * .7 < f.reach * 1.1 && Math.abs(g.y - f.y) < (f.foot + g.foot) * .75) this.land(f, g, g.x - Math.sign(g.x - f.x) * g.hw * .6, g.y, f.base * .95, 1.5, 1); }
       else if (a === SHOOT && p > .32 && !f.done) {
         f.done = true; this.lay(f); const m = f.tool[3], g = f.at?.alive ? f.at : null, tilt = g ? Math.max(-.6, Math.min(.6, Math.atan2(g.y - m.y, Math.max(60, Math.abs(g.x - m.x))))) : 0, v = f.special ? 1000 : 1350;
-        const bow = f.wn === BOW; this.shots.push({ id: ++this.ballId, x: m.x, y: m.y, vx: Math.cos(tilt) * v * f.face, vy: Math.sin(tilt) * v, r: f.special ? 30 : 12, by: f, style: bow ? f.face > 0 ? 2 : 5 : f.special ? 1 : 0, dmg: f.base * (f.special ? 1.05 : f.arm.hit), knock: f.special ? 1.5 : .32, until: this.t + .8 }); f.vx -= f.face * (f.special ? 330 : bow ? 0 : 50); this.events.push(['q', f.i, Math.round(m.x), Math.round(m.y), f.special ? 1 : bow ? 2 : 0]);
+        if (f.wn === BOW && !f.special) return this.volley(f, m, g);
+        this.shots.push({ id: ++this.ballId, x: m.x, y: m.y, vx: Math.cos(tilt) * v * f.face, vy: Math.sin(tilt) * v, r: f.special ? 30 : 12, by: f, style: f.special ? 1 : 0, dmg: f.base * (f.special ? 1.05 : f.arm.hit), knock: f.special ? 1.5 : .32, until: this.t + .8 }); f.vx -= f.face * (f.special ? 330 : 50); this.events.push(['q', f.i, Math.round(m.x), Math.round(m.y), f.special ? 1 : 0]);
       } else if (a === CAST && p > .5 && !f.done) { f.done = true; const g = f.at?.alive ? f.at : null;
         if (f.wn === PAN) this.slam(f, live); else if (f.wn === BOW) this.rain(f, g); else this.bolts.push({ id: ++this.ballId, x: Math.max(40, Math.min(W - 40, g ? g.x + g.vx * .15 : f.x + f.face * 260)), from: this.t, at: this.t + .55, by: f }); }
+    }
+    // The bow is not a gun: three arrows lobbed in an arc, so they drop on people from above, and a hop back.
+    volley(f, m, g) {
+      const tx = g ? g.x : f.x + f.face * 420, ty = g ? g.y : f.y, fall = this.g * .9, T = Math.max(.42, Math.min(.75, Math.abs(tx - m.x) / 750));
+      for (const off of [-85, 0, 85]) this.shots.push({ id: ++this.ballId, x: m.x, y: m.y, vx: (tx + off - m.x) / T, vy: (ty - m.y) / T - fall * T / 2, ay: fall, r: 13, by: f, style: 2, dmg: f.base * .14, knock: .5, until: this.t + 1.4 });
+      this.events.push(['q', f.i, Math.round(m.x), Math.round(m.y), 2]); if (!f.air) { this.jump(f, -f.face * 330, -520); }
     }
     slam(f, live) { // the floor jumps: anybody standing near, at the same height, is thrown
       const y = f.y + f.foot; this.events.push(['w', Math.round(f.x), Math.round(y)]);
@@ -327,7 +334,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     }
     fly(live) { // ink, arrows and waves of light
       this.shots = this.shots.filter(q => q.until > this.t && q.x > -20 && q.x < W + 20 && q.y < FLOOR);
-      for (const q of this.shots) { q.x += q.vx * DT; q.y += q.vy * DT; for (const g of live) { if (g === q.by || !g.alive || q.hit?.has(g) || Math.abs(g.x - q.x) > g.reach + 60 || Math.abs(g.y - q.y) > g.foot * 1.6 + 40) continue; this.lay(g); if (!g.b.some(b => b.on && Math.hypot(b.x - q.x, b.y - q.y) < b.r + q.r + 5)) continue; if (q.hit) q.hit.add(g); else q.until = 0; this.land(q.by, g, q.x, q.y, q.dmg, q.knock, q.hit ? 1 : 4); if (!q.hit) break; } }
+      for (const q of this.shots) { if (q.ay) q.vy += q.ay * DT; q.x += q.vx * DT; q.y += q.vy * DT; for (const g of live) { if (g === q.by || !g.alive || q.hit?.has(g) || Math.abs(g.x - q.x) > g.reach + 60 || Math.abs(g.y - q.y) > g.foot * 1.6 + 40) continue; this.lay(g); if (!g.b.some(b => b.on && Math.hypot(b.x - q.x, b.y - q.y) < b.r + q.r + 5)) continue; if (q.hit) q.hit.add(g); else q.until = 0; this.land(q.by, g, q.x, q.y, q.dmg, q.knock, q.hit ? 1 : 4); if (!q.hit) break; } }
     }
     storm(live) { // lightning: a mark on the ground first, so that there is time to run
       for (const q of this.bolts) if (this.t >= q.at) { this.events.push(['z', Math.round(q.x)]); for (const g of live) if (g !== q.by && g.alive && Math.abs(g.x - q.x) < 62 + g.hw * .6) this.land(q.by, g, g.x, g.y - g.foot * .3, q.by.base * 1.35, .55, 5); }
@@ -373,7 +380,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     snap(full) {
       const cheer = this.won && this.t > this.won, s = { T: Math.round(this.clock * 1000), f: this.left().map(f => { const act = cheer ? CHEER : f.act; return [f.i, Math.round(f.x), Math.round(f.y), Math.round(f.a * 100), f.face, Math.max(1, Math.round(f.hp / f.life * 100)), Math.round(Math.abs(f.vx) / 10), Math.round(f.ph * 100), f.air ? 1 : 0, act, !cheer && this.busy(f) ? Math.round((this.t - f.actAt) / f.dur * 100) : 0, Math.max(0, Math.min(100, Math.round(100 - (f.full - this.t) / f.arm.wait * 100)))]; }) };
       if (this.balls.length) s.b = this.balls.map(q => [q.id, Math.round(q.x), Math.round(q.y)]);
-      if (this.shots.length) s.p = this.shots.map(q => [q.id, Math.round(q.x), Math.round(q.y), q.style, q.by.i]);
+      if (this.shots.length) s.p = this.shots.map(q => [q.id, Math.round(q.x), Math.round(q.y), q.style, q.by.i, Math.round(Math.atan2(q.vy, q.vx) * 100)]);
       if (this.bolts.length) s.z = this.bolts.map(q => [Math.round(q.x), Math.round((this.t - q.from) / (q.at - q.from) * 100)]);
       if (this.wall > -80) s.w = Math.round(this.wall);
       if (full) s.m = this.f.map(f => f.alive ? PK.pack(f.b.map(b => b.on)) : '');
