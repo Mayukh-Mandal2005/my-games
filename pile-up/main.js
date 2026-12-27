@@ -77,7 +77,7 @@ var PU = globalThis.PU || (globalThis.PU = {});
   function start() { if (!tower) return; show('game'); spawn(); if (coarse.matches) $('keys').hidden = true; if (!read('pu-seen')) say(crowd > 1 || deaths ? 'Climb. Everything black kills you.' : 'Climb. Everything black kills you, and the first bodies have to be yours.', 5); }
   $('enter').onsubmit = e => {
     e.preventDefault(); if (!tower) return;
-    name = $('name').value.trim() || 'Nobody'; write('pu-name', name === 'Nobody' ? '' : name); net.me(name, look); $('name').blur(); sound.unlock(); start();
+    write('pu-name', $('name').value.trim()); name = NAME($('name').value); net.me(name, look); $('name').blur(); sound.unlock(); start();
   };
   $('leave').onclick = () => { me = null; show('home'); news(); };
   $('again').onclick = () => { show('game'); spawn(); };

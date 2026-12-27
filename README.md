@@ -43,6 +43,14 @@ Cloudflare takes about a minute to bring an update everywhere, and for that minu
 - **Two friends with different versions in one room:** a guest with the old page is refreshed once, back into the same seat. If the host has the old page, the guest sees a short note about it.
 - **Big files** (`*.min.js`, fonts, `doodlejack/eye.bin`) stay outside the page. If you ever change one, give it a new name.
 
+## Names, and the owner's dashboard
+
+`/owner/` shows who plays what: totals, charts, player names, busy hours and feedback. It opens with the secret `OWNER_KEY` set in Cloudflare. `/owner/#sample` shows the same page with made-up numbers and needs no key.
+
+- `shared/nickname.js` gives every player a name. `NAME($('name').value)` is what they typed, or a funny one such as "Soggy Samosa", which stays the same in that browser.
+- `shared/count.js` sends the counts, and who played what. A new game needs both files: `nickname.js` before its other scripts, `count.js` after them. It also needs `data-screen` on the page, with `home` and `lobby` for the screens where nobody plays yet.
+- `server/stats.js` keeps it all. Names are deleted after 90 days. `privacy.html` promises this to visitors, so change the two together.
+
 ## Installing, and playing without internet
 
 `site.webmanifest` makes the site an app that people can install. The Install button on the main page asks the browser to do it, or shows iPhone and iPad owners where to find it.
