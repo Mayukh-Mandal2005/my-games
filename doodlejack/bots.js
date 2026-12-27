@@ -51,10 +51,68 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     return out;
   };
 
+  // The outlines of a picture, without the wide strokes that only colour it in.
+  const outlines = way => { const all = way.filter(s => s.k === 'l'), ink = all.filter(s => s.c === 0 && s.w < 24); return ink.length ? ink : all; };
+  // Would paint poured at x, y stay inside the lines? Looks at the canvas as small squares.
+  const holds = (ops, x, y) => {
+    const C = 4, W = DJ.W / C, H = DJ.H / C, map = new Uint8Array(W * H), at = (x, y) => Math.floor(y / C) * W + Math.floor(x / C);
+    const pour = (i, to) => {
+      const from = map[i]; if (from === to) return true;
+      const todo = [i]; let open = false; map[i] = to;
+      while (todo.length) {
+        const j = todo.pop(), x = j % W, y = (j - x) / W; if (!x || !y || x === W - 1 || y === H - 1) open = true;
+        for (const [n, ok] of [[j - 1, x > 0], [j + 1, x < W - 1], [j - W, y > 0], [j + W, y < H - 1]]) if (ok && map[n] === from) { map[n] = to; todo.push(n); }
+      }
+      return !open;
+    };
+    for (const { k, c, w, p } of ops) {
+      if (k === 'f') { pour(at(p[0], p[1]), c + 1); continue; }
+      const far = Math.max(0, w / 2 - 1), r = Math.ceil(far / C);
+      for (let i = p.length > 2 ? 2 : 0; i < p.length; i += 2) {
+        const a = Math.max(0, i - 2), n = Math.ceil(Math.hypot(p[i] - p[a], p[i + 1] - p[a + 1]) / C) || 1;
+        for (let j = 0; j <= n; j++) {
+          const px = p[a] + (p[i] - p[a]) * j / n, py = p[a + 1] + (p[i + 1] - p[a + 1]) * j / n, gx = Math.floor(px / C), gy = Math.floor(py / C);
+          for (let v = gy - r; v <= gy + r; v++) for (let u = gx - r; u <= gx + r; u++) if (u >= 0 && v >= 0 && u < W && v < H && (u === gx && v === gy || Math.hypot((u + .5) * C - px, (v + .5) * C - py) <= far)) map[v * W + u] = c + 1;
+        }
+      }
+    }
+    const i = at(x, y); return i >= 0 && i < map.length && pour(i, 255);
+  };
+  DJ.holds = holds;
+
+  // The eye knows a few hundred things as people sketch them. Pictures the players could draw themselves they also
+  // know from memory: the lines, fitted into a small square and blurred, are compared with every picture there is.
+  const N = 22, small = lines => {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of lines) p.forEach((v, i) => { if (i % 2) { y0 = Math.min(y0, v); y1 = Math.max(y1, v); } else { x0 = Math.min(x0, v); x1 = Math.max(x1, v); } });
+    const k = (N - 3) / Math.max(x1 - x0, y1 - y0, 1), ox = N / 2 - (x0 + x1) / 2 * k, oy = N / 2 - (y0 + y1) / 2 * k, map = new Float32Array(N * N), out = new Float32Array(N * N);
+    for (const p of lines) for (let i = 2; i < p.length; i += 2) {
+      const n = Math.ceil(Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]) * k * 2) || 1;
+      for (let j = 0; j <= n; j++) map[Math.floor((p[i - 1] + (p[i + 1] - p[i - 1]) * j / n) * k + oy) * N + Math.floor((p[i - 2] + (p[i] - p[i - 2]) * j / n) * k + ox)] = 1;
+    }
+    let sum = 0, len = 0;
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; sum += out[i] = map[i] * 2 + map[i - 1] + map[i + 1] + map[i - N] + map[i + N]; }
+    for (let i = 0; i < out.length; i++) { out[i] -= sum / out.length; len += out[i] ** 2; }
+    return out.map(v => v / Math.sqrt(len || 1));
+  };
+  let album = null;
+  DJ.recall = lines => {
+    album ??= Object.keys(DJ.ART).flatMap(word => DJ.ways(word).map(way => ({ word, map: small(outlines(way).map(s => s.p)) })));
+    const found = new Map(); if (!lines.length) return found;
+    const me = small(lines);
+    for (const { word, map } of album) {
+      let a = 0, b = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = map[y * N + x]; a += v * me[y * N + x]; b += v * me[y * N + N - 1 - x]; }
+      const p = Math.min(0.7, (Math.max(a, b) - 0.62) * 2.4); if (p > (found.get(word) || 0)) found.set(word, p);
+    }
+    return found;
+  };
+
   DJ.Bots = class {
     constructor(game) { this.g = game; this.key = ''; this.plan = []; game.onheard = (text, p) => this.hear(text, p); game.onchat = (text, p) => this.chat(text, p); this.drew = new Map(); this.spoke = new Map(); }
     at(ms, fn) { this.plan.push({ t: this.g.now() + ms, fn }); }
-    op(id, o) { this.g.handle(id, { t: 'op', d: this.g.did, n: this.g.log.length, o: this.g.phase === 'draw' && this.g.prank ? this.jolt(o) : o }); }
+    op(id, o) {
+      if (o.k === 'f' && !holds(this.seenNow(), ...o.p)) return; // paint that would run out over the whole canvas
+      this.g.handle(id, { t: 'op', d: this.g.did, n: this.g.log.length, o: this.g.phase === 'draw' && this.g.prank ? this.jolt(o) : o });
+    }
 
     // Draws a list of strokes over roughly `ms`, starting after `wait`.
     draw(id, strokes, ms, wait = 0) {
@@ -94,8 +152,8 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         if (artist.bot) this.compose(artist.id);
       }
       if (g.phase === 'stroke' && g.get(g.turn)?.bot) {
-        const f = g.fake, id = g.turn, art = f.art ??= (DJ.art(g.word.word) || []).filter(s => s.k === 'l');
-        const s = id === f.id || f.step >= art.length ? this.bluff() : art[f.step];
+        const f = g.fake, id = g.turn, art = f.art ??= this.parts(DJ.art(g.word.word) || []);
+        const s = id === f.id || !art.length ? this.bluff() : art.shift();
         const t = this.draw(id, [s], 1800, 900);
         this.at(t + 400, () => g.handle(id, { t: 'done', d: g.did, s: f.step }));
       }
@@ -106,7 +164,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         for (let t = 2000; t < g.span * 0.9; t += 1000) this.at(t, () => { if (Math.random() < 0.6 && g.active().every(p => p.bot || g.duel.sheets[p.id])) give(); });
       }
       if (g.phase === 'judge') for (const b of bots) this.at(4000 + Math.random() * 8000, () => { // votes for the drawing that looks most like the word, give or take a mood
-        const like = i => (DJ.look(g.duel.sheets[g.duel.order[i]].filter(o => o.k === 'b').map(o => o.p))?.get(g.word.word) || 0) + Math.random() * 0.7;
+        const like = i => (DJ.look(g.duel.sheets[g.duel.order[i]].filter(o => o.k === 'b' && o.c === 0).map(o => o.p))?.get(g.word.word) || 0) + Math.random() * 0.7;
         const list = g.duel.order.map((id, i) => ({ id, i, like: like(i) })).filter(x => x.id !== b.id).sort((a, b) => b.like - a.like);
         if (list.length) g.handle(b.id, { t: 'fav', i: list[0].i });
       });
@@ -124,26 +182,49 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       }
       if (g.phase === 'reveal') for (const b of bots) if (Math.random() < 0.6) this.at(1000 + Math.random() * 3000, () => g.handle(b.id, { t: 'react', k: any(['love', 'lol']) }));
     }
+    // The outlines of a picture as single lines for several people to take turns with. Long ones are shared out.
+    parts(way) {
+      const long = s => s.p.reduce((n, v, i) => i < 2 ? n : n + Math.abs(v - s.p[i - 2]), 0), out = outlines(this.vary(way, '')).filter(s => long(s) > 60);
+      while (out.length && out.length < 10) {
+        const i = out.reduce((b, s, i) => long(s) > long(out[b]) ? i : b, 0), s = out[i]; if (long(s) < 400) break;
+        const p = s.p.length > 6 ? s.p : [...s.p.slice(0, 2), (s.p[0] + s.p.at(-2)) / 2, (s.p[1] + s.p.at(-1)) / 2, ...s.p.slice(-2)], half = Math.floor(p.length / 4) * 2;
+        out.splice(i, 1, { ...s, p: p.slice(0, half + 2) }, { ...s, p: p.slice(half) });
+      }
+      return out;
+    }
+    // Players who know the same picture each draw it in their own hand: one wide with a thick pen, one narrow in a single colour.
+    style(way, n) {
+      if (!n) return way;
+      const wide = n % 2, [kx, ky] = wide ? [1.12, 0.78] : [0.74, 1], fit = s => ({ ...s, p: s.p.map((v, i) => i % 2 ? DJ.H / 2 + (v - DJ.H / 2) * ky : DJ.W / 2 + (v - DJ.W / 2) * kx) });
+      if (wide) return way.map(s => fit(s.k === 'l' && s.c === 0 && s.w < 24 ? { ...s, w: 26 } : s));
+      const c = way.find(s => s.k === 'f' && ![0, 1, 2].includes(s.c))?.c ?? any([3, 6, 8]);
+      return outlines(way).map(s => fit({ ...s, c, w: 12 }));
+    }
     // A drawing for the draw-off, with the trouble that the catch gives a person.
     quick(tw, i) {
-      const ways = DJ.ways(this.g.word.word); let art = (ways[i % ways.length] || [this.bluff()]).filter(s => s.k === 'l');
+      const ways = DJ.ways(this.g.word.word); let art = ways.length ? this.style(ways[i % ways.length], Math.floor(i / ways.length)) : [this.bluff()];
       const far = s => s.p.reduce((n, v, i) => i < 2 ? n : n + Math.abs(v - s.p[i - 2]), 0);
-      if (tw === 'line') art = [...art].sort((a, b) => far(b) - far(a)).slice(0, 1);
+      if (tw === 'line') art = [...outlines(art)].sort((a, b) => far(b) - far(a)).slice(0, 1);
+      if (tw === 'blind') art = outlines(art);
       if (tw === 'fast') art = art.slice(0, Math.ceil(art.length * 0.7));
-      return this.vary(art).map(s => {
+      const seen = [], out = [], turn = p => tw === 'flip' ? p.map((v, i) => (i % 2 ? DJ.H : DJ.W) - v) : p;
+      for (const s of this.vary(art, this.g.word.word)) {
+        if (s.k === 'f') { if (holds(seen, ...s.p)) { seen.push(s); out.push({ ...s, p: turn(s.p) }); } continue; }
         const dx = tw === 'blind' ? Math.random() * 260 - 130 : 0, dy = tw === 'blind' ? Math.random() * 200 - 100 : 0;
-        const p = thick(s, tw === 'fast' || tw === 'blind' ? 18 : 10).map((v, i) => { const q = v + (i % 2 ? dy : dx); return tw === 'flip' ? (i % 2 ? DJ.H : DJ.W) - q : q; });
-        return { k: 'b', c: s.c, w: s.w, p: p.slice(0, 400) };
-      });
+        const p = thick(s, tw === 'fast' || tw === 'blind' ? 18 : 8).map((v, i) => v + (i % 2 ? dy : dx)), pen = { k: 'b', c: s.c, w: tw === 'fat' ? 90 : s.w };
+        seen.push({ ...pen, p }); out.push({ ...pen, p: turn(p.slice(0, 400)) });
+        for (let j = 400; j < p.length; j += 400) out.push({ k: 'a', p: turn(p.slice(j, j + 400)) });
+      }
+      return out;
     }
     // ---- drawing, the way a person does it ----
     // It draws, waits for guesses, and when nobody gets it, points out what matters, adds colour, or draws the word another way.
     compose(id) {
       const g = this.g, word = g.word.word, ways = DJ.ways(word); if (!ways.length) return;
       // Clear drawings with something in them come first. A bare one of two lines is kept for later.
-      const lines = way => way.filter(s => s.k === 'l').map(s => s.p);
+      const lines = way => outlines(way).map(s => s.p);
       this.art = { id, did: g.did, word, hue: DJ.hue(word), said: new Set(), wrong: '', tries: 0, rest: Infinity, queue: [], prank: null,
-        ways: ways.map((plan, i) => { const way = this.vary(plan, word), eye = DJ.look(lines(way)); return { way, eye, i, good: (eye?.get(word) ?? 0.8) + Math.min(5, way.length) * 0.1 + Math.random() * 0.8 - (this.drew.get(word) === i ? 0.7 : 0) }; }) };
+        ways: ways.map((plan, i) => { const way = this.vary(plan, word), eye = DJ.look(lines(way)); return { plan, way, eye, i, good: (eye?.get(word) ?? 0.8) + Math.min(5, way.length) * 0.1 + Math.random() * 0.8 - (this.drew.get(word) === i ? 0.7 : 0) }; }) };
       this.begin();
     }
     say(kind, text = any(ARTIST[kind].filter(t => !this.art.said.has(t)))) { if (text) { this.art.said.add(text); this.g.say(null, { k: 'say', by: this.art.id, text }); } }
@@ -156,12 +237,13 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const old = a.now; if (!a.queue.length) a.queue = a.ways.filter(w => w !== old || a.ways.length === 1);
         // If people keep seeing something else in it, the next drawing is the one that looks least like that.
         const wrong = this.known(), score = w => w.good - wrong.reduce((s, x) => s + (w.eye?.get(x) || 0), 0);
-        a.now = a.queue.reduce((x, y) => score(y) > score(x) ? y : x); a.queue = a.queue.filter(w => w !== a.now); this.drew.set(a.word, a.now.i);
+        a.now = a.queue.reduce((x, y) => score(y) > score(x) ? y : x); a.queue = a.queue.filter(w => w !== a.now); if (a.now === old) a.now.way = this.vary(a.now.plan, a.word); // the only way it knows, but not a copy
+        this.drew.set(a.word, a.now.i);
       }
       a.ruined = a.touched = false; let way = a.now.way;
       const plain = way.every(s => s.k === 'l' && s.c === 0), key = again && plain && a.hue ? this.telling() : -1;
       if (key >= 0 && !a.hue.all) way = way.map((s, i) => i === key ? { ...s, c: a.hue.c, w: 22 } : s);
-      const ms = Math.max(9000, Math.min(22000, 5000 + 1800 * way.length)) * g.span / 80000 * (again ? 0.6 : 1);
+      const ms = Math.max(11000, Math.min(30000, 6000 + 1300 * way.length)) * g.span / 80000 * (again ? 0.6 : 1);
       if (again) this.op(a.id, { k: 'x' });
       const slip = !again && way.length > 2 && left > 20000 && Math.random() < 0.3 ? 1 + Math.floor(Math.random() * (way.length - 1)) : -1;
       this.settle(this.sketch(a.id, way, Math.min(ms, left - 4000), slip), again ? null : 'done');
@@ -226,7 +308,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
 
     // Which line gives the word away? The one without which the drawing looks least like it, and most like the wrong guesses.
     telling() {
-      const { now: { way, eye }, word } = this.art, all = way.filter(s => s.k === 'l'), p = eye?.get(word); if (!p || all.length < 2) return -1;
+      const { now: { way, eye }, word } = this.art, all = outlines(way), p = eye?.get(word); if (!p || all.length < 2) return -1;
       let best = 0.45, key = -1; const wrong = this.known(), part = this.art.hue && !this.art.hue.all;
       const far = s => s.p.reduce((n, v, i) => i < 2 ? n : n + Math.abs(v - s.p[i - 2]), 0), total = all.reduce((n, s) => n + far(s), 0);
       all.forEach((s, i) => {
@@ -293,7 +375,11 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     // The drawing as plain lines, seen through the eye. Looked at again only when it has changed.
     look() {
       const n = this.g.log.length;
-      if (this.seen?.n !== n || this.seen.did !== this.g.did) this.seen = { n, did: this.g.did, eye: DJ.look(this.seenNow().filter(o => o.k === 'b').map(o => o.p)) };
+      if (this.seen?.n !== n || this.seen.did !== this.g.did) {
+        const pens = this.seenNow().filter(o => o.k === 'b'), ink = pens.filter(o => o.c === 0 && o.w < 24), eye = DJ.look(pens.map(o => o.p));
+        if (eye) for (const [word, p] of DJ.recall((ink.length ? ink : pens).map(o => o.p))) eye.set(word, Math.max(p, eye.get(word) || 0));
+        this.seen = { n, did: this.g.did, eye };
+      }
       return this.seen.eye;
     }
     // Called with everything anyone says, so wrong words are never tried twice.
@@ -366,7 +452,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const t = any(TALK[kind].filter(t => !this.talked.has(t))); if (t) { this.talked.add(t); g.handle(b.id, { t: 'say', text: t }); }
       };
       // Nobody thinks of every word. Things they have often seen drawn come to mind easily, clever phrases less so.
-      const mind = new Set(g.words().filter(w => Math.random() < (Object.hasOwn(DJ.sketches, w.word) ? 0.88 : [0, 0.6, 0.45, 0.3][w.lv])).map(w => w.word));
+      const mind = new Set(g.words().filter(w => Math.random() < (DJ.canDraw(w.word) ? 0.88 : [0, 0.6, 0.45, 0.3][w.lv])).map(w => w.word));
       let mask = g.mask;
       const think = () => {
         if (b.got) return;

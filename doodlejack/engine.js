@@ -253,9 +253,11 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
           // Alone with computer players, you see one of them draw before it is your turn.
           const people = this.active().filter(p => !p.bot), bot = this.active().find(p => p.bot);
           if (people.length === 1 && bot) this.queue = [bot.id, people[0].id, ...this.queue.filter(id => id !== bot.id && id !== people[0].id)];
+          // One person against the computer gets one of the two extra turns in each round, so a game stays short.
+          const mix = people.length === 1 && bot && this.cfg.duel && this.cfg.faker && this.cfg.rounds > 1, odd = this.round % 2 === 1;
           // The draw-off comes at a different moment each round, but never first.
-          if (this.cfg.duel) this.queue.splice(2 + Math.floor(this.rnd() * (this.queue.length - 1)), 0, 'duel');
-          if (this.cfg.faker) this.queue.push('faker');
+          if (this.cfg.duel && (!mix || odd)) this.queue.splice(2 + Math.floor(this.rnd() * (this.queue.length - 1)), 0, 'duel');
+          if (this.cfg.faker && (!mix || !odd)) this.queue.push('faker');
           this.turns = this.queue.length; // so everyone can see how far the round has got
         }
         const id = this.queue.shift();

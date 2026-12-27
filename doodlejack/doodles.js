@@ -40,40 +40,25 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     'dice': [line(K, 16, 480, 480, 480, 960, 940, 960, 940, 480, 480, 480), line(K, 16, 480, 480, 660, 300, 1120, 300, 940, 480), line(K, 16, 1120, 300, 1120, 780, 940, 960), dot(RED, 70, 600, 600), dot(RED, 70, 820, 600), dot(RED, 70, 710, 720), dot(RED, 70, 600, 840), dot(RED, 70, 820, 840), dot(K, 60, 800, 390), dot(K, 50, 1030, 560), dot(K, 50, 1030, 720)],
   };
 
-  // Second and third ways to draw the words that have no sketches by real people.
+  // More ways to draw a word.
   const MORE = {
-    'rocket': [
-      [line(K, 16, 700, 760, 700, 420, 740, 300, 800, 220, 860, 300, 900, 420, 900, 760, 700, 760), line(K, 16, 700, 620, 610, 780, 700, 760), line(K, 16, 900, 620, 990, 780, 900, 760), line(OR, 30, 730, 790, 760, 900, 800, 800, 840, 900, 870, 790), oval(GREY, 14, 640, 1000, 110, 60), oval(GREY, 14, 800, 1030, 130, 70), oval(GREY, 14, 960, 1000, 110, 60), line(K, 14, 420, 1100, 1180, 1100)],
-      [line(K, 16, 420, 860, 760, 400, 960, 260, 1180, 220, 1140, 440, 1000, 640, 660, 1000, 420, 860), oval(K, 14, 930, 480, 70), line(K, 16, 620, 600, 440, 640, 520, 720), line(K, 16, 880, 790, 870, 980, 780, 890), line(OR, 34, 480, 930, 330, 1010, 440, 1020, 380, 1120, 560, 1000), oval(YE, 20, 1280, 800, 130), oval(YE, 12, 1250, 770, 26), oval(YE, 12, 1320, 840, 34)],
-    ],
-    'ghost': [
-      [oval(K, 16, 800, 480, 240, 260, 0.5, 1), line(K, 16, 560, 480, 540, 700, 470, 900, 600, 850, 690, 960, 800, 860, 900, 960, 1000, 850, 1130, 900, 1060, 700, 1040, 480), dot(K, 60, 720, 480), dot(K, 60, 880, 480), oval(K, 14, 800, 630, 40, 60), line(K, 14, 560, 640, 430, 560, 380, 600), line(K, 14, 1050, 640, 1170, 560, 1220, 600), oval(YE, 14, 330, 260, 90, 90, 0.1, 0.75)],
-      [line(K, 16, 420, 1080, 420, 560, 720, 340, 1020, 560, 1020, 1080, 420, 1080), line(K, 14, 540, 1080, 540, 860, 660, 860, 660, 1080), line(K, 16, 900, 760, 890, 420, 960, 280, 1070, 240, 1180, 300, 1240, 420, 1240, 760, 1170, 700, 1110, 760, 1040, 700, 970, 760, 900, 760), dot(K, 50, 1020, 440), dot(K, 50, 1130, 440), oval(K, 12, 1075, 560, 36, 50)],
-    ],
-    'kite': [
-      [line(K, 16, 1100, 160, 1280, 330, 1120, 560, 940, 360, 1100, 160), line(K, 12, 1100, 160, 1120, 560), line(K, 12, 940, 360, 1280, 330), line(BL, 8, 1110, 370, 900, 600, 640, 760), oval(K, 14, 480, 700, 70), line(K, 14, 480, 770, 480, 960), line(K, 14, 480, 830, 640, 760), line(K, 14, 480, 830, 380, 900), line(K, 14, 480, 960, 410, 1100), line(K, 14, 480, 960, 550, 1100), line(PI, 14, 1120, 560, 1190, 650, 1140, 740, 1220, 840)],
-      [line(K, 16, 800, 200, 1080, 520, 800, 960, 520, 520, 800, 200), line(RED, 14, 800, 200, 800, 960), line(RED, 14, 520, 520, 1080, 520), line(PU, 14, 800, 960, 720, 1010, 840, 1060, 760, 1120), oval(SKY, 14, 300, 320, 150, 70), oval(SKY, 14, 1330, 260, 150, 70)],
-    ],
     'balloon': [
       [oval(K, 16, 620, 380, 130, 160), oval(K, 16, 830, 300, 130, 160), oval(K, 16, 1010, 440, 130, 160), fill(RED, 620, 380), fill(YE, 830, 220), fill(SKY, 1040, 440), line(K, 10, 620, 540, 780, 960), line(K, 10, 830, 460, 780, 960), line(K, 10, 1010, 600, 780, 960), line(K, 10, 780, 960, 770, 1100)],
       [oval(K, 16, 960, 340, 170, 200), fill(RED, 960, 340), line(K, 14, 960, 540, 930, 580, 990, 580, 960, 540), line(K, 10, 960, 580, 900, 700, 740, 800), oval(K, 14, 580, 700, 80), line(K, 14, 580, 780, 580, 960), line(K, 14, 580, 850, 740, 800), line(K, 14, 580, 850, 480, 920), line(K, 14, 580, 960, 510, 1100), line(K, 14, 580, 960, 650, 1100)],
     ],
-    'dice': [
-      [line(K, 16, 340, 440, 340, 800, 700, 800, 700, 440, 340, 440), dot(K, 60, 430, 530), dot(K, 60, 610, 530), dot(K, 60, 520, 620), dot(K, 60, 430, 710), dot(K, 60, 610, 710), line(K, 16, 900, 440, 900, 800, 1260, 800, 1260, 440, 900, 440), ...[530, 620, 710].flatMap(y => [dot(K, 60, 990, y), dot(K, 60, 1170, y)])],
-      [line(K, 16, 800, 260, 1110, 430, 800, 600, 490, 430, 800, 260), line(K, 16, 490, 430, 490, 790, 800, 970, 1110, 790, 1110, 430), line(K, 16, 800, 600, 800, 970), dot(RED, 80, 800, 430), dot(K, 56, 580, 560), dot(K, 56, 710, 810), dot(K, 56, 880, 650), dot(K, 56, 955, 700), dot(K, 56, 1030, 750)],
-    ],
   };
 
-  // Sketches by real people, from sketches.js. Each point is two characters: x, then y.
-  const unpack = text => {
-    const lines = text.split(' ').map(s => [...s].map(c => c.charCodeAt(0) - 33));
-    let w = 0, h = 0; for (const p of lines) p.forEach((v, i) => { if (i % 2) h = Math.max(h, v); else w = Math.max(w, v); });
-    const k = 960 / Math.max(w, h, 1);
-    return lines.map(p => line(K, 14, ...p.map((v, i) => i % 2 ? 600 + (v - h / 2) * k : 800 + (v - w / 2) * k)));
-  };
-  DJ.canDraw = word => Object.hasOwn(DJ.doodles, word) || Object.hasOwn(DJ.sketches, word);
+  // Pictures from art.js. A stroke is: colour, pen width (0 is paint), where it starts, then the steps from point to point.
+  const CHARS = [...Array(94)].map((_, i) => String.fromCharCode(33 + i)).filter(c => !'"\\`'.includes(c)), CODE = new Map(CHARS.map((c, i) => [c, i]));
+  const unpack = text => text.split(' ').map(s => {
+    const [c, w, a, b, d, e, ...q] = [...s].map(ch => CODE.get(ch)), p = [(a * 91 + b) * 4, (d * 91 + e) * 4];
+    if (!w) return { k: 'f', c, p };
+    q.forEach((v, i) => p.push(p[i] + (v - 45) * 4));
+    return { k: 'l', c, w, p };
+  });
+  DJ.canDraw = word => Object.hasOwn(DJ.doodles, word) || Object.hasOwn(DJ.ART, word);
   // All the ways the computer players know to draw a word, and one of them at random.
-  DJ.ways = word => [...(Object.hasOwn(DJ.doodles, word) ? [DJ.doodles[word]] : []), ...(MORE[word] || []), ...(Object.hasOwn(DJ.sketches, word) ? DJ.sketches[word].map(unpack) : [])];
+  DJ.ways = word => [...(Object.hasOwn(DJ.ART, word) ? DJ.ART[word].map(unpack) : []), ...(Object.hasOwn(DJ.doodles, word) ? [DJ.doodles[word]] : []), ...(MORE[word] || [])];
   DJ.art = word => { const ways = DJ.ways(word); return ways[Math.floor(Math.random() * ways.length)] || null; };
 
   // The colour a thing is known for. `all`: the whole thing has it. Otherwise only the part that gives it away, like the hair of a beard.

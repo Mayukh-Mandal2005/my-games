@@ -133,7 +133,7 @@
   async function open(kind, want) {
     DJ.sound.unlock(); keep.set('name', $('name').value.trim()); $('note').textContent = ''; view = null; me = null; arch.clear(); $('chat').replaceChildren();
     solo = kind === 'solo'; code = want || newCode();
-    if (solo) { code = null; runHost(null); for (let i = 0; i < 3; i++) DJ.addBot(game); game.say(null, { k: 'sys', text: 'Type your guesses down here. Quick ones earn more points.' }); game.start(); game.flush(); return; }
+    if (solo) { code = null; runHost(null); for (let i = 0; i < 3; i++) DJ.addBot(game); game.cfg.duel = game.cfg.faker = true; game.say(null, { k: 'sys', text: 'Type your guesses down here. Quick ones earn more points.' }); game.start(); game.flush(); return; }
     busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();

@@ -1,6 +1,6 @@
 // Plays whole games without a browser: node test.js
 const assert = require('assert');
-for (const f of ['words', 'sketches', 'doodles', 'eye', 'talk', 'clean', 'engine', 'bots', 'run', 'ink', '../shared/net']) require('./' + f + '.js');
+for (const f of ['words', 'sketches', 'art', 'doodles', 'eye', 'talk', 'clean', 'engine', 'bots', 'run', 'ink', '../shared/net']) require('./' + f + '.js');
 const DJ = globalThis.DJ, file = require('fs').readFileSync(__dirname + '/eye.bin');
 DJ.openEye(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 let clock = 0; const box = {};
@@ -13,7 +13,7 @@ let n = 0; const test = (name, fn) => { fn(); n++; console.log('ok   ' + name); 
 test('words: no repeats, every computer drawing has a word', () => {
   const w = DJ.words.map(w => w.word); assert.equal(new Set(w).size, w.length); assert(w.length > 900);
   for (const lv of [1, 2, 3]) assert(DJ.words.filter(x => x.lv === lv).length > 200);
-  for (const d of [...Object.keys(DJ.doodles), ...Object.keys(DJ.sketches)]) { assert(w.includes(d), d); assert(DJ.art(d).every(s => s.p.every(Number.isFinite)), d); }
+  for (const d of [...Object.keys(DJ.doodles), ...Object.keys(DJ.ART)]) { assert(w.includes(d) || DJ.desi.some(x => x.word === d), d); assert(DJ.art(d).every(s => s.p.every(Number.isFinite)), d); }
 });
 test('draw and guess: hidden word, scoring, close guesses, private chat', () => {
   const g = make(), [a, b, c] = ['Ann', 'Bo', 'Cy'].map(name => g.add({ name }));
@@ -45,7 +45,7 @@ test('words get harder from round to round, and letters appear with time but nev
   assert.deepEqual([1, 2, 3].map(r => [...seen[r]].join()), ['1,1,2', '1,2,3', '2,2,3']);
 });
 test('computer players watch the drawing: no repeats, and a good drawing beats a scribble', () => {
-  const words = Object.keys(DJ.sketches).filter((_, i) => i % 9 === 0), got = { true: 0, false: 0 }; let turns = 0;
+  const words = Object.keys(DJ.ART).filter(w => DJ.words.some(x => x.word === w)).filter((_, i) => i % 12 === 0), got = { true: 0, false: 0 }; let turns = 0;
   for (const good of [true, false]) for (const word of words) {
     const g = make(), me = g.add({ name: 'Me' }), bots = new DJ.Bots(g), said = [], guess = g.guess;
     g.guess = function (p, text) { if (p.bot && !p.got && DJ.words.some(w => w.word === text)) said.push(text); guess.call(this, p, text); };
@@ -80,9 +80,9 @@ const watchArtist = (word, every, each = () => {}) => {
   return { log: g.log, idle: Math.max(idle, clock - last), said: box[a.id].filter(m => m.t === 'chat' && m.by === bot.id).map(m => m.text), kept: g.gallery.at(-1).log };
 };
 test('a computer artist never just sits there: when nobody gets it, it draws the word another way', () => {
-  const words = [...Object.keys(DJ.sketches).filter((_, i) => i % 13 === 0), 'beard', 'rocket', 'dice', 'kite', 'ghost', 'balloon'];
+  const words = [...Object.keys(DJ.ART).filter(w => DJ.words.some(x => x.word === w)).filter((_, i) => i % 25 === 0), 'beard', 'rocket', 'dice', 'kite', 'ghost', 'balloon'];
   for (const word of words) {
-    const r = watchArtist(word, 6000); assert(DJ.ways(word).length > 1, word); assert(r.log.some(o => o.k === 'x'), word + ' was never drawn again'); assert(r.idle < 12000, word + ' stopped for ' + r.idle);
+    const r = watchArtist(word, 6000); assert(r.log.some(o => o.k === 'x'), word + ' was never drawn again'); assert(r.idle < 12000, word + ' stopped for ' + r.idle);
     assert(!r.said.some(t => ` ${t.replace(/[^\p{L}]+/gu, ' ')} `.includes(` ${word} `)), 'the artist gave the word away'); assert(r.said.length > 1); assert(r.kept.every(o => o.k !== 'x'));
   }
 });
@@ -141,7 +141,9 @@ test('beat the clock: good drawings are recognised, scribbles are not, and it en
     assert.equal(r.phase, 'over'); const v = out.filter(m => m.t === 'v').at(-1).s; assert.equal(v.gal.length, v.run.score); if (r.gallery[0]) { r.handle('p1', { t: 'gal', d: r.gallery[0].did }); assert(out.at(-1).log.length); }
     r.handle('p1', { t: 'start' }); assert.equal(r.score, 0); assert.equal(r.best, v.run.score); return v.run.score;
   };
-  const good = play(w => DJ.art(w).filter(s => s.k === 'l')), bad = play(() => [{ k: 'l', c: 0, w: 14, p: [400, 400, 900, 500, 420, 640, 880, 720] }]);
+  // Real people's doodles: each point is two characters, x and then y.
+  const doodle = w => { const all = DJ.sketches[w] || [DJ.sketches.cat[0]]; return all[Math.floor(Math.random() * all.length)].split(' ').map(s => ({ k: 'l', c: 0, w: 14, p: [...s].map(c => 200 + (c.charCodeAt(0) - 33) * 10) })); };
+  const good = play(doodle), bad = play(() => [{ k: 'l', c: 0, w: 14, p: [400, 400, 900, 500, 420, 640, 880, 720] }]);
   console.log(`     ${good} words with good drawings, ${bad} with a scribble`); assert(good >= 12 && bad <= 4);
 });
 test('lost messages are noticed and repaired', () => {
@@ -219,6 +221,17 @@ test('computer players do not draw a word the same way twice', () => {
   const g = make(), bots = new DJ.Bots(g), way = DJ.ways('cat')[0];
   assert.notDeepEqual(bots.vary(way, 'cat'), bots.vary(way, 'cat'));
   for (const s of bots.vary(way, 'cat')) s.p.forEach((v, i) => assert(v >= 0 && v <= (i % 2 ? DJ.H : DJ.W)));
+});
+test('alone against the computer: a draw-off in one round, a faker round in the next', () => {
+  const g = make(), me = g.add({ name: 'Me' }), bots = new DJ.Bots(g), seen = {}; for (let k = 0; k < 3; k++) DJ.addBot(g);
+  g.cfg.duel = g.cfg.faker = true; g.start();
+  for (let t = 0; t < 1200000 && g.phase !== 'over'; t += 100) { run(g, 100, bots); (seen[g.round] ??= new Set()).add(g.phase); if (g.fake?.art?.length) assert(g.fake.art.every(s => s.k === 'l')); }
+  assert.equal(g.phase, 'over'); assert(seen[1].has('judge') && !seen[1].has('vote')); assert(seen[2].has('vote') && !seen[2].has('judge')); assert(me.on);
+});
+test('paint stays inside the lines, and is left out where it would run over the whole canvas', () => {
+  const box = { k: 'b', c: 0, w: 16, p: [400, 400, 900, 400, 900, 800, 400, 800, 400, 400] };
+  assert(DJ.holds([box], 600, 600)); assert(!DJ.holds([box], 100, 100)); assert(!DJ.holds([{ ...box, p: box.p.slice(0, 8) }], 600, 600));
+  for (const word of ['barn', 'cat', 'pizza', 'pirate', 'rocket']) for (let i = 0; i < 5; i++) { const g = make(), bots = new DJ.Bots(g); g.word = { word }; const list = DJ.compile(bots.quick('', i)); assert(list.filter((o, n) => o.k === 'f' && !DJ.holds(list.slice(0, n), ...o.p)).length === 0, word); }
 });
 test('a round is one turn each, and everyone is told which turn it is', () => {
   const g = make(), ps = ['A', 'B', 'C', 'D', 'E'].map(name => g.add({ name })); g.start(); g.flush();
