@@ -51,7 +51,7 @@ test('cutting and circles are measured correctly', () => {
   const ring = (rx, ry, upto = 6.283) => Array.from({ length: 90 }, (_, i) => [450 + Math.cos(i / 89 * upto) * rx, 500 + Math.sin(i / 89 * upto) * ry]);
   assert(EGG.roundness(ring(200, 200)).pct > 99); const o = EGG.roundness(ring(220, 180)).pct; assert(o > 60 && o < 85, o); assert(EGG.roundness(ring(200, 200, 3)).why); assert(EGG.roundness(ring(40, 40)).why); assert(EGG.roundness([[1, 1]]).why);
 });
-test('every game explains itself and its results in words', () => { assert.equal(Object.keys(EGG.GAMES).length, 14); const r = EGG.luck(3); for (const [k, g] of Object.entries(EGG.GAMES)) { assert(g.how.length < 45); for (let i = 0; i < 500; i++) { const [v, ms] = g.bot(r, r()); assert(Number.isFinite(v) && ms <= g.secs * 1000 + 100, k + ms); assert(!/NaN|undefined/.test(EGG.show(k, v))); } } });
+test('every game explains itself and its results in words', () => { assert.equal(Object.keys(EGG.GAMES).length, 20); const r = EGG.luck(3); for (const [k, g] of Object.entries(EGG.GAMES)) { assert(g.how.length < 45); for (let i = 0; i < 500; i++) { const [v, ms] = g.bot(r, r()); assert(Number.isFinite(v) && ms <= g.secs * 1000 + 100, k + ms); assert(!/NaN|undefined/.test(EGG.show(k, v))); } } });
 test('alone with the computer, being knocked out ends the game', () => {
   const g = make(), [me] = people(g, 1); for (let i = 0; i < 4; i++) EGG.addBot(g); g.start(); const [, ...bots] = g.players;
   const lose = () => round(g, [[me, 100], ...bots.map((b, i) => [b, i])]);
@@ -78,10 +78,10 @@ test('somebody who knows the easy games is not given them first again', () => {
   const firsts = new Set(); for (let i = 0; i < 40; i++) { const g = make(i); people(g, 3); g.seen = new Set(Object.keys(EGG.GAMES)); g.start(); firsts.add(g.k); } assert(firsts.size > 6);
   const g = make(); people(g, 3); g.start(); assert.equal(g.k, 'mash');
 });
-test('two mini-games stay locked until somebody in the room has played enough', () => {
-  assert.equal(EGG.unlocked(0).length, 12); assert.equal(EGG.unlocked(5).length, 13); assert.equal(EGG.unlocked(15).length, 14);
-  const kinds = n => { const g = make(3), seen = new Set(); g.add({ name: 'A' }); g.add({ name: 'B', matches: n }); g.cfg = { lives: 3 }; for (let m = 0; m < 12; m++) { g.start(); while (g.phase !== 'over') { round(g, g.players.map((p, i) => [p, i])); seen.add(g.k); until(g, () => g.phase === 'over' || g.phase === 'intro'); } if (n < 5) g.players.forEach(p => { p.matches = 0; }); } return seen.size; };
-  assert.equal(kinds(0), 12); assert.equal(kinds(15), 14);
+test('four mini-games stay locked until somebody in the room has played enough', () => {
+  assert.deepEqual([0, 5, 10, 15, 20].map(n => EGG.unlocked(n).length), [16, 17, 18, 19, 20]);
+  const kinds = n => { const g = make(3), seen = new Set(); g.add({ name: 'A' }); g.add({ name: 'B', matches: n }); g.cfg = { lives: 3 }; for (let m = 0; m < 16; m++) { g.start(); while (g.phase !== 'over') { round(g, g.players.map((p, i) => [p, i])); seen.add(g.k); until(g, () => g.phase === 'over' || g.phase === 'intro'); } if (n < 5) g.players.forEach(p => { p.matches = 0; }); } return seen.size; };
+  assert.equal(kinds(0), 16); assert.equal(kinds(20), 20);
   const g = make(); g.add({ name: 'A', matches: 5 }); g.add({ name: 'B' }); g.seen = new Set(EGG.unlocked(0)); g.start(); assert.equal(g.k, 'toss'); // the new one comes up at once
 });
 test('levels get harder, and every fifth has a boss with three lives', () => {
@@ -104,6 +104,15 @@ test('computer players talk, hold a grudge, and are not equally good at everythi
   for (let i = 0; i < 6000 && g.phase !== 'over'; i++) { run(g, 100, bots); if (g.phase === 'play' && !(me.id in g.scores)) g.handle(me.id, { t: 'score', r: g.round, v: -1e6 }); for (const p of g.players) if (p.say) said.add(p.say.text); assert(g.players.filter(p => p.say).length < 5); }
   assert(said.size > 5, said.size); assert(![...said].some(s => /%|undefined/.test(s)));
   const b = g.players[1], form = k => { g.k = k; return bots.form(b); }; b.skill = .5; g.splats = {}; assert(new Set(Object.keys(EGG.GAMES).map(form)).size > 5); b.grudge = me.id; me.alive = true; let hits = 0; for (let i = 0; i < 100; i++) hits += bots.target(b) === me; assert(hits > 70);
+});
+test('every mini-game can be played: it draws, takes any touch, and ends in a result', () => {
+  const c = new Proxy({}, { get: (_, k) => k === 'measureText' ? () => ({ width: 9 }) : () => {}, set: () => true });
+  for (const [k, g] of Object.entries(EGG.GAMES)) for (let n = 0; n < 6; n++) {
+    const r = EGG.luck(n + 9); let out = null, t = 0; const S = { c, rnd: EGG.luck(n), idle: false, over: false, t0: 0, now: () => t, stamp: 0, play() {}, toast() {}, flood() {}, me() {}, done(v) { if (!S.over) { S.over = true; out = v; } } }, p = g.make(S);
+    for (; t < g.secs * 1000 && !S.over; t += 16) { p.draw(t, 16); S.stamp = t; const q = r(), x = r() * 900, y = 130 + r() * 850; if (q < .08) p.down?.(x, y, t); else if (q < .3) p.move?.(x, y); else if (q < .36) p.up?.(t); }
+    const v = out ?? p.late(); assert(Number.isFinite(v), k + ' ' + v); assert(!/NaN|undefined|-\d/.test(EGG.show(k, v)), k + ' ' + EGG.show(k, v)); p.draw(t, 16);
+    const i = g.make({ ...S, idle: true, over: false, rnd: EGG.luck(1) }); for (t = 0; t < 4500; t += 90) { i.draw(0, 16); const h = i.demo?.(t); if (h) assert(Number.isFinite(h.x + h.y), k + ' demo'); }
+  }
 });
 test('close results are told in words', () => { assert.equal(EGG.gap('mash', 4000, 4310), '0.31 s'); assert.equal(EGG.gap('drop', -9200, -8100), '1 egg'); assert.equal(EGG.gap('mash', 4000, 1.99e6), ''); assert.equal(EGG.gap('round', 4000, 5500), '1.5%'); });
 test('300 full matches with computer players', () => {
