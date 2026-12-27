@@ -29,9 +29,10 @@
     play: { label: 'Stayed a minute', from: 'counts', sum: word('play'), show: plain, one: 'stayed a minute' },
     room: { label: 'Rooms started', from: 'counts', sum: word('room'), show: plain, one: 'rooms' },
     join: { label: 'Friends joined', from: 'counts', sum: word('join'), show: plain, one: 'joined' },
-    names: { label: 'Player names', from: 'plays', sum: list => new Set(list.map(p => p.name)).size, show: plain, one: 'names' },
+    names: { label: 'Players', chart: 'Number of players', from: 'plays', sum: list => new Set(list.map(p => p.name)).size, show: plain, one: 'players' },
     time: { label: 'Time played', from: 'plays', sum: list => list.reduce((n, p) => n + p.secs, 0), show: long, one: 'played' },
   };
+  const said = (m, n) => `${m.show(n)} ${n === 1 ? m.one.replace(/s$/, '') : m.one}`;
   // The lines of `counts` or `plays` between two days (both included), for the chosen game or for a given one.
   const pick = (from, first, last, g = game) => data[from].filter(x => { const d = x.day ?? (x.day = dayOf(x.at)); return d >= first && d <= last && (!g || x.game === g); });
   const inPeriod = (from, g) => pick(from, daysAgo(days - 1), data.today, g);
@@ -54,22 +55,38 @@
   function drawTrend() {
     const m = METRICS[metric], n = Math.max(7, days), byDay = new Map();
     for (const x of pick(m.from, daysAgo(n - 1), data.today)) byDay.set(x.day, [...byDay.get(x.day) ?? [], x]);
-    $('trendTitle').textContent = `${m.label}, ${days === 1 ? 'today and the six days before' : 'day by day'}${game ? `: ${title(game)}` : ''}`;
+    $('trendTitle').textContent = `${m.chart ?? m.label}, ${days === 1 ? 'today and the six days before' : 'day by day'}${game ? `: ${title(game)}` : ''}`;
     const list = Array.from({ length: n }, (_, i) => { const d = daysAgo(n - 1 - i); return { d, v: m.sum(byDay.get(d) ?? []) }; });
     // Time is drawn in minutes, or in hours when there is a lot of it, so the scale has round numbers.
     const hours = Math.max(...list.map(x => x.v)) >= 7200, scale = metric !== 'time' ? 1 : hours ? 3600 : 60, show = v => metric === 'time' ? `${plain(+v.toFixed(1))} ${hours ? 'h' : 'min'}` : plain(v);
-    columns($('trend'), list.map(({ d, v }, i) => ({ n: v / scale, text: date(d), tip: `${m.show(v)}\n${date(d, { weekday: 'short' })}`, dim: days === 1 && i < n - 1 })), show);
+    columns($('trend'), list.map(({ d, v }, i) => ({ n: v / scale, text: date(d), tip: `${said(m, v)}\n${date(d, { weekday: 'short' })}`, dim: days === 1 && i < n - 1 })), show);
   }
 
   function drawRank() {
     const m = METRICS[metric], groups = new Map();
     for (const x of pick(m.from, daysAgo(days - 1), data.today, '')) if (x.game !== 'home') groups.set(x.game, [...groups.get(x.game) ?? [], x]);
     const items = [...groups].map(([g, list]) => ({ g, n: m.sum(list) })).filter(i => i.n || i.g === game).sort((a, b) => b.n - a.n);
-    $('rankTitle').textContent = `${m.label}, by game`;
+    $('rankTitle').textContent = `${m.chart ?? m.label}, by game`;
     if (!items.length) return $('rank').replaceChildren(nothing());
-    bars($('rank'), items.map(({ g, n }) => ({ label: title(g), n, dim: !!game && g !== game, tip: `${m.show(n)} ${m.one}\n${g === game ? 'Tap to see all games' : `Tap to see only ${title(g)}`}`, pick: () => { game = game === g ? '' : g; draw(); } })), m.show);
+    bars($('rank'), items.map(({ g, n }) => ({ label: title(g), n, dim: !!game && g !== game, tip: `${said(m, n)}\n${g === game ? 'Tap to see all games' : `Tap to see only ${title(g)}`}`, pick: () => { game = game === g ? '' : g; draw(); } })), m.show);
   }
   const nothing = () => el('p', { className: 'small' }, 'Nothing to show for this period yet.');
+
+  const choose = name => { person = name; lines = 12; draw(); $('latestCard').scrollIntoView({ block: 'start' }); };
+
+  // The ten who played most, once by games and once by time.
+  function drawTop(plays) {
+    const people = new Map();
+    for (const p of plays) { const w = people.get(p.name) ?? { n: 0, secs: 0 }; w.n++; w.secs += p.secs; people.set(p.name, w); }
+    const chart = (box, value, show) => {
+      const top = [...people].sort((a, b) => value(b[1]) - value(a[1])).slice(0, 10);
+      if (!top.length) return box.replaceChildren(nothing());
+      bars(box, top.map(([name, w]) => ({ label: name, n: value(w), tip: `${many(w.n, 'game')}, ${long(w.secs)}\nTap to see only ${name}`, pick: () => choose(name) })), show);
+    };
+    const where = game ? `: ${title(game)}` : '';
+    $('topGamesTitle').textContent = `Games played, by player${where}`; $('topTimeTitle').textContent = `Time played, by player${where}`;
+    chart($('topGames'), w => w.n, plain); chart($('topTime'), w => w.secs, long);
+  }
 
   function drawPeople(plays) {
     const people = new Map(), played = new Map(), oldest = data.plays.at(-1)?.at;
@@ -83,7 +100,7 @@
     if (!oldest) note.push('Names are kept from now on. As soon as somebody plays, they show up here. The older visits were counted without names.');
     else { if (list.length) note.push(`The numbers say how many times each one played a game ${period()}. Tap a name to see only that player.`); if (dayOf(oldest) > daysAgo(days - 1)) note.push(`Names were not kept before ${date(dayOf(oldest))}.`); if (data.cut) note.push(`Only the newest ${plain(data.plays.length)} games are used here.`); }
     $('peopleNote').textContent = note.join(' ');
-    const name = w => el('button', { type: 'button', className: 'who', onclick: () => { person = w.name; lines = 12; draw(); $('latestCard').scrollIntoView({ block: 'start' }); } }, w.name);
+    const name = w => el('button', { type: 'button', className: 'who', onclick: () => choose(w.name) }, w.name);
     const about = (w, g) => `${title(g)}\n${w.name}: ${many(w.games.get(g).n, 'time')}, ${long(w.games.get(g).secs)}`;
     if (!list.length) $('people').replaceChildren(...oldest ? [nothing()] : []);
     else if (wide.matches) {
@@ -95,7 +112,7 @@
         el('div', { className: 'top' }, name(w), el('small', {}, `${long(w.secs)} in all`)),
         el('div', { className: 'chips' }, ...[...w.games].sort((a, b) => b[1].n - a[1].n).map(([g, x]) => cell('span', x.n, most, `${title(g)} × ${x.n}`)))))));
     }
-    $('morePeople').hidden = list.length <= folk; $('morePeople').textContent = `Show all ${plain(list.length)} names`;
+    $('morePeople').hidden = list.length <= folk; $('morePeople').textContent = `Show all ${plain(list.length)} players`;
   }
 
   function drawLatest(plays) {
@@ -139,7 +156,7 @@
     const all = [...new Set([...data.counts, ...data.plays].map(c => c.game))].filter(g => g !== 'home').sort(); if (game && !all.includes(game)) all.push(game);
     $('game').replaceChildren(el('option', { value: '' }, 'All games'), ...all.map(g => el('option', { value: g }, title(g)))); $('game').value = game;
     const plays = inPeriod('plays'), rooms = plays.filter(p => p.room).length, on = what => inPeriod('counts').reduce((n, c) => c.what === what ? n + c.n : n, 0);
-    drawTiles(); drawTrend(); drawRank(); drawPeople(plays); drawLatest(plays); drawWhen(plays);
+    drawTiles(); drawTrend(); drawRank(); drawTop(plays); drawPeople(plays); drawLatest(plays); drawWhen(plays);
     split($('together'), { label: 'In a room', n: rooms }, { label: 'Alone', n: plays.length - rooms }, 'games');
     split($('device'), { label: 'Phone or tablet', n: on('phone') }, { label: 'Computer', n: on('computer') }, 'visits');
     drawNumbers(); drawNotes();
