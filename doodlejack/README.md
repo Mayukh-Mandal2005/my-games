@@ -3,8 +3,9 @@
 A multiplayer drawing and guessing game for 2 to 12 friends. One draws, the rest guess, or spend ink on wrecking the drawing. No sign-up, nothing to install.
 
 - **Pranks:** guess right to earn ink, then flip the artist's canvas, shake it, hide the ink, mix up the colours or swap the pen for a fat marker.
+- **Rounds:** as in skribbl.io, everyone draws once in each round, and the top bar says which round and which turn it is. The faker round and draw-off are extra turns the host can switch on.
 - **Faker round:** everyone adds one line to the same drawing, but one player only knows the category.
-- **Draw-off:** once a round, everyone draws the same word at the same time with a catch (eyes shut, one line, upside down, twelve seconds, fat pen). Then all vote, and nobody sees who drew what until the end.
+- **Draw-off:** once a round when switched on, everyone draws the same word at the same time with a catch (eyes shut, one line, upside down, twelve seconds, fat pen). Then all vote, and nobody sees who drew what until the end.
 - **Beat the clock:** a game for one. You draw word after word, the computer calls out what it sees, and every right answer adds time. High scores win extra characters.
 - **Characters:** 26 film and series types to play as, or a face you make yourself.
 - **Gallery:** every drawing replays at the end and can be saved as a GIF, and so can the whole game at once.
