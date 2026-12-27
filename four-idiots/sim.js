@@ -104,7 +104,7 @@ var FI = globalThis.FI || (globalThis.FI = {});
   }
 
   function startJob(w, no, players, id = DAY[no], tw = '', rnd = Math.random) {
-    const job = JOB[id]; Object.assign(w, { q: null, tw, nx: 260 + rnd() * 320, no, job: job?.id || 'lobby', ph: job ? 'intro' : 'lobby', end: w.t + 210, n: players, seed: 1 + Math.floor(rnd() * 1e6), s: {} });
+    const job = JOB[id]; Object.assign(w, { q: null, tw, nx: (no ? 260 : 1200) + rnd() * 320, no, job: job?.id || 'lobby', ph: job ? 'intro' : 'lobby', end: w.t + 210, n: players, seed: 1 + Math.floor(rnd() * 1e6), s: {} });
     if (w.job === 'alarm') w.s = { hit: 0, cd: 0 };
     if (w.job === 'road') w.s = { cars: Array.from({ length: ROAD.lanes }, (_, i) => ({ k: 0, z: -9, stop: 0, wait: 60 + i * 70 })) };
     if (w.job === 'chai') w.s = { cups: [], max: 5, new: 0 };

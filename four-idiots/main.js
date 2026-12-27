@@ -30,7 +30,7 @@
     e.preventDefault(); document.activeElement?.blur(); sound.unlock(); const w = world(); if (!me || !w || e.button > 0) return; try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     const taken = [...fingers.values()].map(f => f.l), free = myLimbs().filter(l => !taken.includes(l)); if (!free.length) return;
     const l = nearest(free, e.clientX, e.clientY), [ox, oy] = offset(l);
-    fingers.set(e.pointerId, { l, ox, oy, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, j: FI.joint(w, l) }); sel = l; hover = -1; hold(l, ox, oy); pulled(l);
+    fingers.set(e.pointerId, { l, ox, oy, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, x0: e.clientX, y0: e.clientY, j: FI.joint(w, l) }); sel = l; hover = -1; hold(l, ox, oy); pulled(l);
   });
   cv.addEventListener('pointermove', e => {
     const f = fingers.get(e.pointerId); if (f) { f.cx = e.clientX; f.cy = e.clientY; follow(f); } else if (e.pointerType === 'mouse') { const mine = me && world() ? myLimbs() : []; hover = mine.length > 1 ? nearest(mine, e.clientX, e.clientY) : -1; }
@@ -40,7 +40,13 @@
     const x = f.ox + f.j.x - j.x + (f.cx - f.x) * k, y = f.oy + f.j.y - j.y + (f.cy - f.y) * k, d = hold(f.l, x, y), R = FI.reach(f.l) + 12;
     if (d > R) { f.ox = x * R / d; f.oy = y * R / d; f.x = f.cx; f.y = f.cy; f.j = j; } // past the limb's length: turning back answers at once
   }
-  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { const f = fingers.get(e.pointerId); if (f) { fingers.delete(e.pointerId); release(f.l); } });
+  // Newcomers tap the clock or the snack and wait. Two taps that went nowhere earn an explanation, twice at most.
+  let taps = 0, explained = 0;
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => {
+    const f = fingers.get(e.pointerId); if (!f) return; fingers.delete(e.pointerId); release(f.l);
+    if (t !== 'pointerup' || shown !== 'game' || world()?.ph !== 'play') return; const moved = Math.hypot(f.cx - f.x0, f.cy - f.y0) > 14;
+    taps = moved ? 0 : taps + 1; if (taps > 1 && explained < 2) { taps = 0; explained++; flash('Tapping does nothing. Drag: your finger pulls the nearest hand or foot.', 4200); }
+  });
   addEventListener('contextmenu', e => { if (touch || e.target === cv) e.preventDefault(); });
   addEventListener('keydown', e => {
     if (!me || e.target.closest?.('input') || e.ctrlKey || e.metaKey || e.altKey || !['game', 'lobby'].includes(shown)) return; const q = KEYS[e.code], mine = myLimbs();
@@ -201,7 +207,7 @@
       if (s.ph === 'done') {
         const n = s.stars[s.job] || 0, counts = [0, 1, 2, 3].map(l => s.blame.filter(b => b[0] === l).length), worst = counts.indexOf(Math.max(...counts)), alone = on.length < 2;
         $('resTitle').textContent = n === 3 ? 'Flawless, somehow' : n === 2 ? 'Not bad, idiots' : n ? 'Technically done' : 'What was that?'; $('stars').replaceChildren(starRow(n));
-        $('resText').textContent = !s.blame.length ? 'Nobody to blame this time.' : `Mostly the fault of ${alone ? 'the ' + LIMBS[worst].name : list(ownersOf(worst).map(x => x === 'You' ? 'you' : x))} (${plural(counts[worst], 'disaster')}).`; $('next').hidden = !boss; $('next').textContent = s.job < s.plan.length - 1 ? 'Next job' : 'See the verdict';
+        $('resText').textContent = !s.blame.length ? n ? 'Nobody to blame this time.' : 'Time ran out. At least nobody fell.' : `Mostly the fault of ${alone ? 'the ' + LIMBS[worst].name : list(ownersOf(worst).map(x => x === 'You' ? 'you' : x))} (${plural(counts[worst], 'disaster')}).`; $('next').hidden = !boss; $('next').textContent = s.job < s.plan.length - 1 ? 'Next job' : 'See the verdict';
       }
     } else if (old?.ph !== 'over' || old.v !== s.v) {
       const sum = s.stars.reduce((a, b) => a + (b || 0), 0), most = (k, low) => Math[low ? 'min' : 'max'](...on.map(p => p[k])), used = new Set();
