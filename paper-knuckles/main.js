@@ -32,7 +32,7 @@
     port = p; conns = new Map(); const seen = new Map(), banned = new Set();
     const local = m => { const c = clone(m); queueMicrotask(() => { if (game) onMessage(c); }); };
     game = new PK.Game({
-      max: PK.config.maxPlayers, rate: 50,
+      max: PK.config.maxPlayers, rate: 50, ladder: solo,
       send: (id, m) => { if (id === me) local(m); else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } },
       cast: m => { local(m); if (!p || !conns.size) return; p.send([...conns.values()], m); },
     });
@@ -104,7 +104,7 @@
     PK.sound.unlock(); keep.set('name', $('name').value.trim()); $('note').textContent = ''; view = null; me = null; designs = {}; dKey = -1; sketch = null;
     solo = kind === 'solo'; code = want || newCode();
     const last = want && keep.get('last', sessionStorage), saved = last?.code === want ? last : null; if (saved) { me = saved.view.me; designs = saved.designs; } // back after a refresh
-    if (solo) { code = null; runHost(null); for (let i = 0; i < 3; i++) PK.addBot(game); game.start(); game.flush(); return; }
+    if (solo) { code = null; runHost(null); PK.addBot(game); game.start(); game.flush(); return; }
     busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();
@@ -154,7 +154,7 @@
   function setup() {
     if (dKey !== view.key || loaded === view.key || !['intro', 'fight'].includes(view.ph)) return; loaded = view.key;
     stage.load(view.order.filter(id => designs[id]).map(id => ({ id, name: player(id)?.name || '', tint: PK.TINTS[player(id)?.tint || 0], design: designs[id] })), view.arena, me);
-    stage.delay = 115; stage.live = game ? () => game?.sim?.snap() : null; held = null; queued = null;
+    stage.delay = 115; stage.live = game ? () => game?.sim?.snap() : null; held = null; koBy = {}; $('news').replaceChildren(); hudKey = '';
   }
   let shown = 'home';
   function screen(s) {
@@ -165,9 +165,10 @@
   // ---------------- lobby ----------------
   const link = () => (PK.config.shareBase || location.href.split('#')[0]) + '#' + code;
   function lobby() {
+    const now = view.players.filter(p => p.on).map(p => p.id).join(); if (now !== crowd || scene !== party) { crowd = now; startDemo(); }
     const s = view, boss = s.host === me, people = s.players; document.querySelector('.invite').hidden = solo; $('codeBig').textContent = code || '';
     $('share').hidden = !navigator.share; $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
-    $('crowd').replaceChildren(...people.map(p => el('li', {}, blob(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''), boss && p.id !== me ? el('button', { type: 'button', className: 'quiet', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
+    $('crowd').className = people.length > 4 ? 'two' : ''; $('crowd').replaceChildren(...people.map(p => el('li', {}, blob(p), el('span', {}, p.name), el('small', { className: p.bot ? 'bot' : '' }, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''), boss && p.id !== me ? el('button', { type: 'button', className: 'quiet', 'aria-label': `Remove ${p.name}`, onclick: () => toHost({ t: 'kick', who: p.id }) }, '✕') : null)));
     $('addBot').hidden = !boss || people.length >= PK.config.maxPlayers;
     const opt = (title, k, list) => el('fieldset', { disabled: !boss }, el('legend', {}, title), el('div', { className: 'set' }, ...list.map(([v, t]) => press(el('button', { type: 'button', onclick: () => toHost({ t: 'cfg', c: { ...s.cfg, [k]: v } }) }, t), s.cfg[k] === v))));
     $('opts').replaceChildren(opt('Fights', 'rounds', [[1, '1'], [3, '3'], [5, '5']]), opt('Drawing time', 'secs', [[45, '45 s'], [75, '75 s'], [120, '2 min']]));
@@ -175,93 +176,186 @@
   }
   $('start').onclick = () => toHost({ t: 'start' }); $('addBot').onclick = () => toHost({ t: 'bot' });
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; } setTimeout(() => { $('copy').textContent = 'Copy the link'; }, 2500); };
-  $('share').onclick = () => navigator.share({ title: 'Paper Knuckles', text: 'Draw something. I will flatten it.', url: link() }).catch(() => {});
+  $('share').onclick = () => navigator.share({ title: 'Paper Knuckles', text: 'Draw a fighter. Mine will flatten it.', url: link() }).catch(() => {});
 
   // ---------------- the drawing pad ----------------
-  const pad = $('pad'), pg = pad.getContext('2d'), Z = 1.5; let sketch = null, ink = 0, max = 100, used = 0, stroke = null, eye = -1, padDirty = true, look = [1, 0], isReady = false, shownArt = null;
-  const fresh = () => ({ s: [], e: [270, 210, 345, 210] });
+  // One part at a time: body, legs, arms. Each part has its own ink, and starts to move as soon as it is drawn.
+  const pad = $('pad'), pg = pad.getContext('2d'), Z = 1.5, STEPS = [
+    { c: 0, title: 'Draw the body', hint: 'Go around the eyes. A bigger body has more life.' },
+    { c: 2, title: 'Draw the legs', hint: 'Start on the body and go down. Legs walk and jump.' },
+    { c: 1, title: 'Draw the arms', hint: 'Start on the body. A fist, a sword, anything. Arms do the hitting.' },
+    { c: 3, title: 'Add healing ink', hint: 'Draw on the body. It slowly brings life back.' },
+  ];
+  let sketch = null, step = 0, max = [0, 0, 0, 0], used = [0, 0, 0, 0], stroke = null, eye = -1, look = [1, 0], isReady = false, rack = false, doll = null, showOff = 0, guide = null, warn = '';
+  const fresh = () => ({ s: [], e: [270, 210, 345, 210], w: sketch?.w }), ink = () => STEPS[step].c, again = () => view.round > 1, tint = () => PK.TINTS[player(me)?.tint || 0];
   function startPad() {
-    max = player(me)?.ink || 100; const mine = designs[me]; if (view.round === 1 || !sketch) sketch = view.round > 1 && mine ? clone(mine) : fresh();
-    stroke = null; eye = -1; isReady = false; padDirty = true; count(); if (!touch) document.activeElement?.blur();
+    max = player(me)?.ink || PK.INK; const mine = designs[me]; sketch = view.round > 1 && mine ? clone(mine) : view.round > 1 && sketch || fresh();
+    stroke = null; eye = -1; isReady = false; step = 0; rack = false; redo(); if (!touch) document.activeElement?.blur();
   }
   function padInfo() {
-    const p = player(me); if (!p) return; max = p.ink; isReady = p.ready; const again = view.round > 1;
-    $('drawTitle').textContent = again ? `Fight ${view.round} of ${view.cfg.rounds}. Add more ink` : 'Draw your fighter';
-    $('drawHint').textContent = again ? (p.extra && player(me).place === 0 && view.players.some(q => q.extra < p.extra) ? 'You were knocked out first, so you get extra ink.' : 'Patch it up, or start over with a new idea.') : 'It fights facing right. Drag the eyes where you want them. Lose both and you’re out.';
-    $('ready').textContent = isReady ? 'Waiting for the others' : 'Ready to fight'; $('waiting').replaceChildren(...view.players.filter(q => q.on && q.id !== me).map(q => el('li', { className: q.ready ? 'ok' : '' }, `${q.name} ${q.ready ? 'is ready' : 'is drawing'}`))); count();
+    const p = player(me); if (!p) return; max = p.ink; isReady = p.ready;
+    const others = view.players.filter(q => q.on && q.id !== me), set = others.filter(q => q.ready).length; // a few by name, a crowd as a number
+    $('waiting').replaceChildren(...others.length > (touch ? 2 : 4) ? [el('li', { className: set === others.length ? 'ok' : '' }, `${set} of ${others.length} others are ready`)] : others.map(q => el('li', { className: q.ready ? 'ok' : '' }, `${q.name} ${q.ready ? 'is ready' : 'is drawing'}`))); kit();
   }
-  $('pens').append(...PK.INKS.map((q, i) => el('button', { type: 'button', onclick: () => { ink = i; pens(); PK.sound.play('pop'); } }, el('i', { style: `background:${q.hex}` }), el('span', {}, el('b', {}, q.name), ' ' + q.does))));
-  const pens = () => [...$('pens').children].forEach((b, i) => press(b, i === ink)); pens();
-  function count() { if (!sketch) return; used = PK.inkUsed(sketch); const left = Math.max(0, max - used); $('inkLeft').style.transform = `scaleX(${left / max})`; $('inkText').textContent = left ? `${left} ink left` : 'Out of ink'; $('ready').disabled = isReady || !used; }
+  $('pens').append(...STEPS.map((q, i) => el('button', { type: 'button', onclick: () => { if (i && !used[0]) return; go(i); PK.sound.play('pop'); } }, el('i', { style: `background:${PK.INKS[q.c].hex}` }), el('span', {}, el('b', {}, PK.INKS[q.c].name), el('small', {}, PK.INKS[q.c].does)), el('u', {}, el('s', { style: `background:${PK.INKS[q.c].hex}` })))));
+  // After the drawing: what it holds. The creature tries it out on the pad.
+  $('rack').append(...[1, 2, 3, 0].map(w => { const c = el('canvas', { width: 96, height: 96 }), q = PK.WEAPONS[w]; PK.icon(c, 'hit' + w); return Object.assign(el('button', { type: 'button', onclick: () => { sketch.w = w; PK.sound.play('pop'); changed(); } }, c, el('b', {}, q.name), el('small', {}, q.does), el('small', {}, q.power)), { weapon: w }); }));
+  function go(i) { step = i; rack = false; warn = ''; redo(); }
+  function choose() { rack = true; warn = ''; if (!PK.WEAPONS[sketch.w]) sketch.w = 1; changed(); }
+  $('back').onclick = () => { PK.sound.play('pop'); go(again() ? 0 : 2); };
+  // Everything around the pad: which part you are on, how much ink each part has left, and what the big button does.
+  function kit() {
+    if (!sketch || !view) return; used = PK.inkUsed(sketch); const q = STEPS[step], left = Math.max(0, max[q.c] - used[q.c]), last = step >= 2 || again(), W = PK.WEAPONS[sketch.w];
+    app.toggleAttribute('data-rack', rack); [...$('rack').children].forEach(b => { press(b, b.weapon === sketch.w); b.disabled = isReady; }); $('back').disabled = isReady;
+    $('drawTitle').textContent = isReady ? 'Waiting for the others' : again() ? `Fight ${view.round} of ${view.cfg.rounds}. ${used[0] ? ['More body', 'More legs', 'More arms', 'Healing'][step] : q.title}` : q.title; if (rack && !isReady) $('drawTitle').textContent = again() ? 'Pick a weapon for this fight' : 'Pick a weapon'; if (!isReady && !again()) $('drawTitle').prepend(el('i', {}, `${rack ? 4 : step + 1} of 4. `));
+    $('drawHint').textContent = isReady ? 'Your fighter is warming up.' : rack ? `Special move, ${W.power.toLowerCase()}: ${W.about.toLowerCase()}.` : warn || (again() && !stroke && step === 0 ? (player(me)?.extra ? 'More ink for every part, and extra because you were knocked out first.' : view.round === 2 ? 'More ink for every part, and a new one: healing.' : 'More ink for every part. Fix it up, or start over.') : q.hint);
+    [...$('pens').children].forEach((b, i) => { const c = STEPS[i].c; press(b, i === step); b.hidden = !max[c]; b.disabled = isReady || i > 0 && !used[0]; b.querySelector('s').style.transform = `scaleX(${max[c] ? Math.max(0, 1 - used[c] / max[c]) : 0})`; });
+    $('inkText').textContent = `${left || 'No'} ${['body', 'arm', 'leg', 'healing'][q.c]} ink left`;
+    $('ready').textContent = isReady ? 'Waiting for the others' : rack ? 'Ready to fight' : last ? 'Next: weapon' : `Next: ${step ? 'arms' : 'legs'}`; $('ready').disabled = isReady || !used[0]; $('undo').disabled = $('wipe').disabled = $('auto').disabled = isReady;
+  }
+  function redo() { // after every change: a new living drawing, and the dotted line that shows what to draw next
+    doll = sketch.s.length ? PK.doll({ ...clone(sketch), w: rack || isReady ? sketch.w : 0 }, tint()) : null; const c = ink(), has = { 0: () => used[0] > 0, 1: () => doll?.rig.limbs.some(l => l.k === 'arm'), 2: () => doll?.rig.limbs.some(l => l.k === 'leg'), 3: () => used[3] > 0 }[c];
+    used = PK.inkUsed(sketch); const done = has(); guide = done || isReady || rack || (c && !used[0]) ? null : PK.suggest(sketch, c);
+    warn = !done && used[c] > 2 && c === 1 ? 'Arms have to stick out of the body, or they can’t swing.' : !done && used[c] > 2 && c === 2 ? 'Legs have to go down from the body, or it can’t walk.' : ''; kit();
+  }
   let sendT = 0;
-  const sendSketch = done => { clearTimeout(sendT); const go = () => { if (view?.ph === 'draw') toHost({ t: 'design', k: view.key, d: sketch, done: !!done }); }; if (done) go(); else sendT = setTimeout(go, 250); };
-  const changed = () => { padDirty = true; count(); sendSketch(false); };
+  const sendSketch = done => { clearTimeout(sendT); const now = () => { if (view?.ph === 'draw') toHost({ t: 'design', k: view.key, d: sketch, done: !!done }); }; if (done) now(); else sendT = setTimeout(now, 250); };
+  const changed = () => { showOff = performance.now(); redo(); sendSketch(false); };
   const padAt = e => { const r = pad.getBoundingClientRect(), f = (v, a, b) => Math.max(PK.R, Math.min(585, Math.round((v - a) / b * 600))); return [f(e.clientX, r.left, r.width), f(e.clientY, r.top, r.height)]; };
   pad.addEventListener('pointerdown', e => {
-    if (view?.ph !== 'draw' || stroke || eye >= 0 || e.button) return; e.preventDefault(); pad.setPointerCapture(e.pointerId); PK.sound.unlock(); const [x, y] = padAt(e);
+    if (view?.ph !== 'draw' || isReady || rack || stroke || eye >= 0 || e.button) return; e.preventDefault(); pad.setPointerCapture(e.pointerId); PK.sound.unlock(); const [x, y] = padAt(e), c = ink();
     const near = [0, 2].map(i => Math.hypot(sketch.e[i] - x, sketch.e[i + 1] - y)); if (Math.min(...near) < 34) { eye = near[0] < near[1] ? 0 : 2; return; }
-    if (used >= max) { $('inkText').textContent = 'Out of ink. Undo something to draw more'; return; }
-    stroke = { c: ink, p: [x, y], id: e.pointerId }; sketch.s.push({ c: ink, p: stroke.p }); padDirty = true; count();
+    if (used[c] >= max[c]) { warn = again() || step >= 2 ? 'That ink is used up. Undo something to draw more.' : `That ink is used up. Now the ${step ? 'arms' : 'legs'}.`; kit(); $('ready').classList.remove('nudge'); void $('ready').offsetWidth; $('ready').classList.add('nudge'); return; }
+    warn = ''; stroke = { c, p: [x, y], id: e.pointerId }; sketch.s.push({ c, p: stroke.p }); kit();
   });
   pad.addEventListener('pointermove', e => {
     for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
       const [x, y] = padAt(q); look = [x - 300, y - 250];
-      if (eye >= 0) { sketch.e[eye] = x; sketch.e[eye + 1] = y; padDirty = true; }
-      else if (stroke && e.pointerId === stroke.id) { const p = stroke.p, n = p.length; if (Math.hypot(x - p[n - 2], y - p[n - 1]) < 5) continue; p.push(x, y); if (PK.inkUsed(sketch) > max) { p.length = n; count(); return; } padDirty = true; }
+      if (eye >= 0) { sketch.e[eye] = x; sketch.e[eye + 1] = y; }
+      else if (stroke && e.pointerId === stroke.id) { const p = stroke.p, n = p.length; if (Math.hypot(x - p[n - 2], y - p[n - 1]) < 5) continue; p.push(x, y); if (PK.inkUsed(sketch)[stroke.c] > max[stroke.c]) { p.length = n; kit(); return; } }
     }
-    if (stroke) count();
+    if (stroke) kit();
   });
   const lift = () => { if (!stroke && eye < 0) return; stroke = null; eye = -1; changed(); }; pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift);
-  $('undo').onclick = () => { sketch.s.pop(); changed(); }; $('wipe').onclick = () => { sketch = fresh(); changed(); };
-  let lastAuto; $('auto').onclick = () => { const n = PK.drawingNames.filter(n => n !== lastAuto); lastAuto = n[Math.floor(Math.random() * n.length)]; sketch = PK.ready(lastAuto, max); PK.sound.play('pop'); changed(); };
-  $('ready').onclick = () => { PK.sound.play('done'); isReady = true; $('ready').disabled = true; sendSketch(true); };
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && shown === 'draw' && sketch?.s.length) { e.preventDefault(); $('undo').click(); } });
+  $('undo').onclick = () => { const c = ink(), i = sketch.s.findLastIndex?.(q => q.c === c) ?? -1; sketch.s.splice(i < 0 ? sketch.s.length - 1 : i, 1); changed(); if (!used[0]) go(0); }; $('wipe').onclick = () => { sketch = fresh(); changed(); go(0); };
+  let lastAuto; $('auto').onclick = () => { const n = PK.drawingNames.filter(n => n !== lastAuto); lastAuto = n[Math.floor(Math.random() * n.length)]; sketch = { ...PK.ready(lastAuto, max), w: sketch.w }; step = 2; PK.sound.play('pop'); changed(); };
+  $('ready').onclick = () => { if (!rack) { PK.sound.play('pop'); return step < 2 && !again() ? go(step + 1) : choose(); } PK.sound.play('done'); isReady = true; redo(); sendSketch(true); };
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && shown === 'draw' && !isReady && !rack && sketch?.s.length) { e.preventDefault(); $('undo').click(); } });
+  // How the drawing shows off the part that was just drawn.
+  function warmUp(now) {
+    const t = now / 1000, since = now - showOff, c = ink(), A = PK.ACT, w = sketch.w || 0, hit = [A.SWING, A.SWING, A.SHOOT, A.STAB][w], special = [A.SPIN, A.CAST, A.SHOOT, A.STAB][w], swing = { ph: 0, run: 0, act: hit, p: t % 1.15 / .75, air: 0, t }, walk = { ph: t * 9, run: 1, act: 0, p: 0, air: 0, t };
+    if (isReady) return t % 5 < 3 ? walk : swing.p < 1 ? swing : { ...walk, run: 0 }; if (rack && !PK.calm) { const u = since / 1000 % 3.4, act = u < 1.5 ? hit : special, p = u < 1.5 ? u / .8 : (u - 1.5) / 1; return p < 1 ? { ph: 0, run: 0, act, p, air: 0, t, special: u >= 1.5 } : { ph: 0, run: 0, act: 0, p: 0, air: 0, t }; }
+    if (PK.calm || stroke || eye >= 0 || !showOff || since > 2300) return { still: true };
+    return c === 2 ? walk : c === 1 ? { ...swing, act: 1, p: since / 1150 % 1 / .72, act: since / 1150 % 1 < .72 ? 1 : 0 } : { still: true };
+  }
   function drawPad(now) {
-    if (!sketch) return; shownArt ||= Object.assign(document.createElement('canvas'), { width: 900, height: 900 });
-    if (padDirty) { padDirty = false; const g = shownArt.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 900, 900); g.setTransform(Z, 0, 0, Z, 0, 0); PK.paint(g, sketch, PK.TINTS[player(me)?.tint || 0]); }
-    pg.setTransform(1, 0, 0, 1, 0, 0); pg.fillStyle = '#fff'; pg.fillRect(0, 0, 900, 900); pg.fillStyle = '#d9d5e6'; for (let x = 45; x < 900; x += 45) for (let y = 45; y < 900; y += 45) pg.fillRect(x - 2, y - 2, 4, 4);
-    const b = PK.calm || stroke || eye >= 0 ? 0 : Math.sin(now / 260) * .008; pg.setTransform(1 + b, 0, 0, 1 - b, -450 * b, 700 * b); pg.drawImage(shownArt, 0, 0); pg.scale(Z, Z); for (const i of [0, 2]) PK.eye(pg, sketch.e[i], sketch.e[i + 1], PK.EYE + (eye === i ? 5 : 0), look[0], look[1], now % 3400 < 110);
+    if (!sketch) return; pg.setTransform(1, 0, 0, 1, 0, 0); pg.fillStyle = '#fff'; pg.fillRect(0, 0, 900, 900); pg.fillStyle = '#d9d5e6'; for (let x = 45; x < 900; x += 45) for (let y = 45; y < 900; y += 45) pg.fillRect(x - 2, y - 2, 4, 4);
+    pg.setTransform(Z, 0, 0, Z, 0, 0);
+    if (doll && !stroke && eye < 0) { doll.look = look; if (rack) { const m = doll.rig.mid; pg.translate(265, 330); pg.scale(.68, .68); pg.translate(-m[0], -m[1]); } // step back so the weapon fits
+      const st = warmUp(now), r = doll.rig, x = Math.min(500, r.mid[0] + r.hw + 90); PK.drawDoll(pg, doll, st, now); if (rack && st.act === PK.ACT.CAST && st.p > .5 && st.p < .72) PK.bolt(pg, x, -220, 560, 14); if (rack && st.act === PK.ACT.SHOOT && st.p > .32) { const [hx, hy] = PK.grip(r, () => true, PK.pose(r, { ...st, p: .29 }), { ...st, p: .29 }, 2), k = (st.p - .32) * 1100; pg.fillStyle = '#3a7bff'; pg.beginPath(); pg.arc(hx + 110 + k, hy, st.special ? 46 : 19, 0, 7); pg.fill(); } }
+    else { PK.paint(pg, sketch, tint()); for (const i of [0, 2]) PK.eye(pg, sketch.e[i], sketch.e[i + 1], PK.EYE + (eye === i ? 5 : 0), look[0], look[1], now % 3400 < 110); }
+    if (!guide || stroke || eye >= 0) return; const c = PK.INKS[ink()].hex; pg.save(); pg.strokeStyle = c; pg.globalAlpha = .5; pg.lineWidth = 9; pg.lineCap = pg.lineJoin = 'round'; pg.setLineDash([3, 19]); pg.lineDashOffset = PK.calm ? 0 : -now / 40;
+    for (const { p } of guide) { pg.beginPath(); for (let i = 0; i < p.length; i += 2) pg.lineTo(p[i], p[i + 1]); pg.stroke(); } pg.restore();
+    const list = guide[Math.floor(now / 2200) % guide.length].p, pts = PK.strokeBeads(list), k = Math.min(1, now % 2200 / 1700) * (pts.length - 1), i = Math.floor(k), a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)]; PK.finger(pg, a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i), 1.15);
   }
 
   // ---------------- the fight ----------------
-  let held = null, hover = null, queued = null; const ring = $('ring');
-  const mine = () => stage.f.find(f => f.id === me);
-  const leap = to => { if (view?.ph !== 'fight') return; const f = mine(); if (!f) return; if (!f.out && f.cd > 30) { queued = { to, until: performance.now() + 500 }; return; } queued = null; toHost({ t: 'leap', k: view.key, x: Math.round(to[0]), y: Math.round(to[1]) }); f.sq = -.2; leaps++; };
-  let leaps = 0;
-  ring.addEventListener('pointerdown', e => { if (view?.ph !== 'fight' || e.button) return; e.preventDefault(); PK.sound.unlock(); const p = [e.clientX, e.clientY]; if (e.pointerType === 'mouse') leap(stage.toWorld(...p)); else { held = p; try { ring.setPointerCapture(e.pointerId); } catch { /* fine without */ } } });
-  ring.addEventListener('pointermove', e => { const p = [e.clientX, e.clientY]; if (e.pointerType === 'mouse') hover = p; else if (held) held = p; });
-  ring.addEventListener('pointerup', e => { if (held) leap(stage.toWorld(e.clientX, e.clientY)); held = null; }); ring.addEventListener('pointercancel', () => { held = null; }); ring.addEventListener('pointerleave', () => { hover = null; });
+  // One control: tap somebody to go and hit them, tap anywhere else to go there. A tap high up is a jump.
+  let held = null, hover = null, sent = 0, lastTo = [0, 0], koBy = {}, hits = +(keep.get('hits') || 0); const ring = $('ring');
+  const mine = () => stage.f.find(f => f.id === me), ask = m => toHost({ t: 'go', k: view.key, ...m });
+  function act(to, drag) {
+    if (view?.ph !== 'fight' || !stage.css) return; const f = mine(), now = performance.now(); if (!f) return; sent = now; lastTo = to; const x = Math.round(to[0]), y = Math.round(to[1]);
+    if (f.out) { if (!drag) ask({ x, y }); return; } const foe = drag ? null : stage.foeAt(...to);
+    if (foe) { ask({ foe: foe.i }); stage.mark = { foe, until: now + 2400 }; if (++hits < 9) { keep.set('hits', hits); if (hits === 2) { stage.hint = false; say(touch ? 'The stick walks and jumps. Or tap where to go' : 'Click anywhere else to walk or jump there', 4500, movesTip); } } } else { ask({ x, y }); stage.mark = { x: to[0], y: to[1], until: now + 700 }; }
+  }
+  ring.addEventListener('pointerdown', e => { if (view?.ph !== 'fight' || e.button || !stage.css) return; e.preventDefault(); PK.sound.unlock(); held = [e.clientX, e.clientY]; try { ring.setPointerCapture(e.pointerId); } catch { /* fine without */ } act(stage.toWorld(...held)); });
+  ring.addEventListener('pointermove', e => { const p = [e.clientX, e.clientY]; if (e.pointerType === 'mouse') hover = p; if (held) held = p; });
+  const release = () => { held = null; }; ring.addEventListener('pointerup', release); ring.addEventListener('pointercancel', release); ring.addEventListener('pointerleave', () => { hover = null; });
   ring.addEventListener('contextmenu', e => e.preventDefault());
-  const KEYS = { ArrowLeft: [-430, -120], a: [-430, -120], ArrowRight: [430, -120], d: [430, -120], ArrowUp: [0, -330], w: [0, -330], ArrowDown: [0, 330], s: [0, 330] };
-  addEventListener('keydown', e => { const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (!k || shown !== 'fight' || e.repeat || e.ctrlKey || e.metaKey) return; e.preventDefault(); PK.sound.unlock(); const f = mine(); if (f) leap(f.out ? [800 + k[0], 0] : [f.x + k[0], f.y + k[1]]); });
-  let tipT;
-  function say(t, ms) { $('tip').textContent = t; clearTimeout(tipT); if (ms) tipT = setTimeout(() => { $('tip').textContent = ''; }, ms); }
-  function tip() { if (!mine()) say('You’re in from the next fight', 6000); else say(touch ? 'Tap where you want to leap. Hit them with your red bits' : 'Click where you want to leap. Hit them with your red bits', view.round === 1 ? 9000 : 3500); }
-  stage.onout = (f, by) => { if (f.id === me) say('You’re out. Tap to drop paper balls on them', 7000); else if (by?.id === me) say(`You knocked out ${f.name}`, 2500); else if (by) say(`${by.name} knocked out ${f.name}`, 2500); };
-  let hudKey = '';
-  function hud() { const key = view.key + stage.f.map(f => f.id + f.out).join(); if (key === hudKey) return; hudKey = key; $('hud').replaceChildren(...stage.f.map(f => el('li', { className: f.out ? 'out' : '', style: `background:${f.tint}` }, f.id === me ? 'You' : f.name))); }
+  // Keyboard: arrows or WASD to move and jump, space to hit.
+  const down = new Set(), KEYS = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'u', w: 'u', ArrowDown: 'd', s: 'd', ' ': 'hit', j: 'hit', z: 'hit', k: 'kick', x: 'kick', l: 'power', c: 'power' }, keyOf = e => KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key], way = () => down.has('r') - down.has('l');
+  addEventListener('keydown', e => {
+    const k = keyOf(e); if (!k || shown !== 'fight' || e.ctrlKey || e.metaKey || e.target.closest?.('dialog') || e.key === ' ' && e.target.closest?.('button')) return; e.preventDefault(); if (e.repeat || view?.ph !== 'fight') return; PK.sound.unlock(); const f = mine(); if (!f) return;
+    if (f.out) { const foe = stage.f.filter(q => !q.out); if (k === 'hit' && foe.length) ask({ x: Math.round(foe[Math.floor(Math.random() * foe.length)].x), y: 40 }); return; }
+    if (k === 'l' || k === 'r') { down.add(k); ask({ dir: way() }); } else if (k === 'u') ask({ up: 1 }); else if (k === 'd') ask({ x: Math.round(f.x), y: Math.round(f.y + 400) }); else { move(k); hits = Math.max(hits, 9); stage.hint = false; }
+  });
+  addEventListener('keyup', e => { const k = keyOf(e); if (down.delete(k) && view?.ph === 'fight') ask({ dir: way() }); }); addEventListener('blur', () => { if (down.size && view?.ph === 'fight') ask({ dir: 0 }); down.clear(); held = null; });
+  // The thumb stick on phones and tablets: left and right walk, up jumps, down drops through a shelf.
+  const stick = $('stick'), knob = stick.firstElementChild; let thumb = null; app.toggleAttribute('data-touch', touch);
+  function lean(e) {
+    const r = stick.getBoundingClientRect(), R = r.width / 2, dx = (e.clientX - r.left - R) / R, dy = (e.clientY - r.top - R) / R, d = Math.max(1, Math.hypot(dx, dy)), t = thumb; knob.style.transform = `translate(${dx / d * R * .55}px, ${dy / d * R * .55}px)`;
+    const dir = Math.abs(dx) > .24 ? Math.sign(dx) : 0, up = dy < -.42, low = dy > .6 && Math.abs(dx) < .6, f = mine(); if (view?.ph !== 'fight' || !f || f.out) return;
+    if (dir !== t.dir) { t.dir = dir; ask({ dir }); } if (up && !t.up) { ask({ up: 1 }); t.at = performance.now(); } if (low && !t.low && !dir) ask({ x: Math.round(f.x), y: Math.round(f.y + 400) }); t.up = up; t.low = low;
+  }
+  stick.addEventListener('pointerdown', e => { e.preventDefault(); PK.sound.unlock(); try { stick.setPointerCapture(e.pointerId); } catch { /* fine without */ } thumb = { id: e.pointerId, dir: 0, up: false, low: false, at: 0 }; stick.classList.add('on'); lean(e); });
+  stick.addEventListener('pointermove', e => { if (thumb?.id === e.pointerId) lean(e); });
+  const letGo = e => { if (thumb && (!e || thumb.id === e.pointerId)) { if (thumb.dir && view?.ph === 'fight') ask({ dir: 0 }); thumb = null; knob.style.transform = ''; stick.classList.remove('on'); } }; for (const n of ['pointerup', 'pointercancel']) stick.addEventListener(n, letGo); stick.addEventListener('contextmenu', e => e.preventDefault());
+  // The three attacks, as buttons. On a computer they also show which key to press.
+  const pads = Object.fromEntries(['hit', 'kick', 'power'].map((k, i) => { const c = el('canvas', { width: 128, height: 128 }), name = el('span', {}), b = el('button', { type: 'button' }, c, name, touch ? null : el('kbd', {}, 'JKL'[i])); b.addEventListener('pointerdown', e => { e.preventDefault(); PK.sound.unlock(); move(k, true); }); b.addEventListener('click', e => { if (!e.detail) move(k, true); }); $('moves').append(b); return [k, Object.assign(b, { pic: c, label: name })]; }));
+  $('moves').classList.toggle('keys', !touch); $('moves').addEventListener('contextmenu', e => e.preventDefault());
+  function move(k, button) {
+    const f = mine(); if (view?.ph !== 'fight' || !f || f.out) return; const b = pads[k]; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+    if (k === 'power' && f.full < 100) return PK.sound.play('tick'); if (k === 'hit' && button && !thumb) { const foe = stage.f.filter(q => q !== f && !q.out).sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[0]; if (foe && Math.hypot(foe.x - f.x, foe.y - f.y) > 150) { ask({ foe: foe.i }); stage.mark = { foe, until: performance.now() + 2400 }; return; } } // too far away: walks up to them first
+    if (button && stage.hint && (hits += 1) > 3) { stage.hint = false; keep.set('hits', hits); } ask({ [k]: 1 });
+  }
+  function arm() { const w = designs[me]?.w || 0; for (const [k, b] of Object.entries(pads)) { PK.icon(b.pic, k === 'kick' ? k : k + w); b.label.textContent = k === 'kick' ? 'Kick' : k === 'hit' ? ['Punch', 'Smash', 'Shoot', 'Stab'][w] : PK.WEAPONS[w].power; } }
+  const movesTip = () => { const w = PK.WEAPONS[designs[me]?.w || 0].power.toLowerCase(); say(touch ? `The buttons kick, and do your special: ${w}` : `Press K to kick, and L for ${w}`, 5000); };
+  let tipT, padsAt = 0;
+  function say(t, ms, then) { $('tip').textContent = t; clearTimeout(tipT); if (ms) tipT = setTimeout(() => { $('tip').textContent = ''; if (then && view?.ph === 'fight' && !mine()?.out) then(); }, ms); }
+  function tip() {
+    if (!mine()) return say('You’re in from the next fight', 6000); down.clear(); arm(); const tap = touch ? 'Tap' : 'Click'; stage.hint = hits < 2 ? `${tap} them to attack` : false;
+    if (view.round === 1) say(touch ? 'The yellow ring is you. Tap somebody to hit them' : 'The yellow ring is you. Click somebody to hit them, or use the arrows and J', 8000); else if (view.round === 2) movesTip();
+  }
+  stage.onout = (f, by) => { koBy[f.id] = by ? by.id : 0; if (f.id === me) { stage.hint = false; say(`You’re out. ${touch ? 'Tap' : 'Click'} to drop paper balls on them`, 7000); } };
+  // What just happened, in words, at the top of the screen.
+  stage.onnews = (kind, f, by, part) => {
+    if (kind === 'cut' && part === 'arm' && f.id !== me || kind !== 'out' && stage.f.length > 3 && f.id !== me && by?.id !== me) return; // in a crowd, only what concerns you
+    const who = q => el('b', { style: `background:${q.tint}` }, q.id === me ? 'You' : q.name), out = kind === 'out', li = el('li', { className: out ? 'big' : '' }, ...(out ? by ? [who(by), ' knocked out ', who(f), { 0: ' by landing on their head', 3: ' with a kick', 4: ' with ink', 5: ' with lightning' }[f.why] || ''] : [who(f), f.id === me ? ' are out' : ' is out'] : [who(f), kind === 'eye' ? ' lost an eye' : part === 'leg' ? ' lost a leg' : ' lost part of an arm']));
+    $('news').prepend(li); while ($('news').children.length > 3) $('news').lastChild.remove(); setTimeout(() => li.remove(), out ? 5000 : 2600);
+  };
+  let hudKey = '', chips = [];
+  function hud() {
+    const key = view.key + stage.f.map(f => f.id + f.out).join(); if (key !== hudKey) { hudKey = key; $('hud').replaceChildren(...(chips = stage.f.map(f => el('li', { className: (f.out ? 'out' : '') + (f.id === me ? ' me' : ''), style: `--c:${f.tint}` }, f.face0 ||= PK.portrait(f.design, f.tint, 88), el('span', {}, f.id === me ? 'You' : f.name, el('i', {})))))); }
+    const f = mine(), t = performance.now(); $('moves').hidden = !f || f.out; stick.hidden = !touch || $('moves').hidden; if (stick.hidden && thumb) letGo(); if (thumb?.up && t - thumb.at > 420) { thumb.at = t; ask({ up: 1 }); } // held up: keeps jumping
+    if (t - padsAt > 500) { padsAt = t; const h = $('hud').offsetHeight; stage.pads = [$('moves').offsetWidth, Math.max($('moves').offsetHeight, stick.offsetHeight)]; stage.over = h ? h + 16 : 0; app.style.setProperty('--hud', `${h}px`); }
+    if (touch && stage.css) for (const c of [stick, $('moves')]) if (!c.hidden) { const q = c.getBoundingClientRect(), z = stage.z * stage.css.width / stage.el.width; c.classList.toggle('see', stage.f.some(p => { if (p.out || !p.seen) return false; const x = (p.x - stage.left) * z, y = (p.y - stage.top0) * z; return x > q.left - 14 && x < q.right + 14 && y > q.top - 24 && y < q.bottom; })); } // somebody is behind the buttons: let them show through if (f) { pads.power.style.setProperty('--full', `${f.full ?? 0}%`); pads.power.classList.toggle('full', f.full >= 100); }
+    stage.f.forEach((f, i) => chips[i]?.style.setProperty('--life', `${f.out ? 0 : f.hp}%`));
+  }
 
-  const art = (id, size) => { const p = player(id), d = designs[id]; return d ? PK.portrait(d, PK.TINTS[p?.tint || 0], size) : null; };
+  // Living pictures outside the arena: on the cards before and after a fight, and for the champion.
+  let living = [];
+  const alive = (id, size, how) => { const p = player(id), d = designs[id]; if (!d) return null; const c = el('canvas', { width: size, height: size }), f = PK.doll(d, PK.TINTS[p?.tint || 0]); f.how = how; living.push([c, f]); return c; };
+  function animate(now) {
+    living = living.filter(q => q[0].isConnected); const t = PK.calm ? 0 : now / 1000; living.forEach(([c, f], i) => PK.drawOn(c, f, f.how === 'cheer' ? { ph: 0, run: 0, act: 3, p: 0, air: 0, t } : (t + i * .7) % 3 < 2 ? { ph: t * 9, run: 1, act: 0, p: 0, air: 0, t } : { ph: 0, run: 0, act: 1, p: (t + i * .7) % 3 - 2, air: 0, t }, now));
+  }
+  const art = (id, size, on) => { const p = player(id), d = designs[id]; return d ? PK.portrait(d, PK.TINTS[p?.tint || 0], size, on) : null; }, scars = id => { const f = loaded === view.key && stage.f.find(f => f.id === id); return f ? f.fin || f.on : null; };
+  // Nobody in a fight shares a word of their name with somebody else. Everyone counts in the same order, so all screens agree.
+  const called = id => { const taken = []; for (const k of Object.keys(designs).sort()) { const n = PK.fighterName(designs[k], k, taken); if (k === id) return n; taken.push(...n.split(' ')); } return ''; };
   function showCard() {
-    const c = $('card'), s = view; c.className = s.ph === 'fight' ? '' : 'on'; app.toggleAttribute('data-card', s.ph !== 'fight'); if (s.ph === 'fight') return; c.replaceChildren(); $('tip').textContent = '';
+    const c = $('card'), s = view; c.className = s.ph === 'fight' ? '' : 'on'; app.toggleAttribute('data-card', s.ph !== 'fight'); if (s.ph === 'fight') return; c.replaceChildren(); $('tip').textContent = ''; living = [];
     if (s.ph === 'pause') return c.append(el('h2', {}, 'The host left'), el('p', {}, 'Someone else is running the room now. Carrying on in a moment.'));
     if (dKey !== s.key) return; const list = s.order.filter(id => designs[id] && player(id)), res = s.ph === 'result';
-    c.append(el('h2', {}, res ? `${PK.fighterName(designs[list[0]])} wins` : PK.ARENAS[s.arena].name),
-      el('ul', { className: 'line' + (list.length > 4 ? ' many' : '') }, ...list.map((id, i) => el('li', { className: res && !i ? 'first' : '', style: `animation-delay:${i * .13}s` }, art(id, 300), el('b', {}, PK.fighterName(designs[id])), id === me ? 'by you' : `by ${nameOf(id)}`, res && player(id).delta ? el('div', {}, el('span', { className: 'plus' }, `+${player(id).delta}`)) : null))),
-      el('p', {}, res ? 'Win for 3 points, 1 for each knockout.' : 'Red hurts. Lose both eyes and you’re out.'));
+    const plus = id => res && player(id).delta ? el('span', { className: 'plus' }, `+${player(id).delta}`) : null, out = id => res && koBy[id] ? el('small', {}, `out by ${koBy[id] === me ? 'you' : nameOf(koBy[id])}`) : null, by = id => id === me ? 'by you' : `by ${nameOf(id)}`;
+    // Everybody has to fit on one screen, on any phone: try every number of columns and keep the largest pictures.
+    const W = innerWidth - 28, H = innerHeight, tall = H > W, low = H < 520, rest = res ? list.slice(1) : list, win = res ? Math.min(W * .56, tall ? H * (rest.length > 3 ? .18 : .26) : H * .5, 300) : 0, room = [tall || !res ? W : W - win - 60, H - (low ? 118 : tall ? 210 : 190) - (res && tall ? win + 50 : 0)], text = res ? 40 : low ? 58 : 72, wide = low ? 80 : 92; let size = 0;
+    for (let n = 1; n <= rest.length && (n === 1 || n * (wide + 10) <= room[0]); n++) { const rows = Math.ceil(rest.length / n); size = Math.max(size, Math.min((room[0] - n * 12) / n, room[1] / rows - text - 12, 230)); } size = Math.max(52, Math.floor(size));
+    c.classList.toggle('res', res); c.classList.toggle('side', res && !tall);
+    c.append(el('h2', {}, res ? `${called(list[0])} wins` : PK.ARENAS[s.arena].name), el('div', { className: 'pics' }, res ? el('div', { className: 'first', style: `width:${Math.floor(win)}px` }, alive(list[0], 480, 'cheer'), el('b', {}, by(list[0])), plus(list[0])) : null,
+      el('ul', { className: 'line', style: `--size:${size}px;--wide:${wide}px` }, ...rest.map((id, i) => el('li', { style: `animation-delay:${i * .1}s` }, res ? art(id, 300, scars(id)) : alive(id, 300, ''), el('b', {}, res ? nameOf(id) : called(id)), res ? out(id) : by(id), plus(id))))),
+      el('p', {}, res ? 'Win for 3 points, 1 for each knockout.' : 'Lose both eyes and you’re out. Last one standing wins.'));
   }
 
   // ---------------- the end ----------------
   function finish() {
     const s = view, boss = s.host === me, top = s.order.map(player).filter(Boolean); if (!top.length) return; const w = top[0];
-    $('champ').replaceChildren(...[art(w.id, 640), el('h2', {}, designs[w.id] ? PK.fighterName(designs[w.id]) : w.name), el('p', { className: 'lead', style: 'margin:6px auto' }, w.id === me ? 'Champion, drawn by you' : `Champion, drawn by ${w.name}`)].filter(Boolean));
+    $('champ').replaceChildren(...[(living = [], alive(w.id, 640, 'cheer')), el('h2', {}, designs[w.id] ? called(w.id) : w.name), el('p', { className: 'lead', style: 'margin:6px auto' }, w.id === me ? 'Champion, drawn by you' : `Champion, drawn by ${w.name}`)].filter(Boolean));
     $('table').replaceChildren(...top.map(p => el('li', {}, art(p.id, 108), el('span', {}, p.id === me ? 'You' : p.name, el('small', {}, `${p.wins} won, ${p.kos} knockout${p.kos === 1 ? '' : 's'}`)), el('b', {}, String(p.score)))));
     $('awards').replaceChildren(...s.awards.map(a => el('p', {}, el('b', {}, a.name), `${a.who}, ${a.what}`)));
     $('again').hidden = !boss; $('toLobby').hidden = !boss; $('toLobby').textContent = solo ? 'Change the settings' : 'Back to the room'; $('saveNote').textContent = boss ? '' : 'The host can start another game.';
   }
   $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => toHost({ t: 'lobby' });
   $('save').onclick = async () => {
-    await document.fonts?.ready; const list = view.order.filter(id => designs[id] && player(id)).map(id => ({ by: player(id).name, tint: PK.TINTS[player(id).tint], design: designs[id], fighter: PK.fighterName(designs[id]) }));
+    await document.fonts?.ready; const list = view.order.filter(id => designs[id] && player(id)).map(id => ({ by: player(id).name, tint: PK.TINTS[player(id).tint], design: designs[id], fighter: called(id) }));
     const data = await new Promise(r => PK.poster(list).toBlob(r, 'image/png')), filename = 'paper-knuckles-poster.png', file = new File([data], filename, { type: 'image/png' });
     if (touch && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(file); el('a', { href: url, download: filename }).click(); setTimeout(() => URL.revokeObjectURL(url), 9000); $('saveNote').textContent = 'Saved to your downloads.';
@@ -269,26 +363,30 @@
 
   // ---------------- every frame ----------------
   let show = null, lastSec = -1;
+  // The home page shows four ready-made fighters. The waiting room shows one for everybody in it, in their own colour.
+  const party = new PK.Stage($('party')); let scene = demo, crowd = '';
   function startDemo() {
-    const names = [...PK.drawingNames].sort(() => Math.random() - .5).slice(0, 4), list = names.map((n, i) => ({ id: n, name: '', tint: PK.TINTS[i], design: PK.ready(n, 150) }));
-    show = { sim: new PK.Sim(list, Math.floor(Math.random() * 4), { shrink: 1e9 }), at: {}, was: 0, end: 0 }; demo.load(list, show.sim.arena, null); demo.label = () => {}; demo.live = () => show.sim.snap();
+    const room = shown === 'lobby' && view, names = [...PK.drawingNames].sort(() => Math.random() - .5), arena = room ? 0 : Math.floor(Math.random() * 4); scene = room ? party : demo;
+    const list = room ? view.players.filter(p => p.on).map((p, i) => ({ id: p.id, name: p.name, tint: PK.TINTS[p.tint], design: PK.ready(names[i], PK.INK, (i + 1) % 4) })) : names.slice(0, 4).map((n, i) => ({ id: n, name: '', tint: PK.TINTS[i], design: PK.ready(n, PK.INK, (i + 1) % 4) }));
+    show = { sim: new PK.Sim(list, arena, { shrink: 1e9 }), at: {}, mind: {}, was: 0, end: 0 }; scene.load(list, arena, room ? me : null); scene.live = () => show.sim.snap(); if (list.length === 1) show.sim.order(list[0].id, { x: 420, y: 790 });
   }
   function playDemo(now) {
     const s = show.sim; if (now - show.was < 1000) s.step((now - show.was) / 1000); show.was = now;
-    for (const f of s.left()) { show.at[f.id] ??= now + 700 + Math.random() * 900; if (now > show.at[f.id]) { show.at[f.id] = now + 900 + Math.random() * 1200; const to = PK.botAim(s, f.id); if (to) s.leap(f.id, ...to); } }
-    PK.sound.hush = true; if (s.events.length) { demo.feed({ s: {}, e: s.events }, true); s.events = []; } demo.draw(now); PK.sound.hush = false;
-    if (s.left().length < 2) { show.end ||= now + 2200; if (now > show.end) startDemo(); }
+    for (const f of s.left()) { show.at[f.id] ??= now + 700 + Math.random() * 900; if (now > show.at[f.id]) { const c = PK.think(s, f.id, show.mind[f.id] ??= {}, .3); show.at[f.id] = now + c.wait * 1000; if (c.go) s.order(f.id, c.go); } }
+    PK.sound.hush = true; if (s.events.length) { scene.feed({ s: {}, e: s.events }, true); s.events = []; } scene.draw(now); PK.sound.hush = false;
+    if (s.f.length > 1 && s.left().length < 2) { show.end ||= now + 2200; if (now > show.end) startDemo(); }
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (shown === 'home') playDemo(now); else if (shown === 'draw') drawPad(now);
+    if (shown === 'home' || shown === 'lobby' && $('party').offsetWidth) playDemo(now); else if (shown === 'draw') drawPad(now);
     else if (shown === 'fight' && loaded >= 0) {
-      const f = mine(); if (queued && f) { if (now > queued.until || view.ph !== 'fight') queued = null; else if (f.cd <= 30 || f.out) { const q = queued; queued = null; leap(q.to); } }
-      const p = held || hover; stage.draw(now, p && view?.ph === 'fight' && stage.css ? stage.toWorld(...p) : null);
+      const p = held || hover, to = p && view?.ph === 'fight' && stage.css && stage.z ? stage.toWorld(...p) : null; if (held && to && now - sent > 140 && Math.hypot(to[0] - lastTo[0], to[1] - lastTo[1]) > 45) act(to, true); // hold and drag to lead it around
+      if (view.ph !== 'fight' || mine()?.out) stage.hint = false; stage.draw(now, to); if (view.ph === 'fight') hud();
     }
+    if (living.length && (shown === 'end' || shown === 'fight')) animate(now);
     if (shown === 'draw' && view) { const s = Math.max(0, Math.ceil((endAt - now) / 1000)); if (s !== lastSec) { lastSec = s; $('clock').textContent = s; $('clock').classList.toggle('low', s <= 10); if (s <= 5 && s > 0 && !isReady) PK.sound.play('tick'); if (s === 0 && view.ph === 'draw' && !isReady) { stroke = null; sendSketch(true); } } }
   }
-  addEventListener('resize', () => { stage.css = demo.css = null; });
+  addEventListener('resize', () => { stage.css = demo.css = party.css = null; });
 
   // ---------------- home ----------------
   const hashCode = () => { const h = location.hash.slice(1).toUpperCase(); return /^[A-Z]{5}$/.test(h) ? h : null; };
@@ -297,7 +395,7 @@
   $('enter').onsubmit = e => { e.preventDefault(); const typed = $('code').value.trim().toUpperCase(), h = hashCode(); if (typed) open('join', typed); else if (h) joinLink(h); else open('host'); };
   $('join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
   $('solo').onclick = () => open('solo'); $('leave').onclick = () => quit(); $('logo').onclick = () => { if (['lobby', 'end'].includes(shown)) quit(); };
-  const muteText = () => { $('mute').textContent = PK.sound.off ? 'Sound off' : 'Sound on'; press($('mute'), PK.sound.off); }; $('mute').onclick = () => { PK.sound.unlock(); PK.sound.toggle(); muteText(); };
+  const muteText = () => { $('mute').querySelector('span').textContent = PK.sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', 'Sound'); press($('mute'), PK.sound.off); }; $('mute').onclick = () => { PK.sound.unlock(); PK.sound.toggle(); muteText(); };
   addEventListener('hashchange', () => { if (shown === 'home') label(); }); addEventListener('pointerdown', () => PK.sound.unlock(), { once: true });
 
   $('name').value = keep.get('name') || ''; muteText(); label(); startDemo(); requestAnimationFrame(frame);

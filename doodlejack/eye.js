@@ -32,6 +32,8 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     for (const [name, n, scale] of head.parts) { part[name] = Float32Array.from(new Int8Array(buf, at, n), v => v * scale); at += n; }
     net = { words: head.words, part };
   };
+  // The words it can tell apart.
+  DJ.eyeWords = () => net ? net.words : [];
   // A layer that slides small patterns over the picture, two steps at a time.
   const slide = (x, n, depth, w, bias, k) => {
     const out = bias.length, m = n / 2, pad = k >> 1, y = new Float32Array(m * m * out);

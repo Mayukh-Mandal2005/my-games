@@ -50,16 +50,16 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
               const zig = [[450, 420], [505, 480], [430, 530], [520, 590], [400, 640], [540, 690], [350, 610], [590, 520], [300, 560], [620, 640], [310, 700], [560, 780]];
               for (let i = 0; i < 4; i++) { const k = clamp(f * 4 - i, 0, 1), p = zig.slice(i * 2, i * 2 + 5); if (k > 0) line(c, p.slice(0, 1 + Math.ceil(k * (p.length - 1))), 9, INK); }
             }
-            text(c, String(30 - n), 450, 235, 120);
+            text(c, String(30 - n), 450, 190, 110);
           },
           down(x, y, t) { if (t - last < 25) return; last = t; n++; kick = 22; S.play('tap'); if (n >= 30) { S.play('crack'); S.done(t); } },
-          late: () => partial(n),
+          late: () => partial(n), demo: T => { const i = Math.floor(T / 230); if (i !== n) { n = Math.min(29, i); kick = 22; } return { x: 470, y: 640, down: T % 230 < 110 }; },
         };
       },
     },
 
     flip: {
-      name: 'Flip it', how: 'Tap the moment it jumps', bg: '#7ed0c6', fg: INK, secs: 14, tap: true, show: v => `${Math.round(v / 3)} ms average`,
+      name: 'Flip it', how: 'Wait… and tap the moment it jumps', bg: '#7ed0c6', fg: INK, secs: 14, tap: true, show: v => `${Math.round(v / 3)} ms average`,
       bot: (r, s) => [around(r, s, 750, 1350), 8200 + r() * 700],
       make(S) {
         const waits = [0, 0, 0].map(() => 1100 + S.rnd() * 1900); let i = 0, from = 0, sig = null, sum = 0, note = '', noteAt = -9999, lock = 0;
@@ -69,6 +69,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
             const c = S.c, now = S.now();
             if (!S.idle && i < 3 && sig === null && t - from > waits[i]) { sig = now; S.play('jump'); }
             if (!S.idle && sig !== null && now - sig > 1500) { sum += 1500; note = 'Too slow'; noteAt = t; next(t); }
+            if (S.idle) { const T = (now - S.t0) % 2600; sig = T > 1300 && T < 2100 ? now - T + 1300 : null; }
             const up = sig === null ? 0 : Math.sin(clamp((now - sig) / 450, 0, 1) * Math.PI) * 190 + 40;
             if (sig !== null) { S.flood(YOLK); }
             box(c, 640, 640, 400, 60, 30, '#7a2b1e'); oval(c, 420, 690, 330, 120, INK); oval(c, 420, 675, 290, 92, '#5c2a4c');
@@ -83,22 +84,22 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
             if (late === null || late < 60) { if (late === null) { sum += 700; note = 'Too early!'; noteAt = t; lock = t + 350; S.play('bad'); } return; }
             const ms = Math.min(1500, late); sum += ms; note = Math.round(ms) + ' ms'; noteAt = t; S.play('good'); next(t);
           },
-          late: () => sum + (3 - i) * 1500,
+          late: () => sum + (3 - i) * 1500, demo: T => ({ x: 560, y: 700, down: T % 2600 > 1420 && T % 2600 < 1700 }),
         };
       },
     },
 
     boil: {
-      name: 'Boiled to the second', how: 'Stop the clock in your head', bg: '#e2402f', fg: '#fff', secs: 12, tap: true, show: v => v > 1e6 ? 'Never stopped' : `Off by ${secs(v)}`,
+      name: 'Boiled to the second', how: 'The clock hides. Tap at the right second', bg: '#e2402f', fg: '#fff', secs: 12, tap: true, show: v => v > 1e6 ? 'Never stopped' : `Off by ${secs(v)}`,
       bot: (r, s) => { const v = around(r, s, 60, 900); return [v, 5000 + r() * 1800]; },
       make(S) {
         const goal = 4 + Math.floor(S.rnd() * 4); let at = null;
         return {
           draw(t) {
-            const c = S.c, shown = at ?? t, dim = at !== null ? 1 : clamp(1 - (t - 1600) / 700, 0, 1);
+            if (S.idle) t = S.now() - S.t0; const c = S.c, shown = at ?? t, dim = at !== null ? 1 : clamp(1 - (t - 1600) / 700, 0, 1);
             text(c, `Stop at ${goal}.00`, 450, 215, 82, '#fff');
             dot(c, 450, 590, 285, SHELL); dot(c, 450, 590, 240, '#ffd9cf');
-            if (at === null && dim < 1 && !S.idle) for (let k = 0; k < 5; k++) { const a = t / 700 + k * 1.26; dot(c, 450 + Math.cos(a) * 120, 590 + Math.sin(a * 1.3) * 80, 46 + Math.sin(a * 2) * 10, SHELL); }
+            if (at === null && dim < 1) for (let k = 0; k < 5; k++) { const a = t / 700 + k * 1.26; dot(c, 450 + Math.cos(a) * 120, 590 + Math.sin(a * 1.3) * 80, 46 + Math.sin(a * 2) * 10, SHELL); }
             c.globalAlpha = dim; text(c, (shown / 1000).toFixed(2), 450, 595, 130); c.globalAlpha = 1;
             box(c, 420, 262, 60, 60, 12, SHELL);
             if (at === null) text(c, 'Tap anywhere to stop', 450, 935, 40, '#fff');
@@ -110,7 +111,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     },
 
     count: {
-      name: 'Head count', how: 'How many chicks run past?', bg: '#8fcf4f', fg: INK, secs: 13, show: v => v > 1e6 ? 'No answer' : v < 1e5 ? `Right, in ${secs(v)}` : `Off by ${Math.floor(v / 1e5)}`,
+      name: 'Head count', how: 'Count the chicks that run past', bg: '#8fcf4f', fg: INK, secs: 13, show: v => v > 1e6 ? 'No answer' : v < 1e5 ? `Right, in ${secs(v)}` : `Off by ${Math.floor(v / 1e5)}`,
       bot: (r, s) => { const e = r() < .35 + s * .5 ? 0 : r() < .8 ? 1 : 2, ms = 700 + r() * 1900; return [e * 1e5 + ms, 5300 + ms]; },
       make(S) {
         const n = 8 + Math.floor(S.rnd() * 9), run = Array.from({ length: n }, () => ({ at: S.rnd() * 2700, y: 330 + S.rnd() * 480, dir: S.rnd() < .5 ? 1 : -1, v: .52 + S.rnd() * .3, s: 1.25 + S.rnd() * .5 })).sort((a, b) => a.y - b.y);
@@ -119,7 +120,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
         return {
           draw(t) {
             const c = S.c;
-            if (S.idle) { chick(c, 300, 560, 2.4); chick(c, 560, 640, 1.8, -1); return; }
+            if (S.idle) { const T = S.now() - S.t0; for (const [y, s, d, o] of [[420, 1.8, 1, 0], [560, 2.2, -1, 500], [720, 2, 1, 1100]]) { const x = (T * .55 + o) % 1100 - 100; chick(c, d > 0 ? x : 900 - x, y, s, d, T / 60); } return; }
             if (t < OPEN) { for (const k of run) { const x = -90 + (t - k.at) * k.v; if (x > -90 && x < 990) chick(c, k.dir > 0 ? x : 900 - x, k.y, k.s, k.dir, t / 60); }
               // the hedges hide where chicks come from and go to
               for (const x of [-20, 920]) for (let k = 0; k < 7; k++) dot(c, x, 290 + k * 95, 74, '#3f8a2c'); return; }
@@ -146,7 +147,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
           draw(t) {
             const c = S.c, z = sizes[Math.min(b, 3)]; if (b > 3) { text(c, 'Done!', 450, 580, 130); return; }
             for (let i = 0; i < z * z; i++) {
-              const [x, y, w] = cell(i), s = w / 140, k = i === odd[b] && !S.idle ? kinds[b] : '';
+              const [x, y, w] = cell(i), s = w / 140, k = i === odd[b] ? S.idle ? 'turn' : kinds[b] : '';
               const sh = i === wrong && t - bad < 350 ? Math.sin(t / 18) * 9 : 0;
               c.save(); c.translate(x + sh, y); c.scale(s, s); if (k === 'turn') c.rotate(Math.PI);
               egg(c, 0, 0, 1); const e = k === 'look' ? -5 : 5;
@@ -160,7 +161,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
             for (let i = 0; i < z * z; i++) { const [a, d, w] = cell(i); if (Math.abs(x - a) < w / 2 && Math.abs(y - d) < w / 2) {
               if (i === odd[b]) { b++; S.play('good'); if (b === 4) S.done(t + pen); } else if (t - bad > 300) { pen += 1500; bad = t; wrong = i; S.play('bad'); S.toast('+1.5 s'); } return; } }
           },
-          late: () => partial(b),
+          late: () => partial(b), demo: T => { const [x, y] = cell(odd[0]), f = clamp(T / 900, 0, 1); return { x: 450 + (x - 450) * f, y: 850 + (y + 62 - 850) * f, down: f === 1 && T % 800 < 300 }; },
         };
       },
     },
@@ -173,14 +174,14 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
         const at = cells.map(([i]) => [150 + (i % 4) * 200 + (S.rnd() - .5) * 50, 275 + Math.floor(i / 4) * 195 + (S.rnd() - .5) * 46, (S.rnd() - .5) * .5]); let n = 0, pen = 0, bad = -999;
         return {
           draw(t) {
-            at.forEach(([x, y, a], i) => { if (i < n) return; egg(S.c, x + (t - bad < 300 ? Math.sin(t / 16) * 7 : 0), y, 1.45, SHELL, a); if (!S.idle) text(S.c, String(i + 1), x, y + 8, 62); });
+            at.forEach(([x, y, a], i) => { if (i < n) return; egg(S.c, x + (t - bad < 300 ? Math.sin(t / 16) * 7 : 0), y, 1.45, SHELL, a); text(S.c, String(i + 1), x, y + 8, 62); });
             if (n > 11) text(S.c, 'Done!', 450, 580, 130);
           },
           down(x, y, t) {
             let i = -1, d = 98; at.forEach(([a, b], k) => { const e = Math.hypot(x - a, y - b); if (k >= n && e < d) { d = e; i = k; } }); if (i < 0) return;
             if (i === n) { n++; S.play('peck', n); if (n === 12) S.done(t + pen); } else if (t - bad > 250) { bad = t; pen += 1000; S.play('bad'); S.toast('+1 s'); }
           },
-          late: () => partial(n),
+          late: () => partial(n), demo: T => { const i = Math.floor(T / 700) % 5, f = clamp((T % 700) / 450, 0, 1), p = at[Math.max(0, i - 1)], q = at[i]; n = i; return { x: p[0] + (q[0] - p[0]) * f, y: p[1] + (q[1] - p[1]) * f, down: f === 1 }; },
         };
       },
     },
@@ -205,13 +206,14 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
             c.save(); c.translate(x, -100 + (fall ? fall * fall / 900 : 0)); c.rotate(rot); S.me(c, 0, 0, 170); c.restore(); c.restore();
           },
           move(px) { want = clamp((px - 450) / 380, -1, 1) * .55; }, down(px) { this.move(px); },
+          demo: T => { const s = Math.sin(T / 520); tilt = s * .35; x = -Math.sin(T / 520 + .9) * 120; rot = x / 75; return { x: 450 + s * 260, y: 880, down: true }; },
           late: () => sim < 11800 ? -sim : -12000 - clamp(900 - off / 12 * 6, 0, 900),
         };
       },
     },
 
     drop: {
-      name: 'Egg drop', how: 'Catch the good eggs, not the green ones', bg: '#7ed0c6', fg: INK, secs: 11, hold: true, show: v => `${Math.floor(-v / 1000)} caught`,
+      name: 'Egg drop', how: 'Slide to catch eggs, but not the green ones', bg: '#7ed0c6', fg: INK, secs: 11, hold: true, show: v => `${Math.floor(-v / 1000)} caught`,
       bot: (r, s) => [-(Math.round(8 + s * 6 + r() * 4) * 1000 + r() * 900), 10900],
       make(S) {
         const n = 26, it = Array.from({ length: n }, (_, i) => ({ at: 200 + i * 345 + S.rnd() * 160, x: 90 + S.rnd() * 720, v: .58 + i * .012, bad: S.rnd() < .28, r: S.rnd() * 6 })); let x = 450, want = 450, good = 0, fine = 0, pop = -999, sign = 1;
@@ -224,11 +226,12 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
               if (y > 1100) { e.end = 1; continue; }
               if (e.bad) { egg(c, e.x, y, .95, '#4c7a1f', e.r); line(c, [[e.x - 15, y - 15], [e.x + 15, y + 15]], 9, INK); line(c, [[e.x + 15, y - 15], [e.x - 15, y + 15]], 9, INK); } else egg(c, e.x, y, .95, SHELL, Math.sin(t / 200 + e.r) * .4);
             }
-            if (S.idle) { egg(c, 300, 420, .95); egg(c, 620, 560, .95, '#4c7a1f'); }
+            if (S.idle) { const T = (S.now() - S.t0) % 2400, y = 200 + T * .55; if (y < 850) egg(c, 270, y, .95); else if (T < 1700) text(c, '+1', 270, 790, 58); if (T > 700) { egg(c, 650, y - 380, .95, '#4c7a1f'); line(c, [[635, y - 395], [665, y - 365]], 9, INK); line(c, [[665, y - 395], [635, y - 365]], 9, INK); } }
             c.fillStyle = '#b5552b'; c.beginPath(); c.moveTo(x - 125, 860); c.lineTo(x + 125, 860); c.lineTo(x + 92, 975); c.lineTo(x - 92, 975); c.fill(); box(c, x - 135, 842, 270, 32, 16, '#7a2b1e');
             text(c, String(good), x, 925, 56, '#fff'); if (t - pop < 500) text(c, sign > 0 ? '+1' : '−2', x, 800 - (t - pop) / 8, 58, sign > 0 ? INK : RED);
           },
           move(px) { want = clamp(px, 60, 840); }, down(px) { this.move(px); },
+          demo: T => { const C = T % 2400, f = C < 900 ? clamp(C / 700, 0, 1) : clamp(1 - (C - 1500) / 700, 0, 1), px = 560 - 290 * f; want = px; return { x: px + 40, y: 930, down: true }; },
           late: () => -(good * 1000 + Math.min(990, Math.round(fine * 38))),
         };
       },
@@ -253,12 +256,12 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
               S.flood(this.bg); for (const [q, d, col] of [[l, 1, SHELL], [r, -1, YOLK]]) { c.save(); c.translate(nx * g * d, ny * g * d); path(q, col); c.restore(); }
               text(c, `${cut.pct.toFixed(1)}% and ${(100 - cut.pct).toFixed(1)}%`, 450, 200, 58);
             }
-            if (a && b) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / d * 1200, w = (b[1] - a[1]) / d * 1200; c.setLineDash([4, 26]); line(c, [[a[0] - u, a[1] - w], [a[0] + u, a[1] + w]], 9, INK); c.setLineDash([]); }
+            if (a && b) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, far = S.idle ? 0 : 1200, u = (b[0] - a[0]) / d * far, w = (b[1] - a[1]) / d * far; c.setLineDash([4, 26]); line(c, [[a[0] - u, a[1] - w], [a[0] + u, a[1] + w]], 9, INK); c.setLineDash([]); }
           },
           bg: '#b98be8',
           down(x, y) { if (!cut) { a = [x, y]; b = null; } }, move(x, y) { if (a) b = [x, y]; },
           up(t) { if (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) > 70) { const s = EGG.cutArea(shapes[k], a, b); if (s > .02 && s < .98) return finish(t); S.toast('Cut through the shape'); } a = b = null; },
-          late: () => sum + (cut ? 1 - k : 2 - k) * 50000,
+          late: () => sum + (cut ? 1 - k : 2 - k) * 50000, demo: T => { const f = clamp((T % 1900) / 1200, 0, 1); a = [330, 260]; b = [330 + 250 * f, 260 + 640 * f]; return { x: b[0], y: b[1], down: f < 1 }; },
         };
       },
     },
@@ -277,6 +280,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
           down(x, y) { if (!fin) p = [[x, y]]; },
           move(x, y) { if (fin || !p.length) return; const q = p[p.length - 1]; if (Math.hypot(x - q[0], y - q[1]) > 5) p.push([x, y]); },
           up() { if (fin || !p.length) return; const s = EGG.roundness(p); if (s.why) { p = []; return S.toast(s.why); } fin = s.pct; S.play(fin > 90 ? 'good' : 'pop'); S.done((100 - fin) * 1000); },
+          demo: T => { const a = Math.min(TAU, (T % 2300) / 1700 * TAU) - 1.57, pts = []; for (let q = -1.57; q <= a; q += .12) pts.push([450 + Math.cos(q) * 270, 570 + Math.sin(q) * 270]); if (pts.length > 1) line(S.c, pts, 22, YOLK); return { x: 450 + Math.cos(a) * 270, y: 570 + Math.sin(a) * 270, down: true }; },
           late: () => { const s = EGG.roundness(p); return s.why ? 2e6 : (100 - s.pct) * 1000; },
         };
       },
@@ -290,7 +294,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
         let d = 0, on = false, stun = 0, legs = 0, was = false;
         return {
           draw(t, dt) {
-            const c = S.c, k = plan.find(p => t < p.end), sees = !S.idle && t >= k.look, warn = !S.idle && t >= k.warn;
+            const c = S.c, C = S.idle ? (S.now() - S.t0) % 3400 : 0, k = plan.find(p => t < p.end), sees = S.idle ? C > 1900 : t >= k.look, warn = S.idle ? C > 1500 : t >= k.warn; if (S.idle) { on = C < 1800; if (on) legs += dt; d = clamp(C / 1800, 0, 1) * .55; }
             if (sees && !was) S.play('fox'); was = sees;
             if (!S.idle && !S.over && on && t > stun) {
               if (t >= k.look + 170) { d = Math.max(0, d - .17); stun = t + 700; S.play('bad'); S.toast('Spotted!'); }
@@ -310,13 +314,13 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
             if (d < 1) { line(c, [[x - 18, 850], [x - 18 + Math.sin(legs / 45) * 18, 892]], 11, INK); line(c, [[x + 18, 850], [x + 18 - Math.sin(legs / 45) * 18, 892]], 11, INK); c.save(); c.translate(x, 795 - hop); if (t < stun) c.rotate(-.5); S.me(c, 0, 0, 150); c.restore(); }
             box(c, 60, 935, 780, 22, 11, 'rgba(0,0,0,.25)'); if (d > .01) box(c, 60, 935, Math.max(22, 780 * d), 22, 11, YOLK);
           },
-          down() { on = true; }, up() { on = false; }, late: () => partial(Math.min(99, Math.round(d * 100))),
+          down() { on = true; }, up() { on = false; }, late: () => partial(Math.min(99, Math.round(d * 100))), demo: T => ({ x: 620, y: 880, down: T % 3400 < 1800 }),
         };
       },
     },
 
     cups: {
-      name: 'Which cup?', how: 'Follow the egg', bg: '#ff8a4a', fg: INK, secs: 14, show: v => v > 1e6 ? 'No answer' : v < 5000 ? `Right, in ${secs(v)}` : 'Wrong cup',
+      name: 'Which cup?', how: 'Follow the egg, then tap its cup', bg: '#ff8a4a', fg: INK, secs: 14, show: v => v > 1e6 ? 'No answer' : v < 5000 ? `Right, in ${secs(v)}` : 'Wrong cup',
       bot: (r, s) => { const ms = 500 + r() * 1500, e = r() < .5 + s * .4 ? 0 : 5000; return [ms + e, 7600 + ms]; },
       make(S) {
         const start = Math.floor(S.rnd() * 3), swaps = []; let t0 = 1500; for (let i = 0; i < 11; i++) { const a = Math.floor(S.rnd() * 3), b = (a + 1 + Math.floor(S.rnd() * 2)) % 3, ms = 640 - i * 27; swaps.push({ a, b, t: t0, ms }); t0 += ms + 25; }
@@ -324,9 +328,9 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
         const place = t => { const at = [0, 1, 2]; for (const s of swaps) { const i = at.indexOf(s.a), j = at.indexOf(s.b), k = clamp((t - s.t) / s.ms, 0, 1); if (k <= 0) break; if (k < 1) { const e = k * k * (3 - 2 * k), o = at.map(p => [p, 0]); o[i] = [s.a + (s.b - s.a) * e, Math.sin(e * Math.PI)]; o[j] = [s.b + (s.a - s.b) * e, -Math.sin(e * Math.PI)]; return o; } at[i] = s.b; at[j] = s.a; } return at.map(p => [p, 0]); };
         return {
           draw(t) {
-            const c = S.c, pos = place(S.idle ? 0 : t), cup = (x, y, lift) => { c.save(); c.translate(x, y - lift); c.fillStyle = RED; c.beginPath(); c.moveTo(-78, -190); c.lineTo(78, -190); c.lineTo(112, 60); c.quadraticCurveTo(0, 96, -112, 60); c.fill(); box(c, -86, -206, 172, 34, 17, '#a8281c'); c.fillStyle = SHELL; c.fillRect(-95, -70, 190, 40); c.restore(); };
+            if (S.idle) t = (S.now() - S.t0) % 4200; const c = S.c, pos = place(t), cup = (x, y, lift) => { c.save(); c.translate(x, y - lift); c.fillStyle = RED; c.beginPath(); c.moveTo(-78, -190); c.lineTo(78, -190); c.lineTo(112, 60); c.quadraticCurveTo(0, 96, -112, 60); c.fill(); box(c, -86, -206, 172, 34, 17, '#a8281c'); c.fillStyle = SHELL; c.fillRect(-95, -70, 190, 40); c.restore(); };
             c.fillStyle = '#7a2b1e'; c.fillRect(-2000, 660, 5000, 1500);
-            const show = S.idle || t < 900 ? 170 : t < 1300 ? 170 * (1 - (t - 900) / 400) : 0;
+            const show = t < 900 ? 170 : t < 1300 ? 170 * (1 - (t - 900) / 400) : 0;
             [0, 1, 2].sort((a, b) => pos[a][1] - pos[b][1]).forEach(i => {
               const [p, z] = pos[i], x = 165 + p * 285, y = 690 + z * 85, up = open.includes(i) ? 190 : i === start ? show : 0;
               if (up) { oval(c, x, y + 60, 60, 16, 'rgba(0,0,0,.2)'); if (i === start) egg(c, x, y + 8, 1); } cup(x, y, up);

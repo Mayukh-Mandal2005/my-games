@@ -55,7 +55,7 @@ h2{font-size:54px}#cp{margin-top:12px;font-size:20px}
 #score{display:flex;gap:34px;margin-top:20px}#score div{font-size:17px;color:#b4cfca}#score b{display:block;font:700 58px/.9 "Grenze Gotisch",serif;color:var(--bell)}#score div+div b{color:var(--ink)}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}.row button:not(.go){background:#1a525b}.row button:not(.go):hover{background:#22656f}.row .go{flex:1 1 100%}.row button{flex:1 1 auto}.row button:not(.go){padding-inline:12px}
 @media(max-aspect-ratio:4/5){#title{justify-content:space-between;padding:calc(var(--t) + 56px) 22px calc(var(--b) + 8px)}h1{font-size:min(29vw,15vh)}#title p{margin-top:16px}#play{width:100%}#title #best{text-align:center}#hud{gap:16px}#say{top:14%}}
-@media(max-height:480px){#title{gap:14px}h1{font-size:30vh}#title p{margin-top:12px}#hint{bottom:var(--b);left:var(--l);transform:none}#card>div{padding:18px 24px}#cp{margin-top:6px}#score{margin-top:10px}.row{margin-top:14px}h2{font-size:40px}#score b{font-size:42px}}
+@media(max-height:480px){#title{gap:12px}h1{font-size:25vh}#title .fb-link.fb-link{position:absolute;right:var(--r);bottom:var(--b);margin:0}#title p{margin-top:12px}#hint{bottom:var(--b);left:var(--l);transform:none}#card>div{padding:18px 24px}#cp{margin-top:6px}#score{margin-top:10px}.row{margin-top:14px}h2{font-size:40px}#score b{font-size:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* The title screen covers the page, so keep the sound button above it. */
 #sound{z-index:1}

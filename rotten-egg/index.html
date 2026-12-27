@@ -22,7 +22,7 @@
 <div id="app" data-screen="home">
   <header>
     <span id="where"></span>
-    <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+    <button id="mute" class="quiet" type="button" aria-pressed="false" aria-label="Sound"></button>
     <button id="leave" class="quiet go-home" type="button" aria-label="Main page"></button>
   </header>
 
@@ -51,8 +51,8 @@
 
   <main id="stage">
     <div id="bar"><ul id="row"></ul><span id="clock"></span></div>
-    <div id="brief"><h2 id="gname"></h2><p id="how" role="status"></p></div>
-    <div id="field"><span id="count" aria-hidden="true"></span></div>
+    <div id="brief"><h2 id="gname"></h2><p id="how" role="status"></p><p id="stake"></p></div>
+    <div id="field"></div>
     <p id="mine" role="status"></p>
   </main>
 
@@ -60,8 +60,11 @@
     <section class="table">
       <h2 id="head" role="status"></h2>
       <p id="panNote"></p>
-      <div class="box"><ul id="eggs" class="carton"></ul></div>
+      <ol id="rank"></ol>
+      <div class="box" id="eggBox"><ul id="eggs" class="carton"></ul></div>
+      <p id="panTitle"></p>
       <div id="pan"><ul id="fried"></ul></div>
+      <div class="bar" id="solobar"><button id="skip" class="big" type="button">Next round</button><button id="fresh" class="big pale" type="button">New game</button></div>
     </section>
     <section id="side">
       <div id="invite">
@@ -74,12 +77,12 @@
         <button id="addBot" class="mid pale" type="button">Add a computer player</button>
         <button id="start" class="big" type="button">Start the game</button>
         <p id="startNote"></p>
-        <fieldset id="lives"><legend>Shells</legend>
-          <div class="set"><button type="button" value="0">Automatic</button><button type="button" value="1">Thin</button><button type="button" value="2">Normal</button><button type="button" value="3">Thick</button></div>
-          <p>A thin shell breaks at the first crack, a thick one at the third.</p></fieldset>
+        <fieldset id="lives"><legend>Lives</legend>
+          <div class="set"><button type="button" value="0">Auto</button><button type="button" value="1">1</button><button type="button" value="2">2</button><button type="button" value="3">3</button></div>
+          <p>The worst player of every round loses one.</p></fieldset>
       </div>
       <div id="ending">
-        <div class="row"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button></div>
+        <div class="bar"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button></div>
         <p id="overNote">The host can start another match.</p>
         <h3>Round by round</h3><ol id="hist"></ol>
       </div>

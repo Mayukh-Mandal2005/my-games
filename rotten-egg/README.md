@@ -1,10 +1,11 @@
 # Rotten Egg
 
-A last one standing party game for 2 to 12 friends. Everyone plays the same mini-game of about ten seconds, the worst egg cracks, and the last egg standing wins. No sign-up, nothing to install.
+A last one standing party game for 2 to 12 friends. Everyone plays the same mini-game of about ten seconds, the worst player loses a life, and the last egg standing wins. No sign-up, nothing to install.
 
 - **Twelve mini-games:** crack an egg, flip it on time, stop a clock you cannot see, count chicks, find the odd egg, tap numbers in order, balance on a spoon, catch falling eggs, cut a shape in half, draw a circle, sneak past a fox, follow the cup.
+- **No rules to read:** before each mini-game a hand shows what to do and one line says what is at stake. Results are a list from best to worst, with the worst one in red. A new room starts with the three simplest games.
 - **Knocked out is not over:** fried eggs keep playing. They throw yolk on a survivor's screen each round, and the one that beats the most survivors hatches back in once per match (with four or more players).
-- **Computer players** fill empty places, or play a whole match with you.
+- **Computer players** fill empty places, or play a whole match with you. Alone with them, you can skip the waiting and start again when you are out.
 
 ## Put it online
 
@@ -25,7 +26,7 @@ Players first meet on the site's own room server, which works on any network, an
 | File | Job |
 | --- | --- |
 | `games.js` | The twelve mini-games. To add one, add an entry here. |
-| `engine.js` | The rules: rounds, shells, knockouts, yolk, hatching back in. No browser code. |
+| `engine.js` | The rules: rounds, lives, knockouts, yolk, hatching back in. No browser code. |
 | `stage.js` | Runs a mini-game on the canvas: clock, touch, mouse, keys. |
 | `main.js` | Screens, menus, and running the room as host. |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |

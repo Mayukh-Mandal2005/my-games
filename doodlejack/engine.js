@@ -5,6 +5,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
   const W = 1600, H = 1200;            // the drawing's own units, whatever the screen size
   const MAX_POINTS = 24000;            // per drawing, so nobody can flood the room
 
+  DJ.REST = 4000; // after a prank, the artist gets this long in peace
   DJ.PRANKS = {
     marker: { cost: 1, ms: 8000, name: 'Fat marker', did: 'swapped the pen for a fat marker' },
     colour: { cost: 1, ms: 9000, name: 'Colour chaos', did: 'mixed up all the colours' },
@@ -12,14 +13,23 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     quake:  { cost: 2, ms: 8000, name: 'Earthquake', did: 'started an earthquake' },
     ghost:  { cost: 3, ms: 7000, name: 'Invisible ink', did: 'made the ink invisible' },
   };
-  DJ.DEFAULTS = { rounds: 2, secs: 80, pranks: true, faker: true };
+  DJ.DEFAULTS = { rounds: 2, secs: 80, pick: 3, hints: 2, hide: false, desi: false, pranks: true, faker: true, duel: true };
+  DJ.CHOICES = { rounds: [1, 2, 3, 4, 5, 6, 8, 10], secs: [30, 50, 80, 120, 180], pick: [2, 3, 4, 5], hints: [0, 1, 2, 3] };
+  const LETTERS = [0, 0.2, 0.4, 0.65]; // the share of a word's letters that may appear, for each setting of `hints`
   // Only these settings exist, whatever a message or a saved room says.
-  const cleanCfg = c => ({
-    rounds: [1, 2, 3, 4].includes(c.rounds) ? c.rounds : 2, secs: [50, 80, 120].includes(c.secs) ? c.secs : 80,
-    pranks: !!c.pranks, faker: !!c.faker,
-  });
+  const cleanCfg = c => Object.fromEntries(Object.entries(DJ.DEFAULTS).map(([k, usual]) => {
+    const v = c[k] ?? usual; return [k, DJ.CHOICES[k] ? DJ.CHOICES[k].includes(v) ? v : usual : !!v];
+  }));
 
-  const T = { choose: 14000, brief: 7000, stroke: 16000, vote: 30000, steal: 14000, reveal: 7500 }, RUSH = 10000;
+  // The draw-off: everyone draws the same word at the same time, with a catch that changes every time.
+  DJ.TWISTS = {
+    blind: { secs: 25, name: 'Eyes shut', how: 'Your pen leaves no ink that you can see. Trust your hand.' },
+    line:  { secs: 30, name: 'One line', how: 'Lift the pen and your drawing is finished.' },
+    flip:  { secs: 35, name: 'Upside down', how: 'Every drawing gets turned over at the end, so draw it the wrong way up.' },
+    fast:  { secs: 12, name: 'Twelve seconds', how: 'That is all you get.' },
+    fat:   { secs: 30, name: 'Fat pen', how: 'The biggest pen in the box, and nothing else.' },
+  };
+  const T = { ready: 7000, gather: 3000, judge: 25000, choose: 14000, brief: 7000, stroke: 16000, vote: 30000, steal: 14000, reveal: 7500 }, RUSH = 10000;
   // What a right guess is worth: it falls as the clock runs down, and harder words pay more.
   // `left` is the share of the time that remains, from 1 to 0.
   DJ.TIMES = [1, 1, 1.5, 2];
@@ -45,12 +55,27 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     const num = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : lo;
     if (!o || typeof o !== 'object') return null;
     if (o.k === 'u' || o.k === 'x') return { k: o.k };
-    if (o.k === 'f') return { k: 'f', c: num(o.c, 0, 31), p: [num(o.p?.[0], 0, W), num(o.p?.[1], 0, H)] };
+    if (o.k === 'f') return { k: 'f', c: num(o.c, 0, 43), p: [num(o.p?.[0], 0, W), num(o.p?.[1], 0, H)] };
     if ((o.k === 'a' || o.k === 'b') && Array.isArray(o.p) && o.p.length >= 2 && o.p.length <= 400 && o.p.length % 2 === 0) {
       const p = o.p.map((v, i) => num(v, -100, (i % 2 ? H : W) + 100));
-      return o.k === 'a' ? { k: 'a', p } : { k: 'b', c: num(o.c, 0, 31), w: num(o.w, 4, 140), p };
+      return o.k === 'a' ? { k: 'a', p } : { k: 'b', c: num(o.c, 0, 43), w: num(o.w, 4, 140), p };
     }
     return null;
+  }
+
+  // A whole drawing handed in at once. Points that add nothing are left out, so it travels quickly.
+  function cleanSheet(log, twist) {
+    if (!Array.isArray(log)) return [];
+    let list = DJ.compile(log.slice(0, 3000).map(cleanOp).filter(Boolean)); list = list.slice(list.map(o => o.k).lastIndexOf('x') + 1);
+    if (twist === 'line') list = list.filter(o => o.k === 'b').slice(0, 1);
+    const turn = twist === 'flip', out = []; let points = 0;
+    for (const o of list) {
+      const p = o.p.slice(0, 2);
+      for (let i = 2; i < o.p.length; i += 2) if (i === o.p.length - 2 || Math.hypot(o.p[i] - p.at(-2), o.p[i + 1] - p.at(-1)) >= 9) p.push(o.p[i], o.p[i + 1]);
+      if ((points += p.length / 2) > 2500) break;
+      out.push({ ...o, p: turn ? p.map((v, i) => (i % 2 ? H : W) - v) : p, ...(twist === 'fat' && o.k === 'b' ? { w: 90 } : {}) });
+    }
+    return out;
   }
 
   class Game {
@@ -73,7 +98,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       const taken = new Set(this.players.map(p => p.slot));
       let slot = 0; while (taken.has(slot)) slot++;
       const p = {
-        id: 'p' + this.nextId++, name: this.cleanName(name), av: (Array.isArray(av) ? av : []).slice(0, 4).map(n => (n | 0) & 15),
+        id: 'p' + this.nextId++, name: this.cleanName(name), av: (Array.isArray(av) ? av : []).slice(0, 7).map(n => (n | 0) & 31),
         slot, bot, tok, score: 0, ink: 3, on: true, offAt: 0, got: false, delta: 0, pranked: 0, fastest: Infinity,
       };
       this.players.push(p);
@@ -116,12 +141,13 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         did: this.did, n: this.log.length, turn: this.turn,
         players: this.players.map(p => ({
           id: p.id, name: p.name, av: p.av, slot: p.slot, bot: p.bot, on: p.on, score: p.score, ink: p.ink, got: p.got, delta: p.delta,
-          voted: !!fk?.votes[p.id],
+          voted: !!fk?.votes[p.id] || this.duel?.votes[p.id] != null, in: !!this.duel?.sheets[p.id],
         })),
       };
       if (ph === 'choose' && mine) { s.choices = this.choices.map(w => w.word); s.levels = this.choices.map(w => w.lv); }
       if (ph === 'draw') {
-        s.mask = this.mask; s.lv = this.word.lv;
+        s.lv = this.word.lv; if (this.cfg.hide && !mine && !me?.got) s.hid = true; else s.mask = this.mask;
+        s.react = this.cheers[id] || null;
         if (mine || me?.got) s.word = this.word.word;
         if (this.prank) s.prank = { k: this.prank.k, by: this.prank.by, left: Math.max(0, this.prank.end - this.now()) };
         s.cool = Math.max(0, this.cool - this.now());
@@ -131,6 +157,11 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         if (!open && ph !== 'steal') { if (fk.order.includes(id)) s.fk.faker = fk.id === id; if (fk.order.includes(id) && fk.id !== id) s.word = this.word.word; }
         if (ph === 'steal') { s.fk.who = fk.id; if (fk.id === id) s.choices = fk.options; else s.word = this.word.word; }
         if (ph === 'vote') s.fk.my = fk.votes[id] || null;
+      }
+      const du = this.duel;
+      if (du && ph !== 'over') {
+        s.word = this.word.word; s.du = { tw: du.tw, n: du.order.length, mine: du.order.indexOf(id), my: du.votes[id] ?? null };
+        if (ph === 'reveal') Object.assign(s.du, { who: du.order, votes: du.order.map((_, i) => this.fans(i)) });
       }
       if (ph === 'reveal') {
         s.word = this.word.word;
@@ -142,9 +173,9 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     }
     count(react, k) { return Object.values(react).filter(v => v === k).length; }
 
-    // Another player takes over a room whose host vanished. Scores and turn order survive.
+    // Another player takes over a room whose host vanished. Scores and turn order survive, and so do the points from a right guess in the turn that was cut short.
     adopt(view, myId, tok) {
-      this.players = view.players.map(p => ({ ...p, tok: null, on: p.bot || p.id === myId, offAt: this.now(), got: false, delta: 0, pranked: 0, fastest: Infinity }));
+      this.players = view.players.map(p => ({ ...p, score: p.score + (view.ph === 'draw' ? p.delta : 0), tok: null, on: p.bot || p.id === myId, offAt: this.now(), got: false, delta: 0, pranked: 0, fastest: Infinity }));
       this.get(myId).tok = tok;
       this.nextId = 1 + Math.max(0, ...view.players.map(p => +p.id.slice(1)));
       this.cfg = cleanCfg({ ...DJ.DEFAULTS, ...view.cfg }); this.host = myId; this.round = view.round; this.queue = view.queue || [];
@@ -163,7 +194,9 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       this.round = 0; this.queue = []; this.gallery = []; this.awards = [];
       this.next();
     }
-    deal(n, only, from = DJ.words) {
+    // Every word this room may use.
+    words() { return this.cfg.desi ? this.mixed ??= [...DJ.words, ...DJ.desi] : DJ.words; }
+    deal(n, only, from = this.words()) {
       if (only) { const some = from.filter(only); if (some.length >= n) from = some; }
       let fresh = from.filter(w => !this.used.has(w.word));
       if (fresh.length < n) { for (const w of from) this.used.delete(w.word); fresh = [...from]; }
@@ -171,20 +204,23 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       while (out.length < n && fresh.length) out.push(fresh.splice(Math.floor(this.rnd() * fresh.length), 1)[0]);
       return out;
     }
-    // Three words to choose from. They get harder from the first round to the last.
+    // The words to choose from, three unless the host changed it. They get harder from the first round to the last.
     // `bot`: computer players get words they know how to draw.
     offer(bot) {
       const only = w => !bot || DJ.canDraw(w.word);
       const t = this.cfg.rounds > 1 ? (this.round - 1) / (this.cfg.rounds - 1) : 0.5, out = [];
-      for (const lv of t < 0.34 ? [1, 1, 2] : t < 0.67 ? [1, 2, 3] : [2, 2, 3])
-        out.push(this.deal(1, w => (bot ? w.lv <= lv && w.lv >= lv - 1 : w.lv === lv) && !out.includes(w) && only(w))[0]);
+      const n = this.cfg.pick, levels = t < 0.34 ? [1, 1, 2, 1, 2] : t < 0.67 ? [1, 2, 3, 2, 1] : [2, 2, 3, 1, 3];
+      for (const lv of n === 2 ? [levels[0], levels[2]] : levels.slice(0, n)) {
+        const desi = this.cfg.desi && !bot && this.rnd() < 0.5; // half of them, when the room asks for desi words
+        out.push(this.deal(1, w => (bot ? w.lv <= lv && w.lv >= lv - 1 : w.lv === lv && (!this.cfg.desi || !!w.desi === desi)) && !out.includes(w) && only(w))[0]);
+      }
       return out;
     }
     shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-    fresh() { this.did++; this.log = []; this.points = 0; this.prank = null; this.cool = 0; this.rush = false; this.last = null; for (const p of this.players) { p.got = false; p.delta = 0; } }
+    fresh() { this.did++; this.log = []; this.points = 0; this.prank = null; this.cool = 0; this.rush = false; this.last = null; this.cheers = {}; for (const p of this.players) { p.got = false; p.delta = 0; } }
 
     next() {
-      this.fake = null; this.turn = null; this.word = null;
+      this.fake = null; this.duel = null; this.turn = null; this.word = null;
       if (this.active().length < 2) { this.lobby('Everyone else left, so the game stopped.'); return; }
       for (;;) {
         if (!this.queue.length) {
@@ -194,10 +230,13 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
           // Alone with computer players, you see one of them draw before it is your turn.
           const people = this.active().filter(p => !p.bot), bot = this.active().find(p => p.bot);
           if (people.length === 1 && bot) this.queue = [bot.id, people[0].id, ...this.queue.filter(id => id !== bot.id && id !== people[0].id)];
+          // The draw-off comes at a different moment each round, but never first.
+          if (this.cfg.duel) this.queue.splice(2 + Math.floor(this.rnd() * (this.queue.length - 1)), 0, 'duel');
           if (this.cfg.faker) this.queue.push('faker');
         }
         const id = this.queue.shift();
         if (id === 'faker') { if (this.active().length >= 3) return this.startFaker(); continue; }
+        if (id === 'duel') { if (this.active().length >= 3) return this.startDuel(); continue; }
         const p = this.get(id);
         if (!p?.on) { if (this.active().length < 2) return this.lobby(); continue; }
         this.fresh(); this.turn = id; this.phase = 'choose';
@@ -206,7 +245,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         return this.change();
       }
     }
-    lobby(text) { this.phase = 'lobby'; this.fake = null; this.turn = null; this.players = this.players.filter(p => p.on); if (text) this.say(null, { k: 'sys', text }); this.change(); }
+    lobby(text) { this.phase = 'lobby'; this.fake = null; this.duel = null; this.turn = null; this.players = this.players.filter(p => p.on); if (text) this.say(null, { k: 'sys', text }); this.change(); }
 
     pick(i) {
       this.word = this.choices[i] || this.choices[0]; this.used.add(this.word.word);
@@ -214,8 +253,9 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       this.phase = 'draw'; this.time(this.cfg.secs * 1000);
       this.mask = this.word.word.replace(/[\p{L}\p{N}]/gu, '_');
       // Letters appear one by one, from a third of the way in until just before the end.
-      const letters = this.mask.split('_').length - 1, n = letters < 3 ? 0 : Math.min(6, Math.max(1, Math.floor(letters * 0.4)));
+      const letters = this.mask.split('_').length - 1, share = LETTERS[this.cfg.hints], n = letters < 3 || !share || this.cfg.hide ? 0 : Math.min(share > 0.5 ? 12 : 6, Math.max(1, Math.floor(letters * share)));
       this.hints = Array.from({ length: n }, (_, i) => n === 1 ? 0.4 : 0.65 - 0.55 * i / (n - 1));
+      const artist = this.get(this.turn); if (artist) this.say(null, { k: 'turn', text: `${artist.name} is drawing now` });
       this.change();
     }
     hint() {
@@ -274,7 +314,8 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     reveal(why, by, got) {
       for (const p of this.players) { p.score += p.delta; if (!this.fake) p.ink = Math.min(9, p.ink + 1); }
       this.pranksHere = 0; this.prank = null; this.why = why; this.phase = 'reveal'; this.time(T.reveal);
-      this.last = { did: this.did, word: this.word.word, by, byId: this.turn, fake: !!this.fake, got, log: this.log, react: {} };
+      this.last = { did: this.did, word: this.word.word, by, byId: this.turn, fake: !!this.fake, got, log: this.log, react: this.cheers };
+      if (!this.duel) this.say(null, { k: 'word', text: `The word was “${this.word.word}”` });
       if (this.log.length) this.gallery.push(this.get(this.turn)?.bot && !this.fake ? { ...this.last, react: this.last.react, log: DJ.whole(this.log) } : this.last);
       this.change();
     }
@@ -302,7 +343,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       const top = Math.max(0, ...Object.values(n));
       f.caught = top > 0 && n[f.id] === top && Object.values(n).filter(x => x === top).length === 1;
       if (!f.caught || !this.get(f.id)?.on) return this.endFaker();
-      const same = DJ.words.filter(w => w.cat === f.cat && w.word !== this.word.word);
+      const same = this.words().filter(w => w.cat === f.cat && w.word !== this.word.word);
       f.options = this.shuffle([this.word.word, ...this.shuffle(same).slice(0, 5).map(w => w.word)]);
       this.phase = 'steal'; this.time(T.steal); this.change();
     }
@@ -314,6 +355,35 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         else p.delta = (f.votes[id] === f.id ? 80 : 0) + (f.caught && !f.stole ? 50 : 0);
       }
       this.reveal(!f.caught ? 'escaped' : f.stole ? 'stole' : 'caught', null, 0);
+    }
+
+    // ---- the draw-off: the same word for everyone, drawn at the same time. Then all choose a favourite ----
+    startDuel() {
+      this.fresh();
+      const bots = this.active().some(p => p.bot), kinds = Object.keys(DJ.TWISTS).filter(k => k !== this.lastTwist);
+      this.word = this.deal(1, w => w.lv < 3 && (!bots || DJ.canDraw(w.word)))[0]; this.used.add(this.word.word); this.onword?.(this.used);
+      this.lastTwist = kinds[Math.floor(this.rnd() * kinds.length)];
+      this.duel = { tw: this.lastTwist, sheets: {}, order: [], votes: {} };
+      this.phase = 'ready'; this.time(T.ready); this.change();
+    }
+    hand(p, log) {
+      const d = this.duel; if (!d || !['duel', 'gather'].includes(this.phase) || d.sheets[p.id]) return;
+      d.sheets[p.id] = cleanSheet(log, d.tw); this.change(); this.settle();
+    }
+    hang() { // the drawings go up on the wall, in no particular order and with no names
+      const d = this.duel; d.order = this.shuffle(Object.keys(d.sheets).filter(id => d.sheets[id].some(o => o.k === 'b' && o.p.length > 2)));
+      if (d.order.length < 2) { this.say(null, { k: 'sys', text: 'Too few drawings to choose from, so on we go.' }); return this.next(); }
+      this.phase = 'judge'; this.time(T.judge); this.change();
+    }
+    fans(i) { return Object.values(this.duel.votes).filter(v => v === i).length; }
+    endDuel() {
+      const d = this.duel, votes = d.order.map((_, i) => this.fans(i)), top = Math.max(...votes), at = votes.indexOf(top);
+      for (const id of Object.keys(d.votes)) { const p = this.get(id); if (p) p.delta += 20; }
+      d.order.forEach((id, i) => { const p = this.get(id); if (p) p.delta += votes[i] * 60 + (top && votes[i] === top ? 60 : 0); });
+      this.log = d.sheets[d.order[at]]; this.turn = null;
+      this.cheers = Object.fromEntries(Object.entries(d.votes).filter(([, v]) => v === at).map(([id]) => [id, 'love']));
+      this.reveal('duel', this.get(d.order[at])?.name, 0); this.last.byId = d.order[at];
+      for (const p of this.active()) if (!p.bot) this.ops(p.id, 0);
     }
 
     finish() {
@@ -335,11 +405,13 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       if (this.phase === 'lobby' || this.phase === 'over' || this.phase === 'pause') return;
       if (on.length < 2) return this.lobby('Everyone else left, so the game stopped.');
       if (this.phase === 'draw' && on.filter(p => p.id !== this.turn).every(p => p.got)) this.endDraw('all');
+      if (['duel', 'gather'].includes(this.phase) && on.every(p => this.duel.sheets[p.id])) this.hang();
+      if (this.phase === 'judge' && on.every(p => this.duel.votes[p.id] != null)) this.endDuel();
       if (this.phase === 'vote' && this.fake.order.every(id => !this.get(id)?.on || this.fake.votes[id])) this.tally();
     }
     tick() {
       const t = this.now();
-      if (this.prank && t >= this.prank.end) { this.prank = null; this.cool = t + 4000; this.change(); }
+      if (this.prank && t >= this.prank.end) { this.prank = null; this.cool = t + DJ.REST; this.change(); }
       if (this.turn && ['choose', 'draw', 'stroke'].includes(this.phase)) {
         const p = this.get(this.turn);
         if (!p || (!p.on && t - p.offAt > 6000)) {
@@ -353,6 +425,10 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         case 'choose': this.pick(Math.floor(this.rnd() * this.choices.length)); break;
         case 'draw': this.endDraw('time'); break;
         case 'brief': this.stroke(); break;
+        case 'ready': this.phase = 'duel'; this.time(DJ.TWISTS[this.duel.tw].secs * 1000); this.change(); break;
+        case 'duel': this.phase = 'gather'; this.time(T.gather); this.change(); break; // the last sheets are still on their way
+        case 'gather': this.hang(); break;
+        case 'judge': this.endDuel(); break;
         case 'stroke': this.fake.step++; this.stroke(); break;
         case 'vote': this.tally(); break;
         case 'steal': this.endFaker(); break;
@@ -376,11 +452,21 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
           if (this.phase === 'vote' && f.order.includes(id) && f.order.includes(m.who) && m.who !== id) { f.votes[id] = m.who; this.change(); this.settle(); }
           break;
         }
+        case 'sheet': this.hand(p, m.log); break;
+        case 'fav': {
+          const d = this.duel; if (this.phase === 'judge' && Number.isInteger(m.i) && d.order[m.i] && d.order[m.i] !== id) { d.votes[id] = m.i; this.change(); this.settle(); }
+          break;
+        }
+        case 'wall': if (this.duel?.order.length && m.d === this.did) this.send(id, { t: 'wall', d: this.did, list: this.duel.order.map(q => this.duel.sheets[q]) }); break;
         case 'steal': if (this.phase === 'steal' && this.fake.id === id) { this.fake.stole = m.word === this.word.word; this.endFaker(); } break;
-        case 'react': if (this.phase === 'reveal' && this.last && ['love', 'lol'].includes(m.k)) { this.last.react[id] = m.k; this.change(); } break;
+        case 'react': // what people think of a drawing, while it is being made or after. The awards count these.
+          if (!['love', 'lol'].includes(m.k) || id === this.turn && this.phase === 'draw' || !(this.phase === 'draw' && !this.fake || this.phase === 'reveal' && this.last)) break;
+          if (this.cheers[id] === m.k && this.now() - (p.cheered || 0) < 1500) break;
+          p.cheered = this.now(); this.cheers[id] = m.k; this.all({ t: 'cheer', k: m.k, by: id }); this.change(); break;
         case 'ping': // catches up anyone who missed a message
           if (m.v !== this.v && !this.dirty) this.send(id, { t: 'v', s: this.view(id) });
           if (this.turn === id && m.d === this.did && m.n > this.log.length && ['draw', 'stroke'].includes(this.phase)) this.send(id, { t: 'need', d: this.did, n: this.log.length });
+          else if (['duel', 'gather'].includes(this.phase) && m.d === this.did) { /* everyone has a drawing of their own */ }
           else if (m.d !== this.did ? this.log.length : m.n !== this.log.length) this.ops(id, m.d === this.did && m.n < this.log.length ? m.n : 0);
           this.send(id, { t: 'pong' });
           break;
@@ -394,9 +480,17 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         case 'start': if (boss && ['lobby', 'over'].includes(this.phase)) this.start(); break;
         case 'lobby': if (boss && this.phase === 'over') this.lobby(); break;
         case 'bot': if (boss && this.phase === 'lobby') DJ.addBot(this); break;
-        case 'kick': { const q = this.get(m.who); if (boss && q && q.id !== id) { this.onkick?.(q); this.leave(q.id); this.players = this.players.filter(r => r !== q); this.change(); } break; }
+        case 'kick': { const q = this.get(m.who); if (q && q.id !== id && q.id !== this.host) { if (boss) this.remove(q); else if (!q.bot) this.against(p, q); } break; }
       }
       this.flush();
+    }
+    remove(q) { this.onkick?.(q); this.leave(q.id); this.players = this.players.filter(r => r !== q); this.change(); }
+    // Anyone may ask for someone to go. It takes half of the other people, and never fewer than two.
+    against(p, q) {
+      const people = this.active().filter(r => !r.bot && r !== q); q.out ??= new Set(); if (q.out.has(p.id)) return; q.out.add(p.id);
+      const votes = people.filter(r => q.out.has(r.id)).length, need = Math.max(2, Math.ceil(people.length / 2));
+      this.say(null, { k: 'sys', text: `${p.name} wants ${q.name} to go (${votes} of ${need} votes)` });
+      if (votes >= need) this.remove(q);
     }
     ops(id, from) { this.send(id, { t: 'ops', d: this.did, n: from, log: this.log.slice(from) }); }
     op(p, m) {

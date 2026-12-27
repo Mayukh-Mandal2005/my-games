@@ -66,7 +66,7 @@ var MA = globalThis.MA || (globalThis.MA = {});
 
     tick() {
       const w = this.w, was = w.ph, from = w.n;
-      for (const p of this.players) if (p.bot && p.on) { const q = this.person(p.id); if (q) MA.think(w, q, this.minds[p.id] ||= {}, this.round < 2 ? .25 : .45); }
+      for (const p of this.players) if (p.bot && p.on) { const q = this.person(p.id); if (q) MA.think(w, q, this.minds[p.id] ||= {}, this.players.filter(p => !p.bot).length === 1 ? [-.2, .1, .3][this.round - 1] ?? .45 : this.round < 2 ? .25 : .45); } // gentle at first when you are learning alone
       MA.step(w, true, this.hooks);
       for (const [n, kind, id, , by] of w.ev) if (n >= from && kind === 'out' && by !== id) { const p = this.get(by); if (p) p.hits++; }
       if (w.ph !== was) this.dirty = true;

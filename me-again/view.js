@@ -14,7 +14,8 @@ var MA = globalThis.MA || (globalThis.MA = {});
 
     // ---- where things go on the screen ----
     layout(w, o, dt) {
-      const r = o.hole, wide = 2 * MA.HALF_W * w.f + 50, high = 2 * MA.HALF_H * w.f * Q + MA.WALL + 26, fit = min(r.w / wide, r.h / high), follow = o.follow && fit < .52; let s = follow ? .58 : fit;
+      const r = o.hole, wide = 2 * MA.HALF_W * w.f + 50, high = 2 * MA.HALF_H * w.f * Q + MA.WALL + 26, fit = min(r.w / wide, r.h / high), tall = r.h / high, follow = o.follow && (fit < .52 || tall > fit * 1.5);
+      let s = !follow ? fit : fit < .52 ? MA.clamp(tall, .58, .74) : min(tall, fit * 1.6); // a tall tablet: closer, instead of a thin strip in the dark
       s = max(s, .1); const midY = (MA.HALF_H * w.f * Q * 0 - MA.WALL / 2 + 6) * s;
       let ox = r.x + r.w / 2, oy = r.y + r.h / 2 - midY;
       if (follow) { // a small screen: stay close, and move the picture along with you
@@ -88,6 +89,22 @@ var MA = globalThis.MA || (globalThis.MA = {});
       if (w.ph === 'ready' && me && !w.solo && w.round > 1 || w.ph === 'ready' && me) label('You', me.x, me.y * Q - 80 - abs(sin(T * 5)) * 7, px(24), '#fff');
       if (w.ph === 'done' && !w.solo && o.names) { const since = 130 - (w.end - w.t); let i = 0; for (const p of list) if (!p.out && since > 14 + i++ * 4) label('+1', p.x, p.y * Q - 84 - min(12, since * .2), px(26), p.id === o.me ? AMBER : '#fff'); }
       this.words = this.words.filter(q => { q.l -= dt * .8; if (q.l <= 0) return false; if (q.l > 1) return true; c.globalAlpha = min(1, q.l * 3); label(q.text, q.x, q.y * Q - 66 - (1 - q.l) * 34, px(q.size), q.color); return true; }); c.globalAlpha = 1;
+
+      // The past self who shot you last time wears a red mark, and the you they shot asks for help.
+      if (o.marks) for (const [tapes, color, text] of [[o.marks.stop, RED, 'Shot you'], [o.marks.save, AMBER, 'Save me']]) for (const t of new Set(tapes)) {
+        const p = list.find(p => p.id === t.id && p.r === t.r); if (!p) continue; const y = p.y * Q, hot = color === RED;
+        c.strokeStyle = color; c.lineWidth = hot ? 4 : 2.6; c.beginPath(); c.ellipse(p.x, y + 1, 28 + 2 * sin(T * 8), (28 + 2 * sin(T * 8)) * Q, 0, 0, 7); c.stroke();
+        if (hot) { const top = y - 88 - abs(sin(T * 6)) * 6; c.fillStyle = color; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(p.x, top + 13); c.lineTo(p.x - 11, top - 3); c.lineTo(p.x + 11, top - 3); c.closePath(); c.stroke(); c.fill(); label(text, p.x, top - 6 - px(18) * .55, px(18), '#ff8d94'); }
+        else label(text, p.x, y - 78, px(16), color);
+      }
+      // Whoever is out of sight on a small screen gets an arrow at the edge.
+      if (this.camera && (w.ph === 'play' || w.ph === 'ready')) {
+        const r = o.hole, red = new Set((o.marks?.stop || []).map(t => t.id + ':' + t.r)), pad = 15, x0 = (r.x + pad - this.ox) / this.s, x1 = (r.x + r.w - pad - this.ox) / this.s, y1 = (r.y + r.h - pad - this.oy) / this.s, y2 = (r.y + pad - this.oy) / this.s;
+        for (const p of list) {
+          const y = p.y * Q - 24; if (p.id === o.me || p.out || p.x > x0 - 20 && p.x < x1 + 20 && y > y2 - 20 && y < y1 + 20) continue; const hot = red.has(p.id + ':' + p.r), x = MA.clamp(p.x, x0, x1), yy = MA.clamp(y, y2, y1), q = (hot ? 12 : p.ghost ? 7 : 10) / this.s;
+          c.save(); c.translate(x, yy); c.rotate(Math.atan2(y - yy, p.x - x)); c.globalAlpha = p.ghost && !hot ? .6 : 1; c.fillStyle = hot ? RED : MA.UMBRELLAS[p.k].main; c.strokeStyle = hot ? '#fff' : INK; c.lineWidth = (hot ? 5 : 2.5) / this.s; c.lineJoin = 'round'; c.beginPath(); c.moveTo(q, 0); c.lineTo(-q * .7, -q); c.lineTo(-q * .7, q); c.closePath(); c.stroke(); c.fill(); c.restore();
+        } c.globalAlpha = 1;
+      }
 
       // rain, falling upwards while time runs backwards
       c.setTransform(1, 0, 0, 1, 0, 0); if (!this.calm) {

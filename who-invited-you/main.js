@@ -144,7 +144,7 @@
       case 'v': onView(m.s); break;
       case 's': if (view && !demo) scene.snap(m); break;
       case 'fx': if (view && !demo) effect(m); break;
-      case 'do': doing = m.s < 0 ? null : { at: performance.now(), ms: m.ms }; break;
+      case 'do': doing = m.s < 0 ? null : { s: m.s, at: performance.now(), ms: m.ms }; break;
       case 'bye': hop(); break;
       case 'no': quit(WHY[m.why]); break;
     }
@@ -154,6 +154,7 @@
   function onView(s) {
     old = view || {}; view = s; me = s.me; if (code) keep.set('seen', { code, s }, sessionStorage); endAt = performance.now() + s.left;
     const fresh = old.ph !== s.ph || old.round !== s.round, play = ['ready', 'play', 'reveal', 'pause'].includes(s.ph);
+    if (fresh) { $('flash').classList.remove('on'); flashTill = 0; }
     if (play && demo) stopDemo(); if (!play && !demo) startDemo();
     screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game'); body.dataset.phase = s.ph;
     if (s.ph === 'lobby') return lobby(); if (s.ph === 'over') { if (fresh) WY.sound.play('win'); return finish(); }
@@ -166,7 +167,7 @@
     if (s.ev && !old.ev) event(s.ev); evEnd = s.ev ? performance.now() + s.ev.left : 0; scene.ev = s.ev?.k || null;
     if (!s.ev && old.ev && s.ph === 'play') { $('act').classList.remove('now'); if (dancing) dance(false); }
     if (s.role === 'crasher' && s.tasks.length && s.tasks.every(t => t.done) && !old.tasks?.every(t => t.done)) flash('That’s everything! Now slip out of the gate.', true, 3500);
-    if (fresh && s.ph === 'reveal') reveal(); hud(); buttons(); const box = $('side').getBoundingClientRect(); scene.block = [box.right, box.bottom];
+    if (fresh && s.ph === 'reveal') reveal(); hud(); buttons(); const box = $('side').getBoundingClientRect(); scene.block = [box.right, box.bottom]; $('flash').style.top = `max(21%, ${Math.round(box.bottom + 10)}px)`;
   }
   const touch = matchMedia('(pointer: coarse)').matches;
   let shown = 'home';
@@ -261,9 +262,33 @@
     else { const cups = el('div', { className: 'cups', role: 'img', 'aria-label': `${s.patience} of 5 cups of patience left` }); for (let i = 0; i < 5; i++) { const c = el('span', { className: i < s.patience ? '' : 'out' }); c.innerHTML = CUP; cups.append(c); } side.append(el('b', {}, 'Aunty’s patience'), cups, el('span', {}, `${count(free, 'gatecrasher')} left`)); }
   }
   let dancing = false;
+  // One line that always says what to do next.
+  const near = list => list.reduce((a, b) => { const d = q => Math.hypot(SPOTS[q.s].x - own.x, (SPOTS[q.s].y - own.y) * 1.3); return !a || d(b) < d(a) ? b : a; }, null);
+  let nextJob = null, lastJob = null;
+  function coach(t) {
+    const s = view, r = s.role, tap = touch ? 'Tap' : 'Click'; nextJob = null; if (!own) return '';
+    if (r === 'cousin') return s.st === 'caught' ? `You were caught. ${tap} guests who act odd, to help Aunty` : s.st === 'away' ? `You got away! ${tap} guests who act odd, to help Aunty` : `${tap} guests who act odd, to help Aunty`;
+    if (r === 'aunty') {
+      if (scene.cs[scene.me]?.stun) return 'Oops, a real guest! One cup of patience gone';
+      if (scene.aim >= 0 && target >= 0) return 'Is it this one? Ask, if you’re sure';
+      if (news.length) return `Prank at the ${SPOTS[news[news.length - 1].s].name}! Who is walking away?`;
+      return `${tap} a guest who acts odd, then ask them`;
+    }
+    const left = s.tasks.filter(x => !x.done); nextJob = !left.length ? null : own.moving && left.some(x => x.s === lastJob) ? lastJob : near(left).s; lastJob = nextJob;
+    if (s.ev?.k === 'dance') return dancing ? 'Good, keep dancing' : 'Everyone is dancing! Press Dance';
+    if (s.ev?.k === 'photo') return own.moving ? 'Stop! Stand still for the photo' : 'Good, stay still';
+    const here = doing || (!own.moving && left.find(x => WY.at(own, SPOTS[x.s]))); // the host needs a moment to see us arrive
+    if (here) return `Stay here… ${SPOTS[here.s]?.task.toLowerCase() || ''}`;
+    const aunty = Object.entries(s.sp).some(([i, x]) => { const q = scene.cs[i]; return x.k === 'aunty' && q && Math.hypot(q.x - own.x, q.y - own.y) < 190; });
+    if (aunty && dancing) return 'Aunty is close. Dancing guests look innocent';
+    if (aunty) return 'Aunty is close! Stroll or dance like a guest';
+    if (dancing) return `Next: ${tap.toLowerCase()} the yellow mark to walk there`;
+    if (nextJob == null) return own.moving ? 'Walk, don’t panic. The gate is your way out' : `All done! ${tap} the yellow mark to leave by the gate`;
+    return own.moving ? `${SPOTS[nextJob].name}: ${SPOTS[nextJob].task.toLowerCase()}` : `${tap} the yellow mark: ${SPOTS[nextJob].task.toLowerCase()}`;
+  }
   function buttons() {
     const a = $('act'), r = view?.role; a.hidden = view?.ph !== 'play' || r === 'cousin'; a.textContent = r === 'aunty' ? 'Who invited you?' : dancing ? 'Stop dancing' : 'Dance'; a.classList.toggle('on', r === 'crasher' && dancing); if (r !== 'crasher') a.classList.remove('now');
-    $('tip').textContent = r === 'aunty' ? (touch ? 'Tap to walk. Tap a guest to follow them.' : 'Click or arrow keys to walk, Space to accuse') : r === 'cousin' ? (touch ? 'Tap to walk. Tap a guest to point at them.' : 'Click a guest to point at them') : touch ? 'Tap where you want to walk' : 'Click or arrow keys to walk, Space to dance';
+    $('skip').hidden = !(view?.idle && view.host === me); $('skip').textContent = view?.round < view?.rounds ? 'Skip to the next round' : 'Skip to the end';
   }
 
   // ---------------- moving ----------------
@@ -283,11 +308,14 @@
     if (!live()) return; if (view.role === 'crasher') return dance(!dancing);
     if (view.role === 'aunty' && scene.aim >= 0) { if (view.ev?.k === 'dark') return flash('You can’t see their face in the dark'); toHost({ t: 'acc', c: scene.aim }); target = -1; own.q = []; own.d = -1; hold = null; WY.sound.play('pop'); }
   }
+  $('skip').onclick = () => toHost({ t: 'skip' });
   $('act').onclick = e => { act(); e.currentTarget.blur(); };
   const cv = $('view');
   cv.addEventListener('pointerdown', e => {
     WY.sound.unlock(); if (e.button || !live() || hold) return; e.preventDefault(); document.activeElement?.blur();
-    const r = view.role, hit = r === 'crasher' ? -1 : scene.hit(e.clientX, e.clientY, guest);
+    const r = view.role, pin = r === 'crasher' && (scene.pins || []).find(p => Math.hypot(p.x - e.clientX, p.y - e.clientY) < 30);
+    if (pin) { const to = pin.s < 0 ? GATE : SPOTS[pin.s], off = k => (Math.random() - .5) * to[k] * .8; target = -1; go(to.x + off('rx'), to.y + off('ry')); moveTo = own.q[own.q.length - 1]; lastJob = pin.s; return; }
+    const hit = r === 'crasher' ? -1 : scene.hit(e.clientX, e.clientY, guest);
     if (hit >= 0 && r === 'cousin') { toHost({ t: 'point', c: hit }); return; }
     if (hit >= 0) { if (hit === scene.aim && target === hit) return act(); target = hit; chaseAt = 0; return; }
     target = -1; try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } hold = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), drag: false }; const [x, y] = scene.at(e.clientX, e.clientY); go(x, y); moveTo = own.q[own.q.length - 1];
@@ -328,10 +356,11 @@
     } else if (view) {
       control(t, dt); const c = own || scene.cs[scene.me], s = view, on = s.ph === 'play'; scene.shift = [0, s.ph === 'reveal' ? -innerHeight * .2 : 0]; scene.delay = 170;
       const f = s.ph === 'reveal' && showing >= 0 ? scene.cs[showing] : c; if (f) scene.follow(f.x, f.y, dt, scene.fresh !== s.round + s.ph.slice(0, 1) && s.ph === 'ready'); scene.fresh = s.round + s.ph.slice(0, 1);
-      scene.goal = on ? moveTo : null; scene.reach = on && s.role === 'aunty' ? REACH : 0; scene.padTop = innerWidth <= 760 ? 190 : 120; scene.padBottom = 130; news = news.filter(n => n.till > t);
-      scene.marks = !on ? [] : s.role === 'crasher' ? (s.tasks.every(x => x.done) ? [{ x: GATE.x, y: GATE.y - 20, lift: 40, f: '#0c8f86', text: 'Way out' }] : s.tasks.filter(x => !x.done).map(({ s: i }) => ({ x: SPOTS[i].x, y: SPOTS[i].y - 10, lift: 50, f: '#3d0a2b', text: SPOTS[i].name }))) : news.map(({ s: i }) => ({ x: SPOTS[i].x, y: SPOTS[i].y - 10, lift: 50, f: '#3d0a2b', text: SPOTS[i].name }));
+      scene.goal = on ? moveTo : null; scene.reach = on && s.role === 'aunty' ? REACH : 0; scene.padTop = innerWidth <= 760 ? 190 : 120; scene.padBottom = innerHeight <= 520 ? 70 : 170; news = news.filter(n => n.till > t);
+      scene.marks = !on ? [] : s.role === 'crasher' ? (s.tasks.every(x => x.done) ? [{ s: -1, hot: true, x: GATE.x, y: GATE.y - 20, lift: 40, f: '#0c8f86', text: 'Way out' }] : s.tasks.filter(x => !x.done).sort((a, b) => (a.s === nextJob) - (b.s === nextJob)).map(({ s: i }) => ({ s: i, hot: i === nextJob, x: SPOTS[i].x, y: SPOTS[i].y - 10, lift: 50, f: '#3d0a2b', text: SPOTS[i].name }))) : news.map(({ s: i }) => ({ x: SPOTS[i].x, y: SPOTS[i].y - 10, lift: 50, f: '#3d0a2b', text: SPOTS[i].name }));
       if (on && s.role === 'aunty' && c) { let best = -1, bd = REACH; scene.cs.forEach((q, i) => { if (q.gone || !guest(i)) return; const l = Math.hypot(q.x - c.x, q.y - c.y); if (i === target ? l < REACH : target < 0 && l < bd) { bd = i === target ? -1 : l; best = i; } }); scene.aim = best; $('act').disabled = best < 0 || !!scene.cs[scene.me]?.stun; if (target >= 0 && best < 0) scene.aim = target, $('act').disabled = true; }
       else { scene.aim = -1; $('act').disabled = false; }
+      if (on) { const say = coach(t); if (say !== $('tip').textContent) $('tip').textContent = say; }
       scene.ring = on && doing ? (t - doing.at) / doing.ms : 0;
       const left = Math.max(0, Math.ceil((endAt - t) / 1000)); if (left !== sec) { sec = left; $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('clock').classList.toggle('low', left <= 15); if (on && left <= 5 && left > 0) WY.sound.play('tick'); $('roleWait').textContent = s.ph === 'ready' ? `Starting in ${left}` : ''; }
       WY.sound.mode(s.ev?.k || (badSong > t ? 'bad' : 'soft'));
@@ -349,7 +378,10 @@
   async function joinLink(h, from) { await open('join', h, from); if (!code && $('note').textContent === WHY.noroom) { $('code').value = ''; await open('host', h, from); } }
   $('join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
   $('solo').onclick = () => open('solo'); $('leave').onclick = () => quit();
-  const muteText = () => { $('mute').textContent = WY.sound.off ? 'Sound off' : 'Sound on'; press($('mute'), WY.sound.off); };
+  const muteText = () => {
+    $('mute').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/><path d="${WY.sound.off ? 'M16 9.500l5 5M21 9.500l-5 5' : 'M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11'}"/></svg>`;
+    $('mute').title = WY.sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', $('mute').title); press($('mute'), WY.sound.off);
+  };
   $('mute').onclick = () => { WY.sound.unlock(); WY.sound.toggle(); WY.sound.band(true); muteText(); };
   addEventListener('hashchange', () => { if (shown === 'home') label(); });
   addEventListener('pointerdown', () => { WY.sound.unlock(); WY.sound.band(true); }); addEventListener('keydown', () => { WY.sound.unlock(); WY.sound.band(true); });

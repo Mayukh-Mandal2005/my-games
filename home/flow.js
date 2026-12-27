@@ -51,8 +51,8 @@ export function createFlow(links, { still = false } = {}) {
     for (const c of cards) {
       if (c.link.parentElement.hidden) continue;
       // Opens while its top edge rises through the lower part of the screen, later towards the edges.
-      const start = c.y - innerHeight * (0.98 - 0.1 * abs(c.side));
-      const end = min(start + innerHeight * 0.42, reach - 2);
+      const start = c.y - innerHeight * (0.98 - 0.06 * abs(c.side));
+      const end = min(start + innerHeight * 0.24, reach - 2);
       const want = c.leaving ? 0 : clamp((y - start) / max(1, end - start), 0, 1);
       c.open += (want - c.open) * min(1, dt * (c.leaving ? 16 : 9));
       if (abs(want - c.open) < 0.002) c.open = want; else busy = true;

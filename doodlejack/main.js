@@ -15,7 +15,7 @@
   const pic = p => el('div', { className: 'pic', pic: DJ.face(p.av) });
   const press = (b, on) => (b.setAttribute('aria-pressed', on), b);
 
-  let face = keep.get('face') || DJ.newFace(), view = null, me = null, code = null, endAt = 0, prankEnd = 0, coolEnd = 0;
+  let face = keep.get('face') || DJ.anyone(), view = null, me = null, code = null, endAt = 0, prankEnd = 0, coolEnd = 0;
   let game = null, bots = null, port = null, conns = null, solo = false, stopLoop = null, missed = 0, eyeOpen = false, joinTok = null, hopping = false;
   const arch = new Map();       // drawings kept for the gallery, by number
   const ink = new DJ.Ink($('ink')); let did = 0;
@@ -31,7 +31,8 @@
     } catch { const t = setInterval(fn, ms); return () => clearInterval(t); }
   };
   const token = () => joinTok ||= keep.get('tok', sessionStorage) || (t => (keep.set('tok', t, sessionStorage), t))(Math.random().toString(36).slice(2) + Date.now().toString(36));
-  const myName = () => $('name').value.trim() || 'Player';
+  const myName = () => $('name').value.trim() || castName().slice(0, 14) || 'Player';
+  const castName = () => DJ.CAST[(face[5] | 0) - 1]?.name || '';
 
   function runHost(p, from) {
     port = p; conns = new Map(); const seen = new Map(), banned = new Set();
@@ -69,6 +70,14 @@
       for (const [id, c] of conns) if (Date.now() - (seen.get(c) || 0) > 75000) { conns.delete(id); game.leave(id); }
     });
     game.flush();
+  }
+  // Beat the clock: one player, no room. The computer's eye has to be open before it can guess.
+  async function runAlone() {
+    busy(true); $('note').textContent = 'Waking the computer up…';
+    try { DJ.openEye(await (await fetch('eye.bin')).arrayBuffer()); } catch { busy(false); $('note').textContent = 'That did not load. Check your internet and try again.'; return; }
+    busy(false); $('note').textContent = ''; DJ.sound.unlock(); keep.set('name', $('name').value.trim()); view = null; arch.clear(); $('chat').replaceChildren(); solo = true; code = null; conns = new Map(); me = 'p1';
+    game = new DJ.Run({ name: myName(), av: face, eyeAv: DJ.botFace(), best: keep.get('best') || 0, used: new Set(keep.get('ran') || []), send: (id, m) => { const c = clone(m); queueMicrotask(() => onMessage(c)); } });
+    game.onword = used => keep.set('ran', [...used]); stopLoop = every(100, () => game.tick()); game.flush();
   }
   // Someone else holds this room now (or the relay dropped us): come back as a player.
   function stepDown() { stopHost(); hop(); }
@@ -147,10 +156,13 @@
     switch (m.t) {
       case 'v': onView(m.s); break;
       case 'op': if (m.d === did && m.n === ink.log.length) ink.push(m.o); break;
-      case 'ops': if (m.d === did && (m.n === 0 ? m.log.length !== ink.log.length : m.n <= ink.log.length && m.n + m.log.length > ink.log.length)) ink.set(ink.log.slice(0, m.n).concat(m.log)); break;
+      case 'ops': if (m.d === did && view?.ph !== 'duel' && view?.ph !== 'gather' && (m.n === 0 ? m.log.length !== ink.log.length : m.n <= ink.log.length && m.n + m.log.length > ink.log.length)) ink.set(ink.log.slice(0, m.n).concat(m.log)); break;
       case 'need': if (m.d === did) ink.log.slice(m.n).forEach((o, i) => toHost({ t: 'op', d: did, n: m.n + i, o })); break;
       case 'chat': chat(m); break;
+      case 'cheer': cheer(m); break;
       case 'gal': arch.set(m.d, m.log); if (view?.ph === 'over') gallery(); break;
+      case 'wall': if (view?.did === m.d) { wall = m; hangWall(); } break;
+      case 'hit': flash(`Yes! ${m.word}. ${m.secs} more seconds`, 'good'); DJ.sound.play('mine'); break;
       case 'bye': hop(); break;
       case 'no': quit(WHY[m.why]); break;
     }
@@ -160,16 +172,20 @@
   function onView(s) {
     old = shown === 'home' ? {} : view || {}; view = s; me = s.me; if (!solo) keep.set('view', s, sessionStorage);
     const t = performance.now(); endAt = t + s.left; prankEnd = s.prank ? t + s.prank.left : 0; coolEnd = s.cool ? t + s.cool : 0;
-    if (s.did !== did) { did = s.did; ink.set([]); pen = null; buffer = []; sent = null; }
+    if (s.did !== did) { did = s.did; ink.set([]); pen = null; buffer = []; sent = null; handed = false; wall = null; }
     if (s.ph === 'reveal' && ink.log.length === s.n) arch.set(did, ink.log);
     const fresh = old.ph !== s.ph || old.did !== s.did, now = s.players.find(p => p.id === me);
     if (fresh) {
+      if (s.ph === 'choose' && s.turn === me || s.ph === 'vote' && s.fk.inIt || s.ph === 'steal' && s.fk.who === me) document.activeElement?.blur(); // the keyboard makes way for the buttons
       if (s.ph === 'choose' && s.turn === me) DJ.sound.play('turn');
       if (s.ph === 'brief') DJ.sound.play('faker'); if (s.ph === 'reveal') DJ.sound.play('reveal'); if (s.ph === 'over') DJ.sound.play('win');
       if (s.ph === 'draw' && s.turn !== me && !touch) $('msg').focus({ preventScroll: true });
-      if (s.ph === 'draw' && s.turn === me) { document.activeElement?.blur(); color = 0; width = 14; tool = 'pen'; flash(`Draw: ${s.word}`); }
+      if (s.ph === 'draw' && s.turn === me) { document.activeElement?.blur(); if (!s.run || s.run.score + arch.size === 0) { color = 0; color2 = 1; width = 14; } tool = 'pen'; flash(`Draw: ${s.word}`); }
+      if (s.ph === 'duel') { document.activeElement?.blur(); color = 0; color2 = 1; width = s.du.tw === 'fat' ? 90 : 14; tool = 'pen'; flash(`Draw: ${s.word}`); DJ.sound.play('turn'); }
+      if (s.ph === 'ready') DJ.sound.play('reveal'); if (s.ph === 'judge') { pen = null; buffer = []; ink.set([]); }
     }
     if (s.ph === 'stroke' && s.turn === me && old.turn !== me) { DJ.sound.play('turn'); document.activeElement?.blur(); }
+    if (s.ph === 'gather' && !handed) handIn();
     if (now?.got && !old.players?.find(p => p.id === me)?.got) DJ.sound.play('mine');
     if (s.prank && !old.prank) { DJ.sound.play('prank'); flash(`${nameOf(s.prank.by)} ${DJ.PRANKS[s.prank.k].did}!`); }
     screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game');
@@ -178,8 +194,9 @@
   const touch = matchMedia('(pointer: coarse)').matches;
   let shown = 'home';
   function screen(s) {
-    if (shown !== s) { shown = s; app.dataset.screen = s; scrollTo(0, 0); if (s === 'home') startDemo(); else stopDemo(); }
-    $('where').textContent = s === 'home' ? '' : solo ? 'Practice game' : s === 'lobby' ? '' : `Room ${code}`;
+    if (shown !== s) { shown = s; app.dataset.screen = document.documentElement.dataset.at = s; scrollTo(0, 0); if (s === 'home') startDemo(); else stopDemo(); }
+    $('where').textContent = s === 'home' || s === 'lobby' ? '' : view?.run ? 'Beat the clock' : solo ? 'Practice game' : `Room ${code}`; $('where').disabled = solo; $('where').title = solo ? '' : 'Copy the link to this room';
+    if (s !== 'game') $('bubbles').replaceChildren();
   }
 
   // ---------------- lobby ----------------
@@ -192,15 +209,24 @@
     $('crowd').replaceChildren(...people.map(p => el('li', {}, pic(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''),
       boss && p.id !== me ? el('button', { type: 'button', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
     $('addBot').hidden = !boss || people.length >= DJ.config.maxPlayers;
-    const c = s.cfg, set = (k, v) => () => { toHost({ t: 'cfg', c: { ...c, [k]: v } }); };
-    const opt = (title, k, list, note) => el('fieldset', { disabled: !boss }, el('legend', {}, title),
-      el('div', { className: 'set' }, ...list.map(([v, text]) => press(el('button', { type: 'button', onclick: set(k, v) }, text), c[k] === v))), note ? el('p', {}, note) : null);
-    $('opts').replaceChildren(
-      opt('Rounds', 'rounds', [[1, '1'], [2, '2'], [3, '3'], [4, '4']]), opt('Time to draw', 'secs', [[50, '50 s'], [80, '80 s'], [120, '2 min']]),
-      opt('Pranks', 'pranks', [[true, 'On'], [false, 'Off']], 'Guess right to earn ink, then spend it on wrecking the drawing.'),
-      opt('Faker round', 'faker', [[true, 'On'], [false, 'Off']], people.length < 3 ? 'Needs three players. Add a computer player to try it.' : 'Everyone adds one line to a drawing. One of you doesn’t know the word.'));
-    $('start').hidden = !boss; $('start').disabled = people.length < 2;
+    options(s.cfg, boss, people.length);
+    $('start').hidden = !boss; $('start').disabled = people.length < 2; $('start').textContent = people.length < 2 ? 'Waiting for one more player' : 'Start the game';
     $('startNote').textContent = !boss ? 'The host starts the game.' : people.length < 2 ? 'You need at least one more player.' : ''; $('startNote').hidden = !$('startNote').textContent;
+  }
+  // Built again only when something in it changed, so an open menu never closes under your finger.
+  function options(c, boss, people) {
+    const box = $('opts'), key = JSON.stringify([c, boss, people < 3]); if (box.dataset.key === key) return; box.dataset.key = key;
+    const send = (k, v) => toHost({ t: 'cfg', c: { ...view.cfg, [k]: v } }), at = document.activeElement?.dataset?.k;
+    const pick = (title, k, text) => { const e = el('select', { disabled: !boss, onchange: () => send(k, +e.value) }, ...DJ.CHOICES[k].map(v => el('option', { value: v, selected: c[k] === v }, text(v)))); e.dataset.k = k; return el('label', { className: 'pick' }, el('span', {}, title), e); };
+    const flip = (title, k, note) => { const e = el('input', { type: 'checkbox', checked: c[k], disabled: !boss, onchange: () => send(k, e.checked) }); e.dataset.k = k; e.setAttribute('role', 'switch'); return el('label', { className: 'flip' }, el('span', {}, el('b', {}, title), el('small', {}, note)), e); };
+    box.replaceChildren(
+      el('div', { className: 'picks' }, pick('Rounds', 'rounds', v => v), pick('Drawing time', 'secs', v => v < 120 ? `${v} seconds` : `${v / 60} minutes`), pick('Words to choose from', 'pick', v => v), pick('Letters shown', 'hints', v => ['None', 'A few', 'Some', 'Most'][v])),
+      flip('Pranks', 'pranks', 'Guess right to earn ink, then spend it on wrecking the drawing.'),
+      flip('Faker round', 'faker', people < 3 ? 'Needs three players. Add a computer player to try it.' : 'Everyone adds one line. One of you doesn’t know the word.'),
+      flip('Draw-off', 'duel', people < 3 ? 'Needs three players. Add a computer player to try it.' : 'Everyone draws the same word at once, with a catch. Then you vote.'),
+      flip('Desi words', 'desi', 'Mixes in jalebi, gully cricket, flying chappal and more.'),
+      flip('Hidden word', 'hide', 'Nobody sees how long the word is, and no letters appear.'));
+    if (at) box.querySelector(`[data-k=${at}]`)?.focus();
   }
   $('start').onclick = () => toHost({ t: 'start' });
   $('addBot').onclick = () => toHost({ t: 'bot' });
@@ -208,49 +234,87 @@
     try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; }
     setTimeout(() => { $('copy').textContent = 'Copy the link'; }, 2500);
   };
+  const copyRoom = async () => { try { await navigator.clipboard.writeText(link()); flash('Link copied', 'good'); } catch { flash(`Room code: ${code}`, 'good'); } };
+  $('where').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(link()); } catch { ok = false; } $('where').textContent = ok ? 'Link copied' : `Room ${code}`; setTimeout(() => screen(shown), 1800); };
   $('share').onclick = () => navigator.share({ title: 'Doodlejack', text: 'Come and draw badly with me', url: link() }).catch(() => {});
 
   // ---------------- playing ----------------
-  let color = 0, width = 14, tool = 'pen', pen = null, buffer = [], sent = null;
+  let color = 0, color2 = 1, width = 14, tool = 'pen', pen = null, buffer = [], sent = null;
   const myPen = () => 20 + (player(me)?.slot || 0);
-  const canDraw = () => view && view.turn === me && (view.ph === 'draw' || (view.ph === 'stroke' && sent !== view.fk.step));
+  // The draw-off: my own sheet stays here until I hand it in, and then all the sheets go up on the wall.
+  let handed = false, wall = null, askedWall = 0;
+  const free = () => view?.ph === 'draw' || view?.ph === 'duel';
+  function handIn() {
+    if (handed) return; if (pen) { flushPen(); ink.rest(); pen = null; } handed = true; toHost({ t: 'sheet', d: did, log: DJ.compile(ink.log).flatMap(cut) }); cv.classList.remove('mine'); $('deck').dataset.key = ''; if (view.ph === 'duel') deck();
+  }
+  const cut = o => { if (!o.p || o.p.length <= 400) return [o]; const out = [{ ...o, p: o.p.slice(0, 400) }]; for (let i = 400; i < o.p.length; i += 400) out.push({ k: 'a', p: o.p.slice(i, i + 400) }); return out; };
+  const canDraw = () => view && view.ph === 'duel' ? !handed : view && view.turn === me && (view.ph === 'draw' || (view.ph === 'stroke' && sent !== view.fk.step));
 
   function play(fresh) {
     const s = view, mine = s.turn === me, art = player(s.turn), fk = s.fk;
-    const list = [...s.players].sort((a, b) => b.score - a.score);
-    $('players').replaceChildren(...list.map(p => el('li', { className: [p.id === me && 'me', p.got && 'got', p.id === s.turn && 'turn', !p.on && 'off'].filter(Boolean).join(' ') }, pic(p),
-      el('div', {}, el('b', {}, p.name), el('small', {}, `${p.score}${s.ph === 'vote' && p.voted ? ', voted' : ''}`)), p.delta ? el('span', { className: 'plus' }, '+' + p.delta) : null)));
-    $('round').textContent = fk ? 'Faker round' : `Round ${s.round}\u00a0of\u00a0${s.cfg.rounds}`;
+    const list = [...s.players].sort((a, b) => b.score - a.score), rank = p => 1 + list.filter(q => q.score > p.score).length;
+    $('players').replaceChildren(...list.map(p => {
+      const li = el('li', { className: [p.id === me && 'me', p.got && 'got', p.id === s.turn && 'turn', !p.on && 'off'].filter(Boolean).join(' ') },
+        el('button', { type: 'button', onclick: () => person(p.id), 'aria-label': `${p.name}, ${p.score} points` }, el('span', { className: 'rank' }, '#' + rank(p)), pic(p),
+          el('div', {}, el('b', {}, p.name, p.id === me ? el('em', {}, ' (you)') : null), el('small', {}, s.run ? p.bot ? 'Guessing' : `${p.score} word${p.score === 1 ? '' : 's'}` : p.score, s.run ? '' : el('span', { className: 'unit' }, ` points${['vote', 'judge'].includes(s.ph) && p.voted ? ', voted' : s.ph === 'duel' && p.in ? ', done' : ''}`))),
+          p.delta ? el('span', { className: 'plus' }, '+' + p.delta) : p.id === s.turn ? el('span', { className: 'busy', pic: DJ.icons.pen }) : null));
+      li.dataset.id = p.id; return li;
+    }));
+    if (!solo && code) $('players').append(el('li', { className: 'more' }, el('button', { type: 'button', onclick: copyRoom }, el('b', {}, 'Copy the link'), el('small', {}, `Room ${code}`))));
+    $('round').textContent = s.run ? `Best ${Math.max(s.run.best, s.run.score)}` : s.du ? 'Draw-off' : fk ? 'Faker round' : `Round ${s.round}\u00a0of\u00a0${s.cfg.rounds}`;
+
+    // The one button that goes with the pen sits at the top corner of the board, where nothing else moves.
+    if (s.run && mine) $('round').replaceChildren(el('button', { type: 'button', className: 'mid handIn', title: 'Costs 3 seconds', onclick: () => toHost({ t: 'skip' }) }, 'Skip'));
+    else if (s.ph === 'duel' && !handed && s.du.tw !== 'line') $('round').replaceChildren(el('button', { type: 'button', className: 'mid handIn', onclick: () => { handIn(); $('round').textContent = 'Draw-off'; } }, 'Done'));
 
     const w = $('word'); w.replaceChildren();
     if (s.word) w.append(s.word); else if (s.mask) {
       const m = el('span', { className: 'mask', 'aria-label': `${s.mask.length} characters` });
-      for (const ch of s.mask) m.append(ch === ' ' ? el('i', { className: 'gap' }) : el('i', { className: /\p{L}|\p{N}|_/u.test(ch) ? '' : 'gap' }, ch === '_' ? '' : ch)); w.append(m);
-    }
-    const sub = s.ph === 'draw' ? (mine ? 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
-    if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
+      for (const ch of s.mask) m.append(ch === ' ' ? el('i', { className: 'gap' }) : el('i', { className: /\p{L}|\p{N}|_/u.test(ch) ? '' : 'gap' }, ch === '_' ? '' : ch));
+      m.append(el('span', { className: 'long' }, s.mask.split(/[^\p{L}\p{N}_]+/u).filter(Boolean).map(t => t.length).join(' ')));
+      w.append(m);
+    } else if (s.hid) w.append('Hidden word');
+    const sub = s.ph === 'draw' ? (mine ? s.run ? 'Get the computer to say it' : 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : s.du && s.ph !== 'reveal' ? DJ.TWISTS[s.du.tw].name : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : s.ph === 'vote' && fk.inIt ? 'Who was faking?' : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
+    const done = s.ph === 'reveal' && !s.du; $('bar').classList.toggle('done', done); if (done) w.append(el('small', {}, outcome(s))); else if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
     worth();
 
     const c = $('ink'), pk = s.prank?.k;
-    c.className = [canDraw() && 'mine', s.ph === 'draw' && mine && ['flip', 'ghost', 'quake'].includes(pk) && pk].filter(Boolean).join(' ');
-    if (fresh || old.turn !== s.turn || s.ph === 'reveal') cover(mine, art);
-    deck(mine, art); if (fresh) $('chat').scrollTop = 1e6;
-    $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
+    c.className = [canDraw() && 'mine', s.ph === 'duel' && !handed && s.du.tw === 'blind' && 'ghost', s.ph === 'draw' && mine && ['flip', 'ghost', 'quake'].includes(pk) && pk].filter(Boolean).join(' ');
+    if (fresh || old.turn !== s.turn || s.ph === 'reveal') cover(mine, art); else if (s.ph === 'judge') hangWall();
+    deck(mine, art); pack(); if (fresh) $('chat').scrollTop = 1e6;
+    app.classList.toggle('drawing', canDraw()); $('game').classList.toggle('crowded', s.ph === 'vote' && s.fk.order.length > 5); $('game').style.setProperty('--row', s.ph === 'vote' ? 116 + 50 * Math.ceil((s.fk.order.length - 1) / 4) + 'px' : '166px'); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
   }
 
-  const LEVELS = ['', 'Easy', 'Medium, points ×1.5', 'Hard, points ×2'];
+  // Something to read while somebody else picks a word. It teaches the parts of the game that nothing else explains.
+  let learnAt = Math.floor(Math.random() * 9);
+  function learn(s) {
+    const c = s.cfg, all = ['The sooner you guess, the more points you get.', 'Tap the heart or the laugh while somebody draws. Everyone sees it float up.', 'Harder words are worth more, up to double.', 'Almost right? The chat tells you, and only you.',
+      ...c.pranks ? ['Guess right to earn 2 ink, then spend it on pranks under the board.', 'Only one prank can run at a time, so pick your moment.'] : [], ...c.faker && s.players.length > 2 ? ['In a faker round one of you doesn’t know the word. Watch for a line that makes no sense.'] : [], ...c.duel && s.players.length > 2 ? ['In a draw-off everyone draws the same word at once, and then you vote.'] : [], ...solo ? [] : ['Tap a player to mute them, or to ask for them to go.']];
+    return all[learnAt++ % all.length];
+  }
+  // The end of a turn. The drawing stays in full view, so the bar above it turns yellow and says how it went. The points are next to the names.
+  function outcome(s) {
+    const got = s.players.filter(p => p.got).length, r = s.rev, mine = player(me)?.delta;
+    const how = s.fk ? { escaped: `${nameOf(r.faker)} faked it and got away`, stole: 'The faker was caught, but knew the word', caught: 'The faker was caught' }[r.why] : r.why === 'all' ? 'Everyone got it' : r.why === 'left' ? 'The artist left' : got ? `${got} of ${s.players.filter(p => p.on && p.id !== s.turn).length} got it` : 'Nobody got it';
+    return how + (mine ? `, +${mine} for you` : '');
+  }
+  const LEVELS = ['', 'Easy', 'Medium, 1.5× points', 'Hard, 2× points'];
   // What a right guess would earn at this moment.
   function worth() {
     const e = $('worth'); if (!e || view.ph !== 'draw') return;
-    const text = `${['', 'Easy word', 'Medium word', 'Hard word'][view.lv]}: ${DJ.worth((endAt - performance.now()) / view.span, view.lv)} points now`;
-    if (e.textContent !== text) e.textContent = text;
+    const kind = `${['', 'Easy word', 'Medium word', 'Hard word'][view.lv]}: `, text = `${DJ.worth((endAt - performance.now()) / view.span, view.lv)} points now`;
+    if (e.textContent !== kind + text) e.replaceChildren(el('span', {}, kind), text);
   }
   function cover(mine, art) {
     const s = view, o = $('over'), fk = s.fk; o.className = ''; o.replaceChildren();
     const h = t => el('h2', {}, t), p = t => el('p', {}, t);
-    if (s.ph === 'choose') {
+    if (s.ph === 'ready' && s.run) { o.className = 'role'; o.append(h('Beat the clock'), p('Draw the word and get the computer to say it. You start with 60 seconds, and every right answer adds more.'), p('Watch out: things go wrong on the way.')); }
+    else if (s.ph === 'ready') { const t = DJ.TWISTS[s.du.tw]; o.className = 'role'; o.append(p('Draw-off! Everyone draws'), h(s.word), el('div', { className: 'twist' }, el('b', {}, t.name), t.how)); }
+    else if (s.ph === 'judge') { o.className = 'wall'; hangWall(); }
+    else if (s.ph === 'reveal' && s.du) { o.className = 'wall'; hangWall(); }
+    else if (s.ph === 'choose') {
       if (mine) o.append(h('Your turn. Pick a word to draw'), el('div', { className: 'cards' }, ...s.choices.map((t, i) => el('button', { type: 'button', onclick: () => toHost({ t: 'pick', i }) }, t, s.levels?.[i] ? el('small', {}, LEVELS[s.levels[i]]) : null))));
-      else o.append(pic(art), h(`${art.name} is picking a word`));
+      else o.append(pic(art), h(`${art.name} is choosing a word`), el('p', { className: 'hintline' }, learn(s)));
     } else if (s.ph === 'brief') {
       o.className = 'role' + (fk.faker ? ' faker' : '');
       if (fk.faker) o.append(h('You are the faker'), p(`Everyone else knows the word. All you know is: ${fk.cat}. Add your line, blend in, and work out what it is.`));
@@ -261,37 +325,105 @@
     } else if (s.ph === 'pause') o.append(h('The host left'), p('Carrying on with the next turn in a moment.'));
   }
 
+  // Everybody's drawing of the same word. While voting they have no names; after it they do.
+  function hangWall() {
+    const s = view, o = $('over'), du = s?.du; if (!du || !['judge', 'reveal'].includes(s.ph)) return;
+    if (wall?.d !== s.did) { if (performance.now() - askedWall > 1500) { askedWall = performance.now(); toHost({ t: 'wall', d: s.did }); } o.replaceChildren(el('p', {}, 'Hanging up the drawings…')); return; }
+    const open = s.ph === 'reveal', key = s.did + s.ph; scratch ??= new DJ.Ink(document.createElement('canvas'));
+    if (o.dataset.wall !== key || !o.querySelector('.sheets')) {
+      o.dataset.wall = key; const n = wall.list.length, top = open ? Math.max(...du.votes) : 0;
+      const box = el('div', { className: 'sheets' }, ...wall.list.map((log, i) => {
+        const c = el('canvas', { width: 480, height: 360 }); scratch.set(log); c.getContext('2d').drawImage(scratch.el, 0, 0, 480, 360);
+        const who = open && player(du.who[i]), v = open && du.votes[i];
+        return el('button', { type: 'button', className: open && top && v === top ? 'top' : '', disabled: open || i === du.mine, 'aria-label': i === du.mine ? 'Your drawing' : `Drawing ${i + 1}`, onclick: () => toHost({ t: 'fav', i }) }, c,
+          open ? el('span', {}, who ? pic(who) : null, el('b', {}, who?.id === me ? 'You' : who?.name || 'Someone'), el('i', {}, v, el('span', {}, ` vote${v === 1 ? '' : 's'}`))) : i === du.mine ? el('span', {}, el('b', {}, 'Yours')) : null);
+      }));
+      box.style.setProperty('--n', n < 5 ? 2 : n < 10 ? 3 : 4); o.replaceChildren(box);
+    }
+    if (!open) [...o.querySelectorAll('.sheets button')].forEach((b, i) => press(b, du.my === i));
+  }
+
   function deck(mine, art) {
-    const s = view, d = $('deck'), key = [s.ph, s.did, s.turn, s.word, s.fk?.my, s.rev?.react, s.prank?.k, s.cool > 0, player(me)?.ink, color, width, tool, sent, s.fk?.step].join('|');
+    const s = view, d = $('deck'), key = [handed, s.du?.my, s.ph === 'duel' && s.players.filter(p => p.on && !p.in).map(p => p.id).join(), s.react, color2, s.ph, s.did, s.turn, s.word, s.fk?.my, s.rev?.react, s.prank?.k, s.cool > 0, player(me)?.ink, color, width, tool, sent, s.fk?.step].join('|');
     if (d.dataset.key === key) return; d.dataset.key = key; d.replaceChildren();
     const say = t => d.append(el('p', {}, t));
-    if (s.ph === 'draw' && mine) {
+    if (s.ph === 'draw' && mine || s.ph === 'duel' && !handed) {
+      const tw = s.du?.tw;
       const redo = () => { d.dataset.key = ''; deck(mine, art); };
-      d.append(el('div', { id: 'colors' }, ...DJ.COLORS.slice(0, 14).map((c, i) => press(el('button', { type: 'button', style: `background:${c}`, 'aria-label': ['Black', 'White', 'Grey', 'Red', 'Orange', 'Yellow', 'Green', 'Light green', 'Blue', 'Sky blue', 'Purple', 'Pink', 'Brown', 'Peach'][i], onclick: () => { color = i; redo(); } }), color === i))));
-      const btn = (label, icon, on, fn) => { const b = el('button', { type: 'button', title: label, 'aria-label': label, onclick: fn, pic: icon }); return on == null ? b : press(b, on); };
-      d.append(el('div', { className: 'tools' }, ...[[7, 6], [14, 11], [36, 18], [80, 26]].map(([w, px]) => btn(`Pen size ${w}`, `<i style="width:${px}px;height:${px}px"></i>`, tool === 'pen' && width === w, () => { width = w; tool = 'pen'; redo(); }))),
-        el('div', { className: 'tools' }, btn('Fill', DJ.icons.fill, tool === 'fill', () => { tool = tool === 'fill' ? 'pen' : 'fill'; redo(); }), btn('Undo', DJ.icons.undo, null, () => mark({ k: 'u' })), btn('Wipe the canvas', DJ.icons.wipe, null, () => mark({ k: 'x' }))));
-    } else if (s.ph === 'draw' && s.cfg.pranks) {
+      const swatch = ([c, name]) => { const b = el('button', { type: 'button', style: `background:${DJ.COLORS[c]}`, title: name, 'aria-label': name, onclick: () => { color = c; if (tool === 'rub') tool = 'pen'; redo(); }, oncontextmenu: e => { e.preventDefault(); color2 = c; redo(); } }); return press(b, color === c && tool !== 'rub'); };
+      const btn = (label, icon, on, fn, key) => { const b = el('button', { type: 'button', title: key ? `${label} (${key})` : label, 'aria-label': label, onclick: fn, pic: icon }); return on == null ? b : press(b, on); };
+      const use = t => () => { tool = t; redo(); };
+      const all = [el('div', { className: 'both', title: 'Left button and right button' }, el('i', { style: `background:${DJ.COLORS[color2]}` }), el('i', { style: `background:${DJ.COLORS[color]}` })), el('div', { id: 'colors' }, ...DJ.PAINTS.map(swatch)),
+        el('div', { className: 'tools' }, btn('Pen', DJ.icons.pen, tool === 'pen', use('pen'), 'B'), btn('Eraser', DJ.icons.rub, tool === 'rub', use('rub'), 'E'), btn('Fill', DJ.icons.fill, tool === 'fill', use('fill'), 'F'), btn('Undo', DJ.icons.undo, null, () => mark({ k: 'u' }), 'U'), btn('Clear everything', DJ.icons.wipe, null, () => mark({ k: 'x' }), 'C')),
+        el('div', { className: 'tools sizes' }, ...SIZES.map((w, i) => btn(`Size ${i + 1}`, `<i style="width:${5 + i * 5}px;height:${5 + i * 5}px"></i>`, width === w, () => { width = w; if (tool === 'fill') tool = 'pen'; redo(); }, i + 1)))];
+      if (tw === 'fat') all.pop(); if (tw === 'line') all[2].replaceChildren(all[2].firstChild);
+      d.append(...all);
+    } else if (s.ph === 'duel' || s.ph === 'gather') { const late = s.players.filter(p => p.on && !p.in && p.id !== me).map(p => p.name); say(late.length ? `Handed in. Still drawing: ${late.join(', ')}` : 'Handed in.');
+    } else if (s.ph === 'judge') say(s.du.my == null ? 'Tap your favourite. The names come at the end.' : 'Vote counted. You can still change it.');
+    else if (s.ph === 'ready') say(s.run ? '' : 'Get your pen ready.');
+    else if (s.ph === 'reveal' && s.du) { const v = s.du.votes, top = Math.max(...v), won = s.du.who.filter((_, i) => top && v[i] === top); say(!won.length ? 'Nobody voted, so nobody wins.' : won.length > 1 ? `${won.sort((a, b) => (b === me) - (a === me)).map(nameOf).join(' and ')} share the win.` : `${nameOf(won[0])} win${won[0] === me ? '' : 's'} the draw-off!`);
+    } else if (s.ph === 'draw' && !s.cfg.pranks) cheers(d);
+    else if (s.ph === 'draw') {
       const inkLeft = player(me)?.ink || 0;
-      d.append(...Object.entries(DJ.PRANKS).map(([k, p]) => el('button', { type: 'button', className: 'prank', disabled: p.cost > inkLeft || !!s.prank || s.cool > 0, onclick: () => toHost({ t: 'prank', k }), pic: DJ.icons[k] }, p.name, el('small', {}, `${p.cost} ink`))));
-      say(`You have ${inkLeft} ink. Prank ${art?.name || 'the artist'}${player(me)?.got ? ' while they draw.' : ', or guess right to earn 2 more.'}`);
+      d.append(...Object.entries(DJ.PRANKS).map(([k, p]) => el('button', { type: 'button', className: 'prank', disabled: p.cost > inkLeft || !!s.prank || s.cool > 0, onclick: () => toHost({ t: 'prank', k }), pic: DJ.icons[k] }, el('span', {}, p.name), el('small', {}, `${p.cost} ink`))));
+      Object.values(DJ.PRANKS).forEach((p, i) => { if (p.cost > inkLeft) d.children[i].dataset.dear = 1; });
+      d.append(el('div', { className: 'under' }, el('p', { id: 'inkNote' }))); cheers(d.lastChild); inkNote();
     } else if (s.ph === 'stroke') {
       say(mine ? (sent === s.fk.step ? 'Nice line.' : 'Your turn. Draw one line, then lift.') : `${art?.name || 'Someone'} is adding a line (${s.fk.step + 1} of ${s.fk.steps})`);
     } else if (s.ph === 'vote') {
-      say(s.fk.inIt ? 'Who was faking?' : 'The artists are voting.');
+      say(s.fk.inIt ? 'Tap the one you suspect.' : 'The artists are voting.');
       if (s.fk.inIt) d.append(...s.fk.order.filter(id => id !== me && player(id)).map(id => press(el('button', { type: 'button', className: 'vote', onclick: () => toHost({ t: 'vote', who: id }) }, pic(player(id)), player(id).name, el('i', { style: `background:${DJ.COLORS[20 + player(id).slot]}` })), s.fk.my === id)));
     } else if (s.ph === 'steal') say(s.fk.who === me ? '' : `It was ${nameOf(s.fk.who)}! They get one chance to name the word.`);
     else if (s.ph === 'reveal') {
-      const r = s.rev, f = nameOf(r.faker), n = s.players.filter(p => p.got).length, was = r.faker === me ? 'were' : 'was';
-      say({ escaped: `${f} ${was} the faker, and got away with it.`, stole: `${f} ${was} the faker. Caught, but guessed the word!`, caught: `${f} ${was} the faker. Caught!` }[r.why] ||
-        (n === 0 ? 'Nobody got it.' : r.why === 'all' ? 'Everyone got it!' : `${n} of you got it.`));
+      const r = s.rev, f = nameOf(r.faker), was = r.faker === me ? 'were' : 'was';
+      if (r.faker) say(`${f} ${was} the faker.`); else say('What do you think of it?');
       if (s.n) d.append(...[['love', 'Masterpiece'], ['lol', 'Beautiful disaster']].map(([k, t]) => press(el('button', { type: 'button', className: 'react', onclick: () => toHost({ t: 'react', k }), pic: DJ.icons[k] }, t), r.react === k)));
     }
   }
-  let flashT; function flash(t) { $('flash').textContent = t; $('flash').classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => $('flash').classList.remove('on'), 2600); }
+  // How much ink you have, and while the pranks are resting, why they can't be used and for how long.
+  function inkNote() {
+    const e = $('inkNote'); if (!e || view.ph !== 'draw') return; const p = player(me), n = p?.ink || 0, wait = Math.ceil(((prankEnd ? prankEnd + DJ.REST : coolEnd) - performance.now()) / 1000);
+    const text = wait > 0 ? ` Next prank in ${wait} s` : p?.got ? ` Prank ${player(view.turn)?.name || 'the artist'}` : ' Guess right for 2 more';
+    if (e.textContent !== `${n} ink.${text}`) e.replaceChildren(el('b', {}, `${n} ink.`), text);
+    for (const b of $('deck').querySelectorAll('.prank')) b.classList.toggle('rest', wait > 0 && !b.dataset.dear);
+  }
+  // On an upright phone the players share one column. Their rows shrink so that all of them stay in view.
+  const tall = matchMedia('(max-width: 760px) and (orientation: portrait)');
+  function pack() {
+    const P = $('players'), n = view?.players.length + !solo, h = tall.matches && shown === 'game' ? P.clientHeight / n : 99; if (!P.clientHeight) return;
+    P.classList.toggle('slim', h < 37); P.classList.toggle('tiny', h < 19);
+  }
+  // A quick word on the drawing while it is being made. It floats up over the canvas on every screen, and counts for the awards.
+  function cheers(d) { d.append(el('div', { className: 'cheers' }, ...[['love', 'I love it'], ['lol', 'It’s hilarious']].map(([k, t]) => press(el('button', { type: 'button', title: t, 'aria-label': t, onclick: () => toHost({ t: 'react', k }), pic: DJ.icons[k] }), view.react === k)))); }
+  function cheer(m) {
+    if (shown !== 'game' || muted.has(m.by)) return; const e = el('span', { className: m.k, pic: DJ.icons[m.k] }); e.append(nameOf(m.by)); e.style.left = 8 + Math.random() * 70 + '%';
+    $('floats').append(e); setTimeout(() => e.remove(), 2400); DJ.sound.play('pop');
+  }
+  // What somebody just said, next to their name.
+  const talkT = new Map();
+  function bubble(id, text, kind = '') {
+    const li = shown === 'game' && !tall.matches && [...$('players').children].find(l => l.dataset.id === id); if (!li) return;
+    const r = li.getBoundingClientRect(), side = getComputedStyle($('players')).display === 'grid'; if (r.right < 10 || r.left > innerWidth - 20) return;
+    talkT.get(id)?.remove(); const b = el('div', { className: `bubble ${kind}${side ? ' side' : ''}` }, text); talkT.set(id, b);
+    if (side) { b.style.left = r.right + 8 + 'px'; b.style.top = r.top + r.height / 2 + 'px'; } else { b.style.left = Math.max(6, Math.min(innerWidth - 150, r.left + 4)) + 'px'; b.style.top = Math.max(r.bottom + 7, $('board').getBoundingClientRect().top + ($('flash').classList.contains('on') ? 18 + $('flash').offsetHeight : 6)) + 'px'; }
+    $('bubbles').append(b); setTimeout(() => b.remove(), 2600);
+  }
+  // Tap a player: mute them, or ask for them to go.
+  const muted = new Set(); let about = null;
+  function person(id) {
+    const p = player(id); if (!p) return; about = id; const boss = view.host === me, self = id === me;
+    $('cardFace').innerHTML = DJ.face(p.av); $('cardName').textContent = p.name; $('cardNote').textContent = self ? 'That’s you.' : id === view.host ? 'Runs this room.' : p.bot ? 'A computer player.' : '';
+    $('cardMute').hidden = self || p.bot; $('cardMute').textContent = muted.has(id) ? 'Hear them again' : 'Mute'; 
+    $('cardOut').hidden = self || id === view.host || !boss && (p.bot || view.players.filter(q => q.on && !q.bot).length < 3); $('cardOut').textContent = boss ? 'Remove from the room' : 'Vote to remove';
+    $('card').showModal();
+  }
+  $('cardMute').onclick = () => { if (!muted.delete(about)) muted.add(about); $('card').close(); };
+  $('cardOut').onclick = () => { toHost({ t: 'kick', who: about }); $('card').close(); };
+  $('cardShut').onclick = () => $('card').close();
+  let flashT; function flash(t, kind = '') { $('flash').textContent = t; $('flash').dataset.kind = kind; $('flash').classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => $('flash').classList.remove('on'), 2600); }
 
   // ---------------- the pen ----------------
-  const cv = $('ink');
+  const cv = $('ink'), SIZES = [7, 14, 28, 48, 90];
   const spot = e => {
     const r = $('board').getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * DJ.W, y = (e.clientY - r.top) / r.height * DJ.H;
     if (cv.classList.contains('flip')) { x = DJ.W - x; y = DJ.H - y; }
@@ -299,17 +431,17 @@
     return [Math.round(x), Math.round(y)];
   };
   function mark(o, drawn) { // add a step to the drawing: on screen now, and to everyone else
-    if (!canDraw()) return; const n = ink.log.length;
+    if (!canDraw()) return; const n = ink.log.length, own = view.ph === 'duel';
     if (o.k === 'f') ink.redraw(); // so a fill meets exactly the same edges on every screen
     if (drawn) ink.log.push(o); else ink.push(o);
-    toHost({ t: 'op', d: did, n, o });
+    if (!own) toHost({ t: 'op', d: did, n, o });
   }
   const flushPen = () => { if (buffer.length) { mark({ k: 'a', p: buffer }, true); buffer = []; } };
   setInterval(flushPen, 50);
   cv.addEventListener('pointerdown', e => {
-    if (!canDraw() || pen || e.button) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); DJ.sound.unlock();
-    const p = spot(e), pk = view.ph === 'draw' && view.prank?.k, c = view.ph === 'stroke' ? myPen() : pk === 'colour' ? Math.floor(Math.random() * 14) : color;
-    if (tool === 'fill' && view.ph === 'draw') return mark({ k: 'f', c, p });
+    if (!canDraw() || pen || (e.button && e.button !== 2)) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); DJ.sound.unlock();
+    const p = spot(e), pk = view.ph === 'draw' && view.prank?.k, c = view.ph === 'stroke' ? myPen() : pk === 'colour' ? Math.floor(Math.random() * 14) : tool === 'rub' ? 1 : e.button === 2 ? color2 : color;
+    if (tool === 'fill' && free()) return mark({ k: 'f', c, p });
     pen = { id: e.pointerId, x: p[0], y: p[1], len: 0 };
     mark({ k: 'b', c, w: view.ph === 'stroke' ? 14 : pk === 'marker' ? 120 : width, p });
   });
@@ -325,17 +457,39 @@
   });
   const lift = e => {
     if (!pen || e.pointerId !== pen.id) return; const len = pen.len; flushPen(); ink.rest();
-    if (len < 4 && view.ph === 'draw') mark({ k: 'a', p: [pen.x + 1, pen.y] }); // a single dot
-    pen = null;
+    if (len < 4 && free()) mark({ k: 'a', p: [pen.x + 1, pen.y] }); // a single dot
+    pen = null; if (view.ph === 'duel' && view.du.tw === 'line' && len > 60) return handIn();
     if (view.ph === 'stroke' && len > 40 && canDraw()) { toHost({ t: 'done', d: did, s: view.fk.step }); sent = view.fk.step; cv.classList.remove('mine'); deck(true); }
   };
   cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && view?.ph === 'draw' && canDraw()) { e.preventDefault(); mark({ k: 'u' }); } });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  const redeck = () => { deck(true, player(me)); tip(); };
+  addEventListener('keydown', e => {
+    if (!free() || !canDraw() || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(), tw = view.du?.tw;
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); mark({ k: 'u' }); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || document.activeElement?.id === 'msg') return;
+    if (tw === 'line' && !SIZES[k - 1] || tw === 'fat' && SIZES[k - 1]) return;
+    if (k === 'b') tool = 'pen'; else if (k === 'e') tool = 'rub'; else if (k === 'f') tool = 'fill'; else if (k === 'u') mark({ k: 'u' }); else if (k === 'c') mark({ k: 'x' });
+    else if (SIZES[k - 1]) width = SIZES[k - 1]; else return;
+    redeck();
+  });
+  // The wheel changes the pen size, and a ring shows how big it is.
+  $('board').addEventListener('wheel', e => { if (!free() || !canDraw() || view.du?.tw === 'fat') return; e.preventDefault(); const i = SIZES.indexOf(width) + (e.deltaY < 0 ? 1 : -1); if (SIZES[i]) { width = SIZES[i]; redeck(); } }, { passive: false });
+  let tipAt = null;
+  function tip(e) {
+    const t = $('tip'); if (e) tipAt = e.type === 'pointerleave' || e.pointerType !== 'mouse' ? null : [e.clientX, e.clientY];
+    t.hidden = !tipAt || !canDraw() || !free() || tool === 'fill'; if (t.hidden) return;
+    const r = $('board').getBoundingClientRect(), d = Math.max(4, (view.prank?.k === 'marker' ? 120 : width) / DJ.W * r.width);
+    t.style.cssText = `left:${tipAt[0] - r.left}px;top:${tipAt[1] - r.top}px;width:${d}px;height:${d}px;background:${tool === 'rub' ? '#fff' : DJ.COLORS[color]}`;
+  }
+  for (const k of ['pointermove', 'pointerleave', 'pointerenter']) cv.addEventListener(k, tip);
 
   // ---------------- chat ----------------
   function chat(m) {
+    if (muted.has(m.by) && ['say', 'secret'].includes(m.k)) return;
+    if (m.by !== me && ['say', 'secret', 'ok'].includes(m.k)) bubble(m.by, m.k === 'ok' ? 'Got it!' : m.text, m.k);
     const li = el('li', { className: m.k === 'prank' ? 'prank-line' : m.k });
-    if (m.k === 'sys' || m.k === 'close') li.textContent = m.text; else li.append(el('b', {}, nameOf(m.by)), m.k === 'ok' || m.k === 'prank' ? ' ' + m.text : ': ' + m.text);
+    if (['sys', 'close', 'turn', 'word'].includes(m.k)) li.textContent = m.text; else li.append(el('b', {}, nameOf(m.by)), m.k === 'ok' || m.k === 'prank' ? ' ' + m.text : ': ' + m.text);
     if (m.k === 'ok' && m.by !== me) DJ.sound.play('good'); else if (m.k === 'say') DJ.sound.play('pop');
     const box = $('chat'), low = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     box.append(li); while (box.children.length > 120) box.firstChild.remove(); if (low) box.scrollTop = box.scrollHeight;
@@ -343,11 +497,23 @@
   $('say').onsubmit = e => { e.preventDefault(); const t = $('msg').value.trim(); if (t) toHost({ t: 'say', text: t }); $('msg').value = ''; };
 
   // ---------------- the end: podium, awards, gallery ----------------
+  // The end of a run alone: how many, whether it is a record, and what it won.
+  function finishRun() {
+    const s = view, n = s.run.score, old = keep.get('best') || 0, best = Math.max(old, n), won = DJ.CAST.filter(c => c.need && c.need > old && c.need <= n), next = DJ.CAST.find(c => c.need > best); keep.set('best', best);
+    $('winner').textContent = `${n} word${n === 1 ? '' : 's'}`; $('rest').replaceChildren();
+    const show = c => el('button', { type: 'button', className: 'prize', onclick: e => { face = [...c.av]; drawFace(); game.players[0].av = face; e.currentTarget.replaceChildren(pic(c), el('b', {}, `You are the ${c.name.toLowerCase()} now`)); } }, pic(c), el('b', {}, `You won the ${c.name.toLowerCase()}`), 'Tap to play as them');
+    $('podium').replaceChildren(el('section', { className: 'ran' }, pic({ av: face }), el('p', {}, n > old && old ? `A new best! It was ${old}.` : n > old ? 'Your first score. Now beat it.' : `Your best is ${best}.`), ...won.map(show),
+      next ? el('p', { className: 'next' }, el('span', { className: 'pic dim', pic: DJ.face(next.av) }), `Get ${next.need} words to win the ${next.name.toLowerCase()}`) : null));
+    $('awards').hidden = !s.awards.length; $('awards').replaceChildren(...s.awards.map(a => el('div', {}, el('b', {}, a.name), `${a.who}, ${a.what}`)));
+    gallery(); $('again').hidden = false; $('toLobby').hidden = false; $('toLobby').textContent = 'Start screen'; $('allGif').hidden = !s.gal.length; label();
+  }
   function finish() {
+    if (view.run) return finishRun(); $('allGif').hidden = false;
     const s = view, top = [...s.players].sort((a, b) => b.score - a.score), boss = s.host === me;
     $('podium').replaceChildren(...[1, 0, 2].filter(i => top[i]).map(i => el('div', { className: 'p' + (i + 1) }, pic(top[i]), top[i].name, el('div', { className: 'step' }, String(top[i].score)))));
     $('rest').replaceChildren(...top.slice(3).map((p, i) => el('li', {}, `${i + 4}.`, pic(p), `${p.name}, ${p.score}`)));
     $('awards').hidden = !s.awards.length; $('awards').replaceChildren(...s.awards.map(a => el('div', {}, el('b', {}, a.name), `${a.who}, ${a.what}`)));
+    const first = top[0], tie = top.filter(p => p.score === first.score).length > 1; $('winner').textContent = tie ? 'It’s a tie!' : first.id === me ? 'You win!' : `${first.name} wins!`;
     gallery(); $('again').hidden = !boss || top.filter(p => p.on).length < 2; $('toLobby').hidden = !boss; $('toLobby').textContent = solo ? 'Change the settings' : 'Back to the room';
   }
   let scratch, galKey = '';
@@ -363,6 +529,7 @@
   const credit = g => g.fake ? 'by everyone, one line each' : `by ${g.by}`;
   let filmInk, stopFilm, gifFile;
   async function film(g, log) {
+    $('film').hidden = false; $('filmAll').hidden = true;
     filmInk ??= new DJ.Ink($('film')); stopFilm?.(); stopFilm = DJ.replay(filmInk, log, 3200, true); gifFile = null;
     $('showWord').textContent = g.word; $('showBy').textContent = credit(g); $('gifNote').textContent = 'Making the GIF…'; $('gifSave').hidden = $('gifShare').hidden = true; $('show').showModal();
     const blob = await DJ.gif(log, g.word, credit(g)), file = new File([blob], `doodlejack-${g.word.replace(/[^\p{L}\p{N}]+/gu, '-')}.gif`, { type: 'image/gif' });
@@ -370,20 +537,33 @@
     gifFile = file;
     $('gifNote').textContent = ''; $('gifSave').hidden = false; $('gifShare').hidden = !navigator.canShare?.({ files: [file] });
   }
+  $('allGif').onclick = async () => {
+    const all = view.gal.filter(g => arch.has(g.did)); if (!all.length) return;
+    // Nine fit. The ones people liked come first, then the latest.
+    const list = [...all].sort((a, b) => (b.love + b.lol) - (a.love + a.lol) || b.did - a.did).slice(0, 9).sort((a, b) => a.did - b.did).map(g => ({ word: g.word, log: arch.get(g.did) }));
+    stopFilm?.(); gifFile = null; const title = view.run ? 'My whole run' : 'Our whole game', img = $('filmAll'); $('film').hidden = true; img.hidden = false; img.removeAttribute('src');
+    $('showWord').textContent = title; $('showBy').textContent = `${list.length} drawing${list.length > 1 ? 's' : ''}, one GIF for the group chat`; $('gifNote').textContent = 'Making the GIF…'; $('gifSave').hidden = $('gifShare').hidden = true; $('show').showModal();
+    const file = new File([await DJ.gifAll(list, view.run ? `${view.run.score} words against the clock` : $('winner').textContent)], 'doodlejack-our-game.gif', { type: 'image/gif' });
+    if ($('showWord').textContent !== title || !$('show').open) return;
+    gifFile = file; const r = new FileReader(); r.onload = () => { img.src = r.result; }; r.readAsDataURL(file);
+    $('gifNote').textContent = ''; $('gifSave').hidden = false; $('gifShare').hidden = !navigator.canShare?.({ files: [file] });
+  };
   $('gifSave').onclick = async () => {
     if (!gifFile) return;
     const url = URL.createObjectURL(gifFile); el('a', { href: url, download: gifFile.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 9000); $('gifNote').textContent = 'Saved to your downloads.';
   };
   $('gifShare').onclick = () => navigator.share({ files: [gifFile], title: 'Doodlejack' }).catch(() => {});
   $('shut').onclick = () => $('show').close(); $('show').onclose = () => { stopFilm?.(); stopFilm = null; };
-  $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => { toHost({ t: 'lobby' }); };
+  $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => { if (view?.run) quit(); else toHost({ t: 'lobby' }); };
 
   // ---------------- clock ----------------
   let lastSec = -1;
   setInterval(() => {
     if (!view || shown !== 'game') return;
-    const t = performance.now(), s = Math.max(0, Math.ceil((endAt - t) / 1000)), low = s <= 10 && ['draw', 'stroke', 'vote', 'steal'].includes(view.ph);
+    const t = performance.now(), s = Math.max(0, Math.ceil((endAt - t) / 1000)), low = s <= 10 && ['duel', 'judge', 'draw', 'stroke', 'vote', 'steal'].includes(view.ph);
     if (s !== lastSec) { lastSec = s; worth(); $('clock').textContent = s; $('clock').classList.toggle('low', low); if (low && s <= 5 && s > 0) DJ.sound.play('tick'); }
+    if (['judge', 'reveal'].includes(view.ph) && view.du && wall?.d !== view.did) hangWall();
+    inkNote();
     if (coolEnd && t > coolEnd) { coolEnd = 0; view.cool = 0; deck(view.turn === me, player(view.turn)); }
   }, 100);
 
@@ -401,22 +581,38 @@
   }
   function stopDemo() { stopReplay?.(); demoT?.forEach(clearTimeout); demoT = null; }
   const hashCode = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z]{5}$/) || [''])[0];
-  function label() { const h = hashCode(); $('go').textContent = h ? `Join room ${h}` : 'Start a room'; $('code').value = ''; $('code').placeholder = h ? 'Another room code' : 'Room code'; }
+  function label() { const h = hashCode(); $('go').textContent = h ? `Join room ${h}` : 'Start a room'; $('code').value = ''; $('code').placeholder = h ? 'Another room code' : 'Room code'; const b = keep.get('best'); $('runBest').textContent = b ? `Your best: ${b}` : 'The computer guesses'; }
   const drawFace = () => { $('face').innerHTML = DJ.face(face); keep.set('face', face); };
-  $('face').onclick = () => { DJ.sound.unlock(); DJ.sound.play('pop'); face = DJ.newFace(); drawFace(); };
+  const PART = ['Shape', 'Colour', 'Eyes', 'Mouth', 'Hat', 'Costume']; let own = false;
+  function lookFace() {
+    drawFace(); $('lookFace').innerHTML = DJ.face(face); $('lookName').textContent = castName() || 'Your own face';
+    const best = keep.get('best') || 0, groups = [...new Set(DJ.CAST.map(c => c.group))];
+    $('lookCast').hidden = own; $('lookParts').hidden = !own; press($('tabCast'), !own); press($('tabOwn'), own); $('lookNote').textContent = own ? 'Change any part. A costume goes over your face.' : 'Pick a film type. You can change its colours under “Make your own”.';
+    if (!own) { const top = $('lookCast').scrollTop; $('lookCast').replaceChildren(...groups.flatMap(g => [el('h3', {}, g === 'Win these' ? 'Win these alone, in Beat the clock' : g), el('div', { className: 'cast' }, ...DJ.CAST.map((c, i) => c.group !== g ? null : press(el('button', { type: 'button', disabled: c.need > best, onclick: () => { DJ.sound.unlock(); DJ.sound.play('pop'); face = [...c.av]; lookFace(); } }, pic(c), el('span', {}, c.need > best ? `${c.need} words` : c.name)), face[5] === i + 1)).filter(Boolean))])); $('lookCast').scrollTop = top; }
+    if (!$('lookParts').children.length) $('lookParts').append(...[5, 4, 2, 3, 1, 0].flatMap(i => {
+      const turn = by => () => { DJ.sound.unlock(); DJ.sound.play('pop'); face = PART.map((_, j) => face[j] || 0); const top = keep.get('best') || 0, n = i === 5 ? DJ.CAST.length + 1 : DJ.PARTS[i]; do face[i] = (face[i] % n + by + n) % n; while (i === 5 && DJ.CAST[face[5] - 1]?.need > top); if (i === 4) face[5] = 0; lookFace(); };
+      return [el('button', { type: 'button', 'aria-label': `Previous ${PART[i].toLowerCase()}`, onclick: turn(-1) }, '‹'), el('span', {}, PART[i]), el('button', { type: 'button', 'aria-label': `Next ${PART[i].toLowerCase()}`, onclick: turn(1) }, '›')];
+    }));
+  }
+  $('tabCast').onclick = () => { own = false; lookFace(); }; $('tabOwn').onclick = () => { own = true; lookFace(); };
+  $('face').onclick = () => { own = !face[5]; lookFace(); $('look').showModal(); };
+  $('lookAny').onclick = () => { DJ.sound.unlock(); DJ.sound.play('pop'); face = own ? DJ.newFace() : DJ.anyone(); lookFace(); }; $('lookOk').onclick = () => $('look').close();
   $('enter').onsubmit = e => { e.preventDefault(); const typed = $('code').value.trim().toUpperCase(), h = hashCode(); if (typed) open('join', typed); else if (h) joinLink(h); else open('host'); };
   // A link to a room that has closed opens it again, so old invites keep working.
   async function joinLink(h) { await open('join', h); if (!code && $('note').textContent === WHY.noroom) { $('code').value = ''; await open('host', h); } }
   $('join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
-  $('solo').onclick = () => open('solo');
+  $('solo').onclick = () => open('solo'); $('run').onclick = runAlone;
   $('leave').onclick = () => quit(); $('logo').onclick = () => { if (shown !== 'home' && (shown !== 'game')) quit(); };
   const muteText = () => { $('mute').textContent = DJ.sound.off ? 'Sound off' : 'Sound on'; press($('mute'), DJ.sound.off); };
   $('mute').onclick = () => { DJ.sound.unlock(); DJ.sound.toggle(); muteText(); };
   addEventListener('hashchange', () => { if (shown === 'home') label(); });
   addEventListener('pointerdown', () => DJ.sound.unlock(), { once: true });
-  const fit = () => { const v = window.visualViewport, h = v ? v.height : innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); document.body.classList.toggle('kb', touch && document.activeElement?.id === 'msg' && h < screenMax() * .75); if (document.body.classList.contains('kb')) { scrollTo(0, 0); $('chat').scrollTop = 1e6; } };
-  let tallest = 0; const screenMax = () => (tallest = Math.max(tallest, window.visualViewport?.height || innerHeight));
-  window.visualViewport?.addEventListener('resize', fit); addEventListener('orientationchange', () => { tallest = 0; }); $('msg').addEventListener('blur', () => setTimeout(fit, 200)); screenMax(); fit();
+  const fit = () => { const v = window.visualViewport, h = v ? v.height : innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); document.body.classList.toggle('kb', touch && document.activeElement?.id === 'msg' && h < screenMax() * .75); document.body.classList.toggle('upright', tallest > innerWidth); pack(); if (document.body.classList.contains('kb')) { scrollTo(0, 0); $('chat').scrollTop = 1e6; } };
+  // The tallest this page has been at this width. Turning the phone changes the width; a keyboard never does.
+  let tallest = 0, wide = 0; const screenMax = () => { if (wide !== innerWidth) { wide = innerWidth; tallest = 0; } return tallest = Math.max(tallest, window.visualViewport?.height || innerHeight); };
+  // Some browsers tell the page about a new size before they have it, so look once more a moment later.
+  let again; const refit = () => { fit(); clearTimeout(again); again = setTimeout(fit, 150); };
+  window.visualViewport?.addEventListener('resize', refit); addEventListener('resize', refit); $('msg').addEventListener('focus', fit); $('msg').addEventListener('blur', () => setTimeout(fit, 200)); screenMax(); fit();
 
   $('name').value = keep.get('name') || ''; drawFace(); muteText(); label(); startDemo();
   // A refresh in the middle of a game goes straight back in.

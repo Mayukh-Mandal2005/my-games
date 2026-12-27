@@ -45,8 +45,8 @@ var WY = globalThis.WY || (globalThis.WY = {});
       if (ev && now - ev.at > 1900) for (const i of seen) { const o = g.chars[i]; if (ev.k === 'dance' && !o.dance) add(i, .2); if (ev.k === 'photo' && o.moving) add(i, .4); }
       for (const i of seen) for (const x of g.pings) if (x.c === i && now - x.at < 4000 && !b.seen.has(x)) { b.seen.add(x); add(i, .9); }
       if (g.chars[b.after]?.gone || g.vip.includes(b.after)) b.after = undefined;
-      const spare = g.patience > 1, late = (now - b.start) / (g.cfg.secs * 1000), need = (spare ? 2.5 : 3.6) - late * .9;
-      if (b.after === undefined && now - b.start > 9000) { let top = need; for (const i of seen) if ((b.sus.get(i) || 0) > top) { top = b.sus.get(i); b.after = i; } }
+      const spare = g.patience > 1, fresh = g.round === 1 && g.players.filter(q => !q.bot).length === 1, late = (now - b.start) / (g.cfg.secs * 1000), need = (spare ? 2.5 : 3.6) - late * .9 + (fresh ? .9 : 0); // easier on somebody new, playing alone
+      if (b.after === undefined && now - b.start > (fresh ? 24000 : 9000)) { let top = need; for (const i of seen) if ((b.sus.get(i) || 0) > top) { top = b.sus.get(i); b.after = i; } }
       if (b.after !== undefined) {
         const o = g.chars[b.after];
         if (Math.hypot(o.x - c.x, o.y - c.y) < 85) { if (ev?.k !== 'dark') { const t = b.after; b.after = undefined; b.sus.delete(t); g.handle(p.id, { t: 'acc', c: t }); b.wait = now + 1200; } } else this.go(p, c, [o.x, o.y]);

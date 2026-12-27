@@ -35,7 +35,8 @@ var WY = globalThis.WY || (globalThis.WY = {});
       const ox = this.cv.width / 2 - S(cam.x) + (Math.random() - .5) * S(sh), oy = this.cv.height / 2 - S(cam.y) + (Math.random() - .5) * S(sh);
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = cam.y < H / 2 ? '#4a0d35' : '#7a0f46'; c.fillRect(0, 0, this.cv.width, this.cv.height); c.drawImage(art.floor, ox, oy, S(W), S(H));
       const put = (s, x, y) => c.drawImage(s, Math.round(ox + S(x)), Math.round(oy + S(y)));
-      const text = (t, x, y, size, col, edge = '#3d0a2b', align = 'center') => { c.font = `700 ${S(size)}px ${FONT}`; c.textAlign = align; c.lineJoin = 'round'; c.lineWidth = S(size * .28); c.strokeStyle = edge; c.strokeText(t, ox + S(x), oy + S(y)); c.fillStyle = col; c.fillText(t, ox + S(x), oy + S(y)); };
+      const big = Math.max(1, .95 / this.zoom); // words stay readable on a small screen
+      const text = (t, x, y, size, col, edge = '#3d0a2b', align = 'center') => { size *= big; c.font = `700 ${S(size)}px ${FONT}`; c.textAlign = align; c.lineJoin = 'round'; c.lineWidth = S(size * .28); c.strokeStyle = edge; c.strokeText(t, ox + S(x), oy + S(y)); c.fillStyle = col; c.fillText(t, ox + S(x), oy + S(y)); };
       const seen = (x, y, m = 60) => Math.abs(x - cam.x) < vw / 2 + m && y > cam.y - vh / 2 - 10 && y < cam.y + vh / 2 + m + 20;
 
       // shadows and floor marks first
@@ -72,16 +73,18 @@ var WY = globalThis.WY || (globalThis.WY = {});
       for (const t of this.tags) { const q = this.cs[t.c]; if (q) text(t.text, q.x, q.y - 78, 16, '#ffd35c'); }
       if (me && this.meTag > now && !this.sp[this.me]) text('You', me.x, me.y - 78 - Math.abs(Math.sin(now / 240)) * 6, 18, '#fff1d6');
       const inset = 34 / this.zoom, L = cam.x - vw / 2 + inset, R = cam.x + vw / 2 - inset, T = cam.y - vh / 2 + (this.padTop || 110) / this.zoom, B = cam.y + vh / 2 - (this.padBottom || 120) / this.zoom;
+      this.pins = [];
       for (const m of this.marks) {
         const y0 = m.y - (m.lift || 0), x = Math.max(L, Math.min(R, m.x)), yy = Math.max(T, Math.min(B, y0)), [bw, bh] = this.block || [0, 0], y = (x - cam.x + vw / 2) * this.zoom < bw + 30 && (yy - cam.y + vh / 2) * this.zoom < bh + 52 ? cam.y - vh / 2 + (bh + 52) / this.zoom : yy, far = Math.hypot(x - m.x, y - y0) > 6, up = far ? 0 : Math.abs(Math.sin(now / 300)) * 7;
-        c.save(); c.translate(ox + S(x), oy + S(y - up)); c.fillStyle = m.f; c.strokeStyle = '#fff1d6'; c.lineWidth = S(3); c.rotate(far ? Math.atan2(y0 - y, m.x - x) - Math.PI / 2 : 0); c.beginPath(); c.moveTo(0, S(17)); c.bezierCurveTo(S(4), S(8), S(14), S(4), S(14), S(-6)); c.arc(0, S(-6), S(14), 0, Math.PI, true); c.bezierCurveTo(S(-14), S(4), S(-4), S(8), 0, S(17)); c.stroke(); c.fill(); c.restore();
-        text('!', x, y - up + 1, 17, '#ffb21a', m.f); const a = x < L + 40 ? 'left' : x > R - 40 ? 'right' : 'center'; text(m.text, a === 'left' ? x - 12 : a === 'right' ? x + 12 : x, y - up - 27 < T - 40 ? y + 36 : y - up - 27, 14, '#fff1d6', '#3d0a2b', a);
+        const z = big * (m.hot ? 1.3 : 1); this.pins.push({ x: (x - cam.x) * this.zoom + this.w / 2, y: (y - cam.y) * this.zoom + this.h / 2, s: m.s });
+        c.save(); c.translate(ox + S(x), oy + S(y - up)); c.scale(z, z); c.fillStyle = m.hot ? '#ffb21a' : m.f; c.strokeStyle = '#fff1d6'; c.lineWidth = S(3); c.rotate(far ? Math.atan2(y0 - y, m.x - x) - Math.PI / 2 : 0); c.beginPath(); c.moveTo(0, S(17)); c.bezierCurveTo(S(4), S(8), S(14), S(4), S(14), S(-6)); c.arc(0, S(-6), S(14), 0, Math.PI, true); c.bezierCurveTo(S(-14), S(4), S(-4), S(8), 0, S(17)); c.stroke(); c.fill(); c.restore();
+        text('!', x, y - up + 1, 17 * z / big, m.hot ? '#3d0a2b' : '#ffb21a', m.hot ? '#ffb21a' : m.f); const a = x < L + 40 ? 'left' : x > R - 40 ? 'right' : 'center'; text(m.text, a === 'left' ? x - 12 : a === 'right' ? x + 12 : x, y - up - 27 * z < T - 40 ? y + 36 * z : y - up - 27 * z, m.hot ? 16 : 14, '#fff1d6', '#3d0a2b', a);
       }
       if (this.ring > 0 && me) { const x = ox + S(me.x), y = oy + S(me.y - 88); art.blob(c, x, y, S(15), S(15), '#3d0a2b'); c.strokeStyle = '#ffb21a'; c.lineWidth = S(6); c.beginPath(); c.arc(x, y, S(11), -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, this.ring)); c.stroke(); }
       this.says = this.says.filter(s => s.till > now);
       for (const s of this.says) {
-        const q = s.at || this.cs[s.c]; if (!q || !seen(q.x, q.y, 120)) continue; c.font = `700 ${S(15)}px ${FONT}`; const w = c.measureText(s.text).width + S(22), h = S(30); let x = ox + S(q.x), y = oy + S(q.y - (s.hot ? 100 : 82)); const bx = Math.max(S(6), Math.min(this.cv.width - w - S(6), x - w / 2)); y = Math.max(y, h + S(60));
-        c.fillStyle = s.hot ? '#ffb21a' : '#fffaf0'; c.beginPath(); c.roundRect(bx, y - h, w, h, S(11)); c.fill(); c.beginPath(); c.moveTo(x - S(7), y - 1); c.lineTo(x + S(7), y - 1); c.lineTo(x, y + S(9)); c.fill(); c.fillStyle = '#3d0a2b'; c.textAlign = 'center'; c.fillText(s.text, bx + w / 2, y - S(9.5));
+        const q = s.at || this.cs[s.c]; if (!q || !seen(q.x, q.y, 120)) continue; c.font = `700 ${S(15 * big)}px ${FONT}`; const w = c.measureText(s.text).width + S(22 * big), h = S(30 * big); let x = ox + S(q.x), y = oy + S(q.y - (s.hot ? 100 : 82)); const bx = Math.max(S(6), Math.min(this.cv.width - w - S(6), x - w / 2)); y = Math.max(y, h + S(60));
+        c.fillStyle = s.hot ? '#ffb21a' : '#fffaf0'; c.beginPath(); c.roundRect(bx, y - h, w, h, S(11)); c.fill(); c.beginPath(); c.moveTo(x - S(7), y - 1); c.lineTo(x + S(7), y - 1); c.lineTo(x, y + S(9)); c.fill(); c.fillStyle = '#3d0a2b'; c.textAlign = 'center'; c.fillText(s.text, bx + w / 2, y - S(9.5 * big));
       }
       this.pace(dt);
     }

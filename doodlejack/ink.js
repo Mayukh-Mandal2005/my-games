@@ -4,6 +4,11 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
   // 0-13 are the paint box. 20 onwards are the players' own pens in a faker round.
   DJ.COLORS = ['#17181f', '#ffffff', '#9aa0ad', '#e8352b', '#ff8a1f', '#ffd02e', '#1f9d49', '#8fdc5a', '#1f4be0', '#63c8ff', '#8a3fd1', '#ff86b8', '#8a5230', '#f6c79b'];
   ['#e8352b', '#1f4be0', '#1f9d49', '#ff8a1f', '#8a3fd1', '#0fa3a3', '#d6267f', '#8a5230', '#5d6b1a', '#52606d', '#b8860b', '#17181f'].forEach((c, i) => { DJ.COLORS[20 + i] = c; });
+  // 32 onwards: the darker half of the paint box.
+  ['#8f1d14', '#b4500f', '#c99700', '#0b8f86', '#0d5a2b', '#2b7fb3', '#12246b', '#5b2a9d', '#c2297f', '#c98b5a', '#ffb199', '#4c5160'].forEach((c, i) => { DJ.COLORS[32 + i] = c; });
+  // The paint box as it is laid out: light above, dark below.
+  DJ.PAINTS = [[1, 'White'], [3, 'Red'], [4, 'Orange'], [5, 'Yellow'], [7, 'Light green'], [6, 'Green'], [9, 'Sky blue'], [8, 'Blue'], [10, 'Purple'], [11, 'Pink'], [42, 'Salmon'], [13, 'Peach'], [2, 'Grey'],
+    [0, 'Black'], [32, 'Dark red'], [33, 'Rust'], [34, 'Gold'], [35, 'Teal'], [36, 'Dark green'], [37, 'Steel blue'], [38, 'Navy'], [39, 'Indigo'], [40, 'Magenta'], [41, 'Tan'], [12, 'Brown'], [43, 'Dark grey']];
   const SCALE = 0.75, W = 1200, H = 900;
 
   // The steps that still count: undone ones are gone, and nothing before the last wipe.
@@ -159,6 +164,29 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     out.push(0x3b);
     return new Uint8Array(out);
   };
+  const MAT = '#12493f', TYPE = '"Bricolage Grotesque", Figtree, sans-serif';
+  // The whole game in one film: every drawing being made at once, side by side. `list` is [{ log, word, by }].
+  DJ.gifAll = async (list, title) => {
+    const cols = list.length < 2 ? 1 : list.length < 5 ? 2 : 3, rows = Math.ceil(list.length / cols), cw = cols === 1 ? 420 : cols === 2 ? 270 : 200, ch = cw * .75, pad = 10, foot = 34, top = 46, n = 28;
+    const w = cols * cw + (cols + 1) * pad, h = top + rows * (ch + foot) + pad, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }), frames = [], delays = [];
+    const parts = list.map(d => ({ ...d, m: DJ.moments(d.log), i: 0, ink: new DJ.Ink(document.createElement('canvas')) }));
+    for (let f = 0; f <= n; f++) {
+      g.fillStyle = MAT; g.fillRect(0, 0, w, h); g.textBaseline = 'middle';
+      g.fillStyle = '#ffc93c'; g.font = `800 22px ${TYPE}`; g.textAlign = 'left'; g.fillText('Doodlejack', pad, 25);
+      g.fillStyle = '#fff'; g.font = '600 15px Figtree, sans-serif'; g.textAlign = 'right'; g.fillText(title, w - pad, 26, w - 160);
+      g.textAlign = 'left';
+      parts.forEach((d, k) => {
+        for (const to = Math.ceil(d.m.length * f / n); d.i < to; d.i++) if (d.m[d.i]) d.ink.step(d.m[d.i]);
+        if (f === n) d.ink.rest();
+        const x = pad + (k % cols) * (cw + pad), y = top + Math.floor(k / cols) * (ch + foot);
+        g.drawImage(d.ink.el, x, y, cw, ch); g.fillStyle = '#fff'; g.font = `700 14px ${TYPE}`; g.fillText(d.word, x, y + ch + 14, cw);
+      });
+      frames.push(g.getImageData(0, 0, w, h).data); delays.push(f === n ? 300 : 10);
+      if (f % 3 === 0) await new Promise(r => setTimeout(r));
+    }
+    return new Blob([DJ.encodeGif(frames, w, h, delays)], { type: 'image/gif' });
+  };
   DJ.gif = async (log, title, by) => {
     const m = DJ.moments(log), n = 36, w = 480, h = 420, ink = new DJ.Ink(document.createElement('canvas'));
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
@@ -166,10 +194,10 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     for (let f = 0, i = 0; f <= n; f++) {
       for (const to = Math.ceil(m.length * f / n); i < to; i++) if (m[i]) ink.step(m[i]);
       g.drawImage(ink.el, 0, 0, w, 360);
-      g.fillStyle = '#ffc91f'; g.fillRect(0, 360, w, 60); g.fillStyle = '#17206b'; g.textBaseline = 'middle';
-      g.font = '26px "Darumadrop One", sans-serif'; g.textAlign = 'left'; g.fillText(title, 16, 382, 330);
+      g.fillStyle = MAT; g.fillRect(0, 360, w, 60); g.fillStyle = '#fff'; g.textBaseline = 'middle';
+      g.font = `800 25px ${TYPE}`; g.textAlign = 'left'; g.fillText(title, 16, 382, 330);
       g.font = '600 15px Figtree, sans-serif'; g.fillText(by, 16, 406, 330);
-      g.font = '20px "Darumadrop One", sans-serif'; g.textAlign = 'right'; g.fillText('Doodlejack', w - 16, 392);
+      g.fillStyle = '#ffc93c'; g.font = `800 19px ${TYPE}`; g.textAlign = 'right'; g.fillText('Doodlejack', w - 16, 392);
       frames.push(g.getImageData(0, 0, w, h).data); delays.push(f === n ? 250 : 9);
       if (f % 6 === 0) await new Promise(r => setTimeout(r));
     }

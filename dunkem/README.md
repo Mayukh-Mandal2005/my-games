@@ -4,7 +4,7 @@ A bumper car battle for up to 8 friends, on a giant biscuit floating in a cup of
 
 - **Controls:** arrow keys or WASD to drive, Space to ram. On a phone, drag anywhere and tap Ram. A mouse works too: hold to drive, right-click to ram.
 - **Two on one screen:** two people share one device, with no internet needed. On a keyboard, one has WASD and Space, the other has the arrows and Enter. On a phone or tablet each has their own side, or their own end when it is held upright. Drag to drive; tap, or press Ram, to ram.
-- **Points:** 3 for winning a round, 1 for each car you dunk.
+- **Points:** 3 for winning a round (5 in the last one), 1 for each car you dunk. Whoever is ahead wears the crown, and dunking them counts 2.
 - **Power-ups:** Giant, Turbo, Blast, Butter trail and Spare doughnut (saves you from one fall).
 - **Twists:** from round 2 each round changes: a stirring teaspoon, a tipping cup, butter, sugar rush, faster rams.
 - **Dunked?** You float around the cup on a doughnut and flick sugar cubes at whoever is left.

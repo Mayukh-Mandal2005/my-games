@@ -1,6 +1,7 @@
 // Connects the grid of games, the "Pick a game for me" button and the crew.
 import { createCrew } from './crew.js';
 import { createFlow } from './flow.js';
+import { createClips } from './clips.js';
 import { createApp } from './app.js';
 
 const root = document.documentElement;
@@ -30,6 +31,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let still = memory.get('site-motion') ? memory.get('site-motion') === 'off' : calm.matches;
 
 const flow = createFlow(games.map((g) => g.link), { still });
+const clips = createClips(games.map((g) => g.link), { still });
 const crew = createCrew($('crew'), {
   stage: document.querySelector('.stage'), ripples: $('ripples'), cards: flow.boxes, still,
 });
@@ -142,6 +144,7 @@ setInterval(() => {
 function setMotion() {
   root.classList.toggle('still', still);
   flow.setStill(still);
+  clips.setStill(still);
   crew?.setStill(still);
   motionButton.textContent = still ? 'Play the animation' : 'Pause the animation';
 }
