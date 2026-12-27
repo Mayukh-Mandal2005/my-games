@@ -199,7 +199,7 @@
   }
   $('pens').append(...STEPS.map((q, i) => el('button', { type: 'button', onclick: () => { if (i && !used[0]) return; go(i); PK.sound.play('pop'); } }, el('i', { style: `background:${PK.INKS[q.c].hex}` }), el('span', {}, el('b', {}, PK.INKS[q.c].name), el('small', {}, PK.INKS[q.c].does)), el('u', {}, el('s', { style: `background:${PK.INKS[q.c].hex}` })))));
   // After the drawing: what it holds. The creature tries it out on the pad.
-  $('rack').append(...[1, 2, 3, 0].map(w => { const c = el('canvas', { width: 96, height: 96 }), q = PK.WEAPONS[w]; PK.icon(c, 'hit' + w); return Object.assign(el('button', { type: 'button', onclick: () => { sketch.w = w; PK.sound.play('pop'); changed(); } }, c, el('b', {}, q.name), el('small', {}, q.does), el('small', {}, q.power)), { weapon: w }); }));
+  $('rack').append(...[1, 2, 3, 4, 5, 6, 0].map(w => { const c = el('canvas', { width: 96, height: 96 }), q = PK.WEAPONS[w]; PK.icon(c, 'hit' + w); return Object.assign(el('button', { type: 'button', onclick: () => { sketch.w = w; PK.sound.play('pop'); changed(); } }, c, el('b', {}, q.name), el('small', {}, q.does), el('small', {}, q.power)), { weapon: w }); }));
   function go(i) { step = i; rack = false; warn = ''; redo(); }
   function choose() { rack = true; warn = ''; if (!PK.WEAPONS[sketch.w]) sketch.w = 1; changed(); }
   $('back').onclick = () => { PK.sound.play('pop'); go(again() ? 0 : 2); };
@@ -208,7 +208,7 @@
     if (!sketch || !view) return; used = PK.inkUsed(sketch); const q = STEPS[step], left = Math.max(0, max[q.c] - used[q.c]), last = step >= 2 || again(), W = PK.WEAPONS[sketch.w];
     app.toggleAttribute('data-rack', rack); [...$('rack').children].forEach(b => { press(b, b.weapon === sketch.w); b.disabled = isReady; }); $('back').disabled = isReady;
     $('drawTitle').textContent = isReady ? 'Waiting for the others' : again() ? `Fight ${view.round} of ${view.cfg.rounds}. ${used[0] ? ['More body', 'More legs', 'More arms', 'Healing'][step] : q.title}` : q.title; if (rack && !isReady) $('drawTitle').textContent = again() ? 'Pick a weapon for this fight' : 'Pick a weapon'; if (!isReady && !again()) $('drawTitle').prepend(el('i', {}, `${rack ? 4 : step + 1} of 4. `));
-    $('drawHint').textContent = isReady ? 'Your fighter is warming up.' : rack ? `Special move, ${W.power.toLowerCase()}: ${W.about.toLowerCase()}.` : warn || (again() && !stroke && step === 0 ? (player(me)?.extra ? 'More ink for every part, and extra because you were knocked out first.' : view.round === 2 ? 'More ink for every part, and a new one: healing.' : 'More ink for every part. Fix it up, or start over.') : q.hint);
+    $('drawHint').textContent = isReady ? 'Your fighter is warming up.' : rack ? `${W.does}. Special move, ${W.power.toLowerCase()}: ${W.about.toLowerCase()}.` : warn || (again() && !stroke && step === 0 ? (player(me)?.extra ? 'More ink for every part, and extra because you were knocked out first.' : view.round === 2 ? 'More ink for every part, and a new one: healing.' : 'More ink for every part. Fix it up, or start over.') : q.hint);
     [...$('pens').children].forEach((b, i) => { const c = STEPS[i].c; press(b, i === step); b.hidden = !max[c]; b.disabled = isReady || i > 0 && !used[0]; b.querySelector('s').style.transform = `scaleX(${max[c] ? Math.max(0, 1 - used[c] / max[c]) : 0})`; });
     $('inkText').textContent = `${left || 'No'} ${['body', 'arm', 'leg', 'healing'][q.c]} ink left`;
     $('ready').textContent = isReady ? 'Waiting for the others' : rack ? 'Ready to fight' : last ? 'Next: weapon' : `Next: ${step ? 'arms' : 'legs'}`; $('ready').disabled = isReady || !used[0]; $('undo').disabled = $('wipe').disabled = $('auto').disabled = isReady;
@@ -243,7 +243,7 @@
   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && shown === 'draw' && !isReady && !rack && sketch?.s.length) { e.preventDefault(); $('undo').click(); } });
   // How the drawing shows off the part that was just drawn.
   function warmUp(now) {
-    const t = now / 1000, since = now - showOff, c = ink(), A = PK.ACT, w = sketch.w || 0, hit = [A.SWING, A.SWING, A.SHOOT, A.STAB][w], special = [A.SPIN, A.CAST, A.SHOOT, A.STAB][w], swing = { ph: 0, run: 0, act: hit, p: t % 1.15 / .75, air: 0, t }, walk = { ph: t * 9, run: 1, act: 0, p: 0, air: 0, t };
+    const t = now / 1000, since = now - showOff, c = ink(), A = PK.ACT, w = sketch.w || 0, hit = [A.SWING, A.SWING, A.SHOOT, A.STAB, A.SWING, A.SHOOT, A.SWING][w], special = [A.SPIN, A.CAST, A.SHOOT, A.STAB, A.CAST, A.CAST, A.SWING][w], swing = { ph: 0, run: 0, act: hit, p: t % 1.15 / .75, air: 0, t }, walk = { ph: t * 9, run: 1, act: 0, p: 0, air: 0, t };
     if (isReady) return t % 5 < 3 ? walk : swing.p < 1 ? swing : { ...walk, run: 0 }; if (rack && !PK.calm) { const u = since / 1000 % 3.4, act = u < 1.5 ? hit : special, p = u < 1.5 ? u / .8 : (u - 1.5) / 1; return p < 1 ? { ph: 0, run: 0, act, p, air: 0, t, special: u >= 1.5 } : { ph: 0, run: 0, act: 0, p: 0, air: 0, t }; }
     if (PK.calm || stroke || eye >= 0 || !showOff || since > 2300) return { still: true };
     return c === 2 ? walk : c === 1 ? { ...swing, act: 1, p: since / 1150 % 1 / .72, act: since / 1150 % 1 < .72 ? 1 : 0 } : { still: true };
@@ -298,7 +298,7 @@
     if (k === 'power' && f.full < 100) return PK.sound.play('tick'); if (k === 'hit' && button && !thumb) { const foe = stage.f.filter(q => q !== f && !q.out).sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[0]; if (foe && Math.hypot(foe.x - f.x, foe.y - f.y) > 150) { ask({ foe: foe.i }); stage.mark = { foe, until: performance.now() + 2400 }; return; } } // too far away: walks up to them first
     if (button && stage.hint && (hits += 1) > 3) { stage.hint = false; keep.set('hits', hits); } ask({ [k]: 1 });
   }
-  function arm() { const w = designs[me]?.w || 0; for (const [k, b] of Object.entries(pads)) { PK.icon(b.pic, k === 'kick' ? k : k + w); b.label.textContent = k === 'kick' ? 'Kick' : k === 'hit' ? ['Punch', 'Smash', 'Shoot', 'Stab'][w] : PK.WEAPONS[w].power; } }
+  function arm() { const w = designs[me]?.w || 0; for (const [k, b] of Object.entries(pads)) { PK.icon(b.pic, k === 'kick' ? k : k + w); b.label.textContent = k === 'kick' ? 'Kick' : k === 'hit' ? ['Punch', 'Smash', 'Shoot', 'Stab', 'Whack', 'Loose', 'Slash'][w] : PK.WEAPONS[w].power; } }
   const movesTip = () => { const w = PK.WEAPONS[designs[me]?.w || 0].power.toLowerCase(); say(touch ? `The buttons kick, and do your special: ${w}` : `Press K to kick, and L for ${w}`, 5000); };
   let tipT, padsAt = 0;
   function say(t, ms, then) { $('tip').textContent = t; clearTimeout(tipT); if (ms) tipT = setTimeout(() => { $('tip').textContent = ''; if (then && view?.ph === 'fight' && !mine()?.out) then(); }, ms); }
