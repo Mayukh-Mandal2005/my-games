@@ -1,10 +1,11 @@
 // Runs one mini-game on a canvas that fills the window: the clock, touch, mouse, keys, and thrown yolk.
 var EGG = globalThis.EGG || (globalThis.EGG = {});
 {
-  const cv = document.getElementById('cv'), c = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const cv = document.getElementById('cv'), c = cv.getContext('2d'), peek = document.getElementById('peek'), pc = peek.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let S = null, g = null, raf = 0, stopT = 0, box = { x: 0, y: 0, k: 1, d: 1 }, last = 0, keys = {}, kx = 450, meImg = null, held = null;
   const fit = () => {
-    const d = Math.min(devicePixelRatio || 1, 1.5), r = document.getElementById('field').getBoundingClientRect();
+    const d = Math.min(devicePixelRatio || 1, 1.5), // Before a game, the whole screen is a blurred backdrop and a card shows a sharp copy of it (style.css).
+      r = S?.intro ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : document.getElementById('field').getBoundingClientRect();
     if (cv.width !== Math.round(innerWidth * d) || cv.height !== Math.round(innerHeight * d)) { cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); }
     const k = Math.min(r.width / 900, r.height / 880); box = { k, d, x: r.left + (r.width - 900 * k) / 2, y: r.top + (r.height - 880 * k) / 2 - 120 * k }; // the top of the field is left free for the title
   };
@@ -29,6 +30,12 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     flood(S.meta.bg); c.setTransform(box.k * box.d, 0, 0, box.k * box.d, box.x * box.d, box.y * box.d); c.globalAlpha = 1; g.draw(t, dt);
     if (S.tip && now - S.tipAt < 900) { c.font = '54px Chango, "Arial Black", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(S.tip).width + 60; c.fillStyle = '#3b1230'; c.beginPath(); c.roundRect(450 - w / 2, 480, w, 100, 50); c.fill(); c.fillStyle = '#fff'; c.fillText(S.tip, 450, 532); }
     if (!S.idle) yolk(t); else if (g.demo && !calm.matches) hand(g.demo(performance.now() - S.t0));
+    if (S.intro) copy();
+  }
+  function copy() { // the part of the big picture that the game plays in, without the space left for the title
+    const q = box.k * box.d, w = Math.round(900 * q), h = Math.round(880 * q); if (!w || !h) return;
+    if (peek.width !== w || peek.height !== h) { peek.width = w; peek.height = h; }
+    pc.drawImage(cv, box.x * box.d, box.y * box.d + 120 * q, w, h, 0, 0, w, h);
   }
   const pt = e => [(e.clientX - box.x) / box.k, (e.clientY - box.y) / box.k];
   const when = e => { const n = performance.now(), s = e.timeStamp; S.stamp = Math.abs(n - s) < 250 ? s : n; return S.stamp - S.t0; }; // the moment of the touch itself, not of the next frame
@@ -36,11 +43,11 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
 
   EGG.stage = {
     // Shows a game: idle (a still preview) or for real, then calls done(result) once.
-    run({ k, seed, idle = false, limit = 0, splats = [], me, done }) {
+    run({ k, seed, idle = false, intro = false, limit = 0, splats = [], me, done }) {
       this.stop(); const meta = EGG.GAMES[k]; held = null; kx = 450; keys = {};
       if (me) { meImg = new Image(); meImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(me); }
       const s = S = {
-        c, k, meta, seed, idle, splats, over: false, t0: performance.now(), rnd: EGG.luck(seed), now: () => performance.now(), flood, play: (n, x) => idle || EGG.sound.play(n, x),
+        c, k, meta, seed, idle, intro, splats, over: false, t0: performance.now(), rnd: EGG.luck(seed), now: () => performance.now(), flood, play: (n, x) => idle || EGG.sound.play(n, x),
         toast(m) { s.tip = m; s.tipAt = performance.now(); }, me: (c, x, y, h) => { if (meImg?.complete && meImg.naturalWidth) c.drawImage(meImg, x - h * .379, y - h * .52, h * .758, h); },
         done(v) { if (s.over || idle) return; s.over = true; clearTimeout(stopT); done(v); },
       };
