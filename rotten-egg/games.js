@@ -1,4 +1,4 @@
-// The fourteen mini-games. Each one runs on the player's own device and measures its own
+// The twenty mini-games. Each one runs on the player's own device and measures its own
 // time, so a slow connection never costs anybody the round. Results are one number, lower is better.
 //   secs: time limit   show(v): the result in words   bot(r, s): [result, ms until sent] for a computer player
 //   make(S): starts a game and returns { draw(t, dt), down(x, y, t), move(x, y), up(t), late() }
@@ -346,7 +346,172 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       },
     },
 
-    // The last two are locked at first: `after` is how many matches somebody in the room must have played.
+    whack: {
+      name: 'Weasel whack', how: 'Hit the weasels, never the chicks', bg: '#6fbf5a', fg: INK, secs: 12, show: v => `${Math.max(0, Math.floor(-v / 1000))} hit`,
+      bot: (r, s) => [-(Math.round(8 + s * 9 + r() * 4) * 1000 + r() * 900), 11900],
+      make(S) {
+        const holes = Array.from({ length: 9 }, (_, i) => [190 + i % 3 * 260, 400 + Math.floor(i / 3) * 225]), list = []; let at = 400, prev = -1, good = 0, quick = 0;
+        while (at < 11400) { const k = at / 12000; let h; do h = Math.floor(S.rnd() * 9); while (h === prev || list.some(e => e.h === h && e.at + e.up + 250 > at)); prev = h; list.push({ at, h, up: 1050 - 380 * k, chick: S.rnd() < .24 }); at += 540 - 190 * k; }
+        const beast = (c, x, y, chicky, sad) => {
+          if (chicky) { dot(c, x, y - 34, 52, '#ffd21f'); dot(c, x - 17, y - 48, 7, INK); dot(c, x + 17, y - 48, 7, INK); c.fillStyle = RED; c.beginPath(); c.moveTo(x - 13, y - 34); c.lineTo(x + 13, y - 34); c.lineTo(x, y - 16); c.fill(); return; }
+          dot(c, x - 37, y - 96, 15, '#c4692a'); dot(c, x + 37, y - 96, 15, '#c4692a'); box(c, x - 42, y - 112, 84, 200, 42, '#c4692a'); oval(c, x, y + 26, 28, 50, '#fff3dc'); // long and thin, with a mask
+          oval(c, x, y - 34, 27, 19, '#fff3dc'); dot(c, x, y - 44, 9, INK); for (const m of [-1, 1]) { line(c, [[x + m * 16, y - 34], [x + m * 56, y - 42]], 3, INK); line(c, [[x + m * 16, y - 28], [x + m * 56, y - 24]], 3, INK); } box(c, x - 6, y - 26, 12, 13, 3, '#fff');
+          for (const m of [-1, 1]) if (sad) { line(c, [[x + m * 21 - 9, y - 82], [x + m * 21 + 9, y - 64]], 6, INK); line(c, [[x + m * 21 + 9, y - 82], [x + m * 21 - 9, y - 64]], 6, INK); } else { dot(c, x + m * 20, y - 72, 13, '#fff'); dot(c, x + m * 18, y - 70, 7, INK); line(c, [[x + m * 36, y - 94], [x + m * 9, y - 84]], 7, INK); }
+        };
+        return {
+          draw(t) {
+            const c = S.c, T = S.idle ? (S.now() - S.t0) % 2600 : t, now = S.idle ? [{ at: 200, h: 4, up: 1000, hit: T > 900 && 900 }, { at: 1300, h: 6, up: 1100, chick: true }] : list;
+            holes.forEach(([x, y], h) => {
+              oval(c, x, y, 104, 40, '#7a4a1e'); oval(c, x, y + 4, 90, 30, '#3a1e0a'); const e = now.find(e => e.h === h && T >= e.at && T < (e.hit ? e.hit + 330 : e.at + e.up)); if (!e) return;
+              const up = e.hit ? 1 - clamp((T - e.hit - 120) / 200, 0, 1) : Math.min(1, (T - e.at) / 110, (e.at + e.up - T) / 110);
+              c.save(); c.beginPath(); c.rect(x - 130, y - 260, 260, 268); c.ellipse(x, y + 4, 90, 30, 0, 0, Math.PI); c.clip(); beast(c, x, y + 105 - up * 105, e.chick, e.hit); c.restore();
+              if (e.hit) text(c, e.chick ? '−2' : '+1', x, y - 130 - (T - e.hit) / 8, 60, e.chick ? RED : SHELL);
+            });
+            text(c, String(S.idle ? +(T > 900) : good), 450, 205, 90);
+          },
+          down(x, y, t) {
+            const e = list.find(e => !e.hit && t >= e.at && t < e.at + e.up && Math.abs(x - holes[e.h][0]) < 118 && y > holes[e.h][1] - 165 && y < holes[e.h][1] + 62); if (!e) return;
+            e.hit = t; if (e.chick) { good = Math.max(0, good - 2); S.play('bad'); } else { good++; quick += 1 - (t - e.at) / e.up; S.play('pop'); }
+          },
+          late: () => -(good * 1000 + Math.min(990, Math.round(quick * 38))), demo: T => { const C = T % 2600, f = clamp((C - 400) / 450, 0, 1); return { x: 720 - 225 * f, y: 860 - 235 * f, down: C > 880 && C < 1150 }; },
+        };
+      },
+    },
+
+    fill: {
+      name: 'To the line', how: 'Hold to pour, let go at the line', bg: '#ffcf8a', fg: INK, secs: 16, tap: true, hold: true, show: v => v > 1e6 ? 'Never poured' : `Off by ${(v / 3000).toFixed(1)}%`,
+      bot: (r, s) => [around(r, s, 4200, 27000), 7000 + r() * 5000],
+      make(S) {
+        const cups = [0, 1, 2].map(() => ({ goal: .42 + S.rnd() * .46, rate: .26 + S.rnd() * .42 })); let i = 0, level = 0, on = false, from = 0, sum = 0, note = '', shut = 0, used = false;
+        const finish = t => { const off = level >= 1.04 ? 40 : Math.min(40, Math.abs(level - cups[i].goal) * 100); sum += off * 1000; note = level >= 1.04 ? 'Spilled!' : off < 1.5 ? 'Perfect!' : `Off by ${off.toFixed(1)}%`; shut = t; on = false; used = true; S.play(off < 5 ? 'good' : 'bad'); if (i === 2) S.done(sum); };
+        return {
+          draw(t, dt) {
+            const c = S.c; if (S.idle) { const T = (S.now() - S.t0) % 2800; level = clamp((T - 400) / 1200, 0, 1) * .66; on = T > 400 && T < 1600; }
+            else { if (shut && i < 2 && t - shut > 850) { shut = 0; i++; level = 0; note = ''; } if (on && !shut) { level += cups[i].rate * Math.min(dt, 60) / 1000; if (level >= 1.04) finish(t); } }
+            const goal = S.idle ? .66 : cups[i].goal, top = 390, high = 470, y = f => top + high * (1 - f), w = f => 150 + 55 * f;
+            c.fillStyle = '#d98f4e'; c.fillRect(-2000, 885, 5000, 900);
+            c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.moveTo(450 - w(1), top); c.lineTo(450 + w(1), top); c.lineTo(450 + w(0), top + high + 18); c.lineTo(450 - w(0), top + high + 18); c.fill();
+            const l = Math.min(1, level); if (l > 0) { c.fillStyle = YOLK; c.beginPath(); c.moveTo(450 - w(l) + 14, y(l)); c.lineTo(450 + w(l) - 14, y(l)); c.lineTo(450 + w(0) - 14, y(0)); c.lineTo(450 - w(0) + 14, y(0)); c.fill(); oval(c, 450, y(l), w(l) - 14, 12, '#ffd21f'); }
+            if (on) { box(c, 434, 200, 32, y(l) - 200, 14, YOLK); } egg(c, 450, 175, 1.15, SHELL, Math.PI); line(c, [[405, 205], [428, 190], [450, 212], [472, 190], [495, 205]], 7, INK);
+            c.setLineDash([22, 14]); line(c, [[450 - w(goal) - 34, y(goal)], [450 + w(goal) + 34, y(goal)]], 9, RED); c.setLineDash([]);
+            if (note) text(c, note, 450, 310, 70); for (let k = 0; k < 3; k++) dot(c, 370 + k * 80, 945, 20, k < i + (shut ? 1 : 0) ? INK : 'rgba(59,18,48,.25)');
+          },
+          down(x, y, t) { if (!shut) { on = true; from = t; S.play('tap'); } }, up(t) { if (!on) return; on = false; if (!shut && level > .04) finish(t); },
+          late: () => used || level > .04 ? sum + (3 - i - (shut ? 1 : 0)) * 40000 : 2e6, demo: T => { const C = T % 2800; return { x: 700, y: 700, down: C > 400 && C < 1600 }; },
+        };
+      },
+    },
+
+    fly: {
+      name: 'Learn to fly', how: 'Tap to flap through the gaps', bg: '#8fdcf0', fg: INK, secs: 15, tap: true, show: v => v <= -15000 ? 'Never crashed' : secs(-v),
+      bot: (r, s) => { const v = Math.min(15000 + r() * 90, 3600 + s * 7000 + r() * 5500); return [-v, Math.min(v, 14900)]; },
+      make(S) {
+        const V = .29, gates = []; let mid = 560; for (let i = 0; i < 13; i++) { mid = clamp(mid + (S.rnd() - .5) * 460, 330, 780); gates.push({ x: 960 + i * 400, mid, gap: 300 - i * 6 }); }
+        let y = 540, vy = 0, go = 0, sim = 0, wing = -999, dead = 0, fall = 0; const X = 250;
+        return {
+          draw(t, dt) {
+            const c = S.c; let shift = t * V;
+            if (S.idle) { const T = (S.now() - S.t0) % 3000; shift = T * V + 330; const u = T % 600; y = gates[0].mid + 60 - 150 * (u / 300 - (u / 300) ** 2 / 2) + (gates[0].mid - 560) * 0; wing = u < 160 ? S.now() : -999; }
+            else if (!dead) {
+              if (!go && t > 1300) go = 1; // hangs still for a moment, so nobody drops before they have understood
+              for (let left = Math.min(dt, 60); left > 0 && go; left -= 4) { const h = Math.min(4, left); vy += .0021 * h; y += vy * h; } if (y < 170) { y = 170; vy = 0; }
+              if (y > 925 || gates.some(g => Math.abs(g.x - shift - X) < 55 + 36 && Math.abs(y - g.mid) > g.gap / 2 - 38)) { dead = t; S.play('crack'); S.done(-t); }
+            } else { shift = dead * V; fall += dt; }
+            for (let k = 0; k < 9; k++) { const x = ((k * 330 - shift * .35) % 2970 + 2970) % 2970 - 500; oval(c, x, 220 + k * 97 % 260, 80, 30, 'rgba(255,255,255,.55)'); }
+            for (const g of gates) { const x = g.x - shift; if (x < -900 || x > 2700) continue; for (const [a, b, cap] of [[-900, g.mid - g.gap / 2, g.mid - g.gap / 2 - 44], [g.mid + g.gap / 2, 1900, g.mid + g.gap / 2]]) { box(c, x - 46, a, 92, b - a, 8, '#c98a3a'); box(c, x - 60, cap, 120, 44, 14, '#7a2b1e'); } }
+            c.fillStyle = '#fff'; c.fillRect(-2000, -900, 5000, 980); for (let k = -8; k < 16; k++) oval(c, k * 150 + 40, 78, 95, 34 + k * k % 3 * 9, '#fff'); // clouds, so the words above stay readable
+            c.fillStyle = '#8fcf4f'; c.fillRect(-2000, 960, 5000, 900);
+            const f = S.idle ? S.now() - wing < 160 : t - wing < 150, py = dead ? Math.min(925, y + fall * fall / 900) : y; c.save(); c.translate(X, py); c.rotate(dead ? 1.4 : clamp(vy * .7, -.4, .8)); S.me(c, 0, 0, 108); oval(c, -34, f ? 16 : -8, 27, 15, SHELL); line(c, [[-56, f ? 22 : -16], [-38, f ? 12 : -4]], 5, INK); c.restore();
+          },
+          down(x, a, t) { if (dead) return; go = 1; vy = -.68; wing = t; S.play('tap'); },
+          late: () => -15000 - Math.round(90 * (1 - Math.abs(y - 550) / 500)), demo: T => ({ x: 600, y: 850, down: T % 600 < 160 }),
+        };
+      },
+    },
+
+    stack: {
+      name: 'Pile them up', how: 'Tap to drop each tray on the pile', bg: '#c9a5ff', fg: INK, secs: 15, tap: true, show: v => `${Math.max(0, Math.floor(-v / 1000))} high`,
+      bot: (r, s) => { const n = Math.round(4 + s * 12 + r() * 5); return [-(n * 1000 + r() * 400), Math.min(14900, 1500 + n * 760)]; },
+      make(S) {
+        const HI = 56, COL = ['#e2402f', '#ffb300', '#46b87a', '#4f86ec', '#ff9db5'], pile = [{ x: 450, w: 320 }]; let born = 0, side = 1, off = null, perfect = -999, cam = 0;
+        const at = t => { const n = pile.length, p = ((t - born) * (.56 + n * .045) / 620 + .02) % 2; return 450 + side * ((p < 1 ? p : 2 - p) * 620 - 310); };
+        const drop = t => {
+          const under = pile[pile.length - 1]; let x = at(t), d = x - under.x; if (Math.abs(d) < 15) { x = under.x; d = 0; perfect = t; }
+          const w = under.w - Math.abs(d); if (w < 6) { off = { x, w: under.w, t, y: pile.length }; S.play('bad'); S.done(-((pile.length - 1) * 1000 + under.w)); return; }
+          if (d) off = { x: under.x + Math.sign(d) * (under.w / 2 + Math.abs(d) / 2), w: Math.abs(d), t, y: pile.length }; pile.push({ x: under.x + d / 2, w }); S.play(d ? 'pop' : 'peck', pile.length); born = t; side = -side;
+        };
+        const tray = (c, x, y, w, k) => { box(c, x - w / 2, y, w, HI - 4, Math.min(12, w / 2), COL[k % 5]); for (let q = 0; q < Math.floor(w / 46); q++) oval(c, x - w / 2 + 23 + q * 46 + (w % 46) / 2, y + 7, 15, 9, SHELL); };
+        return {
+          draw(t, dt) {
+            const c = S.c; let x; if (S.idle) { const T = (S.now() - S.t0) % 2400; pile.length = T > 1500 ? 4 : 3; pile[1] = pile[2] = pile[3] = { x: 450, w: 320 }; if (T <= 1500) x = 450 + Math.cos(T / 1500 * Math.PI * 1.5) * 300; } else if (!S.over) x = at(t);
+            const want = Math.max(0, pile.length - 8) * HI; cam += (want - cam) * Math.min(1, dt / 160); const y = n => 880 - n * HI + cam;
+            c.fillStyle = '#8b6be0'; c.fillRect(-2000, y(0) + HI - 4, 5000, 2000); pile.forEach((p, n) => tray(c, p.x, y(n), p.w, n));
+            if (x !== undefined && (S.idle || off?.y !== pile.length)) tray(c, x, y(pile.length) - 8, pile[pile.length - 1].w, pile.length);
+            if (off && t - off.t < 900) { const f = t - off.t; tray(c, off.x, y(off.y) + f * f / 900, off.w, off.y); }
+            text(c, String(pile.length - 1), 450, 205, 100); if (t - perfect < 700) text(c, 'Perfect!', 450, 305, 58);
+          },
+          down(x, y, t) { if (t - born > 130) drop(t); }, late: () => -((pile.length - 1) * 1000 + pile[pile.length - 1].w), demo: T => { const C = T % 2400; return { x: 690, y: 760, down: C > 1420 && C < 1700 }; },
+        };
+      },
+    },
+
+    hen: {
+      name: 'Copy the hen', how: 'Watch the eggs light up, then copy', after: 10, bg: '#5a4bb0', fg: '#fff', secs: 20, show: v => `${Math.max(0, Math.ceil(-v / 1000))} copied`,
+      bot: (r, s) => { const n = Math.round(4 + s * 13 + r() * 7); return [-(n * 1000 - 100 - r() * 800), Math.min(19800, 2800 + n * 780)]; },
+      make(S) {
+        const seq = Array.from({ length: 12 }, () => Math.floor(S.rnd() * 4)), COL = ['#e2402f', '#ffb300', '#46b87a', '#4f86ec'], spot = [[265, 400], [635, 400], [265, 760], [635, 760]], step = () => 430 - (len - 3) * 35;
+        let len = 3, from = 500, at = 0, good = 0, last = 0, heard = -1, lit = -1, litAt = -999, bad = -1; const showing = t => t < from + len * step();
+        return {
+          draw(t) {
+            const c = S.c; let glow = -1, hint;
+            if (S.idle) { const T = (S.now() - S.t0) % 4200, k = [[300, 0], [750, 3], [1200, 1], [2300, 0], [2850, 3], [3400, 1]].find(([a]) => T > a && T < a + 330); glow = k ? k[1] : -1; hint = T < 1800 ? 'Watch…' : 'Your turn!'; }
+            else {
+              const k = Math.floor((t - from) / step()); if (showing(t) && k >= 0 && (t - from) % step() < step() * .74) { glow = seq[k]; if (heard !== len * 100 + k) { heard = len * 100 + k; S.play('peck', [0, 4, 7, 12][glow]); } }
+              if (t - litAt < 200) glow = lit; hint = bad >= 0 ? 'Wrong one' : showing(t) ? 'Watch…' : 'Your turn!';
+            }
+            text(c, hint, 450, 190, 78, '#fff');
+            spot.forEach(([x, y], i) => { c.globalAlpha = glow === i || i === bad ? 1 : .42; if (glow === i) dot(c, x, y, 172, 'rgba(255,255,255,.35)'); egg(c, x, y, glow === i ? 2.65 : 2.4, COL[i]); c.globalAlpha = 1; if (glow === i) { dot(c, x - 24, y - 4, 11, INK); dot(c, x + 24, y - 4, 11, INK); dot(c, x, y + 34, 14, INK); } });
+            if (!S.idle && !showing(t)) for (let k = 0; k < len; k++) dot(c, 450 + (k - (len - 1) / 2) * 40, 955, 12, k < at ? '#fff' : 'rgba(255,255,255,.3)');
+          },
+          down(x, y, t) {
+            if (showing(t) || bad >= 0 || t < from) return; const i = spot.findIndex(([a, b]) => near(x, y, a, b, 165)); if (i < 0) return; lit = i; litAt = t;
+            if (i !== seq[at]) { bad = seq[at]; S.play('bad'); return S.done(this.late()); }
+            S.play('peck', [0, 4, 7, 12][i]); good++; last = t; if (++at === len) { if (len === seq.length) return S.done(this.late()); len++; at = 0; from = t + 650; }
+          },
+          late: () => good ? -(good * 1000 - Math.min(950, last / 22)) : 0, demo: T => { const C = T % 4200, i = C < 2300 ? 0 : C < 2850 ? 3 : 1, [x, y] = C < 1900 ? [450, 900] : spot[C < 2650 ? 0 : C < 3200 ? 3 : 1]; return { x: x + 20, y: y + 30, down: C > 2300 && (C - 2300) % 550 < 260 && C < 3800 }; },
+        };
+      },
+    },
+
+    pairs: {
+      name: 'Find the pairs', how: 'Turn two at a time, match them all', after: 20, bg: '#f7a072', fg: INK, secs: 22, show: timed(6),
+      bot: (r, s) => { const v = around(r, s, 9000, 22000); return v < 21500 ? [v, v] : [partial(3 + Math.floor(r() * 3)), 21900]; },
+      make(S) {
+        const deck = Array.from({ length: 12 }, (_, i) => [i % 6, S.rnd()]).sort((a, b) => a[1] - b[1]).map(([k]) => ({ k, up: 0, won: 0 })), PEEK = 1500, COL = ['#e2402f', '#4f86ec', '#46b87a', '#ffb300', '#8b6be0', '#ff9db5']; let open = [], shut = 0, n = 0;
+        const spot = i => [180 + i % 4 * 180, 330 + Math.floor(i / 4) * 235];
+        const mark = (c, k, x, y) => { egg(c, x, y, 1.25, COL[k]); if (k === 0) dot(c, x, y + 6, 20, SHELL); if (k === 1) for (const d of [-20, 6, 32]) box(c, x - 38, y + d - 6, 76, 12, 5, SHELL); if (k === 2) { line(c, [[x - 20, y - 12], [x + 20, y + 28]], 13, SHELL); line(c, [[x + 20, y - 12], [x - 20, y + 28]], 13, SHELL); } if (k === 3) { c.fillStyle = INK; c.beginPath(); c.moveTo(x, y - 22); c.lineTo(x + 26, y + 26); c.lineTo(x - 26, y + 26); c.fill(); } if (k === 4) box(c, x - 20, y - 14, 40, 40, 6, '#ffd21f'); if (k === 5) for (const [a, b] of [[-17, -10], [17, -10], [-17, 24], [17, 24], [0, 7]]) dot(c, x + a, y + b, 8, INK); };
+        return {
+          draw(t) {
+            const c = S.c, T = S.idle ? (S.now() - S.t0) % 3400 : 0, first = S.idle ? deck.findIndex((d, i) => i && d.k === deck[0].k) : 0;
+            if (!S.idle && shut && t > shut) { open = []; shut = 0; }
+            deck.forEach((d, i) => {
+              const [x, y] = spot(i), show = S.idle ? (i === 0 && T > 700) || (i === first && T > 1900) : d.won || open.includes(i) || t < PEEK; c.globalAlpha = d.won && t - d.won > 250 ? .35 : 1;
+              box(c, x - 80, y - 100, 160, 205, 26, show ? SHELL : '#a8281c'); if (show) mark(c, d.k, x, y); else { box(c, x - 64, y - 84, 128, 173, 18, '#c8392c'); text(c, '?', x, y + 6, 76, SHELL); } c.globalAlpha = 1;
+            });
+            if (t < PEEK && !S.idle) text(c, 'Remember them!', 450, 180, 62); else text(c, `${S.idle ? +(T > 1900) : n} of 6`, 450, 180, 62);
+          },
+          down(x, y, t) {
+            if (t < PEEK) return; const i = deck.findIndex((d, i) => { const [a, b] = spot(i); return !d.won && Math.abs(x - a) < 88 && Math.abs(y - b) < 113; }); if (i < 0) return;
+            if (shut) { open = []; shut = 0; } if (open.includes(i)) return; // no need to wait for the last two to turn back
+            open.push(i); S.play('tap'); if (open.length < 2) return; const [a, b] = open.map(q => deck[q]);
+            if (a.k === b.k) { a.won = b.won = t; open = []; n++; S.play('good'); if (n === 6) S.done(t); } else shut = t + 750;
+          },
+          late: () => partial(n), demo: T => { const C = T % 3400, j = deck.findIndex((d, i) => i && d.k === deck[0].k), [ax, ay] = spot(0), [bx, by] = spot(j), f = clamp((C - 1000) / 700, 0, 1); return { x: ax + (bx - ax) * f + 20, y: ay + (by - ay) * f + 30, down: (C > 650 && C < 900) || (C > 1850 && C < 2150) }; },
+        };
+      },
+    },
+
+    // Locked at first: `after` is how many matches somebody in the room must have played.
     toss: {
       name: 'Into the nest', how: 'Pull back and let go, three times', after: 5, bg: '#4fb3e8', fg: INK, secs: 16, hold: true, show: v => `${3 - Math.floor(v / 1000)} of 3 in`,
       bot: (r, s) => { let h = 0; for (let i = 0; i < 3; i++) h += r() < .12 + s * .6; return [(3 - h) * 1000 + r() * 850, 7500 + r() * 4500]; },
@@ -413,13 +578,15 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
 
   EGG.unlocked = matches => Object.keys(G).filter(k => (G[k].after || 0) <= matches);
   // A result worth remembering: a finished run or a right answer.
-  EGG.counts = (k, v) => k === 'cups' ? v < 5000 : k === 'count' ? v < 1e5 : k === 'drop' ? v <= -1000 : k === 'toss' ? v < 3000 : v < 1e6;
+  EGG.counts = (k, v) => k === 'cups' ? v < 5000 : k === 'count' ? v < 1e5 : k === 'drop' ? v <= -1000 : k === 'toss' ? v < 3000 : k === 'fill' ? v < 120000 : ['whack', 'stack'].includes(k) ? v <= -1000 : k === 'hen' ? v < 0 : v < 1e6;
 
   // How close two results were, in words, or '' where the difference says nothing.
   EGG.gap = (k, a, b) => {
     const d = Math.abs(a - b); if (a >= 1e6 || b >= 1e6) return '';
-    if (['mash', 'boil', 'odd', 'order', 'fox', 'spoon', 'pans'].includes(k)) return d < 10 ? 'a hair' : secs(d);
+    if (['mash', 'boil', 'odd', 'order', 'fox', 'spoon', 'pans', 'fly', 'pairs'].includes(k)) return d < 10 ? 'a hair' : secs(d);
     if (k === 'drop') { const n = Math.abs(Math.floor(-a / 1000) - Math.floor(-b / 1000)); return n ? `${n} ${n > 1 ? 'eggs' : 'egg'}` : 'a hair'; }
+    const units = { whack: ['weasel', 'weasels'], stack: ['tray', 'trays'], hen: ['egg', 'eggs'] }[k]; if (units) { const n = Math.abs(Math.floor(-a / 1000) - Math.floor(-b / 1000)); return n ? `${n} ${units[+(n > 1)]}` : 'a hair'; }
+    if (k === 'fill') return `${(d / 3000).toFixed(1)}%`;
     if (k === 'halves' || k === 'round') return `${(d / (k === 'round' ? 1000 : 2000)).toFixed(1)}%`;
     return '';
   };

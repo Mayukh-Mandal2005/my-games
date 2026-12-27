@@ -2,7 +2,7 @@
 
 A last one standing party game for 2 to 12 friends. Everyone plays the same mini-game of about ten seconds, the worst player loses a life, and the last egg standing wins. No sign-up, nothing to install.
 
-- **Fourteen mini-games:** crack an egg, flip it on time, stop a clock you cannot see, count chicks, find the odd egg, tap numbers in order, balance on a spoon, catch falling eggs, cut a shape in half, draw a circle, sneak past a fox, follow the cup, sling an egg into a nest, dodge frying pans. The last two are locked: they open after 5 and 15 matches, and whoever has opened one brings it along for the whole room.
+- **Twenty mini-games:** crack an egg, flip it on time, stop a clock you cannot see, count chicks, find the odd egg, tap numbers in order, balance on a spoon, catch falling eggs, cut a shape in half, draw a circle, sneak past a fox, follow the cup, whack weasels, pour to a line, fly through gaps, stack trays, sling an egg into a nest, copy the hen, dodge frying pans, find the pairs. The last four are locked: they open after 5, 10, 15 and 20 matches (add `?all` to the address to open them all for testing), and whoever has opened one brings it along for the whole room.
 - **No rules to read:** before each mini-game a card in the middle shows the rules, a hand doing it, a countdown and what is at stake, with the rest blurred. Results are a list from best to worst, with the worst one in red. A new room starts with the three simplest games.
 - **Knocked out is not over:** fried eggs keep playing. They throw yolk on a survivor's screen each round, and the one that beats the most survivors hatches back in once per match (with four or more players).
 - **Computer players** fill empty places, or play with you alone. That is a climb: win a level to open the next, with harder players each time and a boss every fifth level (`EGG.level` in `bots.js`). They behave like people: good at some games and bad at others, nervous on the last life, blinded by yolk, with a grudge against whoever threw it, and they talk (`TALK` in `bots.js`). They hurry up once every person has finished. Alone with them, the match ends the moment you are out, so you can start again at once.
@@ -29,7 +29,7 @@ Players first meet on the site's own room server, which works on any network, an
 
 | File | Job |
 | --- | --- |
-| `games.js` | The fourteen mini-games. To add one, add an entry here. |
+| `games.js` | The twenty mini-games. To add one, add an entry here. |
 | `engine.js` | The rules: rounds, lives, knockouts, yolk, hatching back in. No browser code. |
 | `stage.js` | Runs a mini-game on the canvas: clock, touch, mouse, keys. |
 | `main.js` | Screens, menus, and running the room as host. |

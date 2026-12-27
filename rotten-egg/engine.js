@@ -87,7 +87,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       const open = EGG.unlocked(Math.max(0, ...this.players.map(p => p.matches || 0))); // whoever has opened a mini-game brings it along for everybody
       if (!this.bag.length) { this.bag = [...open]; for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
       if (!this.round) for (const k of ['fox', 'drop', 'mash']) if (!this.seen.has(k) && this.bag.includes(k)) this.bag.push(...this.bag.splice(this.bag.indexOf(k), 1)); // a new room starts with the games that need no explaining
-      if (!this.round && this.seen.has('mash')) { const novel = open.filter(k => EGG.GAMES[k].after && !this.seen.has(k)); this.bag = [...this.bag.filter(k => !novel.includes(k)), ...novel]; } // just opened: play it now
+      if (!this.round && this.seen.has('mash')) { const novel = open.filter(k => !this.seen.has(k) && (EGG.GAMES[k].after || this.seen.size > 9)); this.bag = [...this.bag.filter(k => !novel.includes(k)), ...novel]; } // just opened: play it now
       this.k = this.bag.pop(); this.round++; this.seed = Math.floor(this.rnd() * 1e9); this.scores = {}; this.hatched = null; this.res = null; for (const p of this.players) p.say = null;
       this.phase = 'intro'; this.time(this.seen.has(this.k) ? T.again : T.first); this.seen.add(this.k); this.change();
     }

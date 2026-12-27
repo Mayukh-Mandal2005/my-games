@@ -104,10 +104,10 @@
   const busy = on => { for (const b of $('enter').querySelectorAll('button')) b.disabled = on; };
 
   // ---------------- what a player keeps between visits: level, matches played, best results ----------------
-  const level = () => Math.max(1, keep.get('level') | 0), matches = () => Math.max(0, keep.get('matches') | 0), bests = () => keep.get('bests') || {};
+  const level = () => Math.max(1, keep.get('level') | 0), matches = () => location.search === '?all' ? 99 : Math.max(0, keep.get('matches') | 0), bests = () => keep.get('bests') || {};
   let counted = false, opened = null, fame = null; // this match is in the count; the mini-game it opened; the best result it beat
   function closeMatch(won) { // once a match
-    if (counted) return; counted = true; EGG.closet.give(); const had = EGG.unlocked(matches()); keep.set('matches', matches() + 1);
+    if (counted) return; counted = true; EGG.closet.give(); const had = EGG.unlocked(matches()); keep.set('matches', (keep.get('matches') | 0) + 1);
     opened = EGG.unlocked(matches()).find(k => !had.includes(k)) || null; if (solo && won) keep.set('level', level() + 1);
   }
   function record(k, v) {
