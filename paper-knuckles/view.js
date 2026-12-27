@@ -138,7 +138,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     // fighters: [{ id, name, tint, design }] in fighting order
     load(fighters, arena, me) {
       this.arena = arena; this.bg = scenery(arena); this.me = me; this.snaps = []; this.queue = []; this.bits = []; this.pops = []; this.offset = null; this.live = null; this.balls = []; this.shots = []; this.bolts = []; this.flash = 0; this.zap = []; this.wall = -80; this.mark = null; this.last = null; this.hint = false;
-      this.f = fighters.map((q, i) => { const d = PK.doll(q.design, q.tint); return { ...d, ...q, i, k: PK.scaleOf(d.rig, fighters.length), x: 0, y: -400, a: 0, face: 1, hp: 100, ghost: 100, vx: 0, ph: 0, air: 1, act: 0, p: 0, sq: 0, out: false, seen: false, ouch: 0, flash: 0, trail: [] }; });
+      this.f = fighters.map((q, i) => { const d = PK.doll(q.design, q.tint); return { ...d, ...q, i, k: PK.scaleOf(d.rig, fighters.length) * (q.design.big || 1), x: 0, y: -400, a: 0, face: 1, hp: 100, ghost: 100, vx: 0, ph: 0, air: 1, act: 0, p: 0, sq: 0, out: false, seen: false, ouch: 0, flash: 0, trail: [] }; });
       this.camX = W / 2; this.vw = W;
     }
     // A snapshot from the room's host. `direct` = this browser runs the fight, so positions come from `live`.

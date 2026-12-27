@@ -35,21 +35,24 @@ var PK = globalThis.PK || (globalThis.PK = {});
     time(ms) { this.end = ms == null ? null : this.now() + ms; }
     ink(p) { return INK.map((n, i) => n + MORE[i] * Math.max(0, this.round - 1) + COMEBACK[i] * p.extra); }
     view(me) {
-      return { v: this.v, me, ph: this.phase, left: this.end == null ? 0 : Math.max(0, Math.round(this.end - this.now())), round: this.round, key: this.key, arena: this.arena, cfg: this.cfg, host: this.host, order: this.order, awards: this.awards,
+      return { v: this.v, me, ph: this.phase, left: this.end == null ? 0 : Math.max(0, Math.round(this.end - this.now())), round: this.round, key: this.key, arena: this.arena, twist: this.twist, rival: this.rival && { boss: this.rival.boss ?? null }, cfg: this.cfg, host: this.host, order: this.order, awards: this.awards,
         players: this.players.map(p => ({ id: p.id, name: p.name, tint: p.tint, bot: p.bot, on: p.on, score: p.score, delta: p.delta, kos: p.kos, wins: p.wins, dealt: Math.round(p.dealt), ready: p.ready, place: p.place, ink: this.ink(p), extra: p.extra })) };
     }
     designs() { return { t: 'd', k: this.key, d: Object.fromEntries(this.players.filter(p => p.design).map(p => [p.id, p.design])) }; }
 
     start() {
+      if (this.rival && !this.players.some(p => p.bot)) PK.addBot(this);
       if (this.active().length < 2) return;
-      this.players = this.active(); if (this.ladder) this.players = this.players.filter((p, i, all) => !p.bot || p === all.find(q => q.bot));
+      this.players = this.active(); if (this.ladder || this.rival) this.players = this.players.filter((p, i, all) => !p.bot || p === all.find(q => q.bot));
       for (const p of this.players) Object.assign(p, { score: 0, delta: 0, kos: 0, dealt: 0, wins: 0, extra: 0, design: null, place: 0 });
+      if (this.rival) { this.cfg.rounds = 1; this.players.find(p => p.bot).name = this.rival.name; }
       this.round = 0; this.sharp = 0; this.awards = []; this.first = Math.floor(Math.random() * PK.ARENAS.length); this.draw();
     }
     draw() {
       this.players = this.active(); if (this.players.length < 2) return this.lobby();
       this.round++; if (this.ladder && this.round > 1 && this.players.length < 4) PK.addBot(this); // alone against the computer: one more opponent each fight
       this.key++; this.phase = 'draw'; this.arena = ((this.first ?? 0) + this.round - 1) % PK.ARENAS.length;
+      const twists = PK.TWISTS.map(t => t.key).filter(t => t !== this.twist); this.twist = this.rival ? this.rival.twist : twists[Math.floor(Math.random() * twists.length)];
       for (const p of this.players) { p.ready = false; p.delta = 0; p.place = 0; }
       this.time(this.round === 1 ? this.cfg.secs * 1000 : 40000); this.change();
     }
@@ -58,14 +61,15 @@ var PK = globalThis.PK || (globalThis.PK = {});
       this.players = this.active(); if (this.players.length < 2) return this.lobby();
       const names = [...PK.drawingNames].sort(() => Math.random() - .5);
       for (const p of this.players) {
-        if (!p.design?.s.length) p.design = PK.ready(names.pop(), this.ink(p), p.design?.w); // nobody turns up without a fighter
+        if (this.rival && p.bot) p.design = this.rival.design;
+        else if (!p.design?.s.length) p.design = PK.ready(names.pop(), this.ink(p), p.design?.w); // nobody turns up without a fighter
         else if (!p.ready && !p.bot) p.design = PK.finish(p.design, this.ink(p));   // out of time: gets simple arms and legs
       }
       this.key++; this.phase = 'intro'; this.order = this.players.map(p => p.id).sort(() => Math.random() - .5); this.time(4200);
       this.cast(this.designs()); this.change();
     }
     fight() {
-      this.phase = 'fight'; this.sim = new PK.Sim(this.order.filter(id => this.get(id)).map(id => ({ id, design: this.get(id).design })), this.arena);
+      this.phase = 'fight'; this.sim = new PK.Sim(this.order.filter(id => this.get(id)).map(id => ({ id, design: this.get(id).design })), this.arena, { twist: this.twist });
       this.time(null); this.snapAt = 0; this.snaps = 0; this.over = null; this.last = this.now(); this.change();
     }
     result() {
@@ -126,7 +130,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     adopt(view, designs, myId, tok) {
       this.players = view.players.map(p => ({ ...p, tok: null, on: p.bot || p.id === myId, design: designs[p.id] || null, ready: false }));
       this.get(myId).tok = tok; this.nextId = 1 + Math.max(0, ...view.players.map(p => +p.id.slice(1)));
-      this.cfg = { ...PK.DEFAULTS, ...view.cfg }; this.host = myId; this.round = view.round; this.key = view.key + 1; this.first = view.arena - view.round + 1 + PK.ARENAS.length * 8; this.arena = view.arena; this.v = view.v + 1;
+      this.cfg = { ...PK.DEFAULTS, ...view.cfg }; this.twist = view.twist; this.host = myId; this.round = view.round; this.key = view.key + 1; this.first = view.arena - view.round + 1 + PK.ARENAS.length * 8; this.arena = view.arena; this.v = view.v + 1;
       if (['lobby', 'over'].includes(view.ph)) this.lobbyKeep(); else { this.resume = view.ph === 'pause' ? 'intro' : view.ph; this.phase = 'pause'; this.time(6000); }
       this.change();
     }
@@ -149,7 +153,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
           g.handle(b.id, { t: 'design', k: g.key, done: true, d: PK.ready(this.pick[b.id], g.ink(b), this.weapon()) });
         }
       }
-      if (g.sim) { const skill = g.ladder ? [-2.3, -1.3, -.7][g.round - 1] ?? -.3 : .5, harder = g.ladder ? g.sharp || 0 : 0; for (const b of bots) if (now > this.at[b.id]) { const c = PK.think(g.sim, b.id, this.mind[b.id] ??= {}, Math.min(1, skill + harder)); this.at[b.id] = now + c.wait * 1000; if (c.go) g.handle(b.id, { t: 'go', k: g.key, ...c.go }); } }
+      if (g.sim) { const skill = g.rival ? g.rival.skill : g.ladder ? [-2.3, -1.3, -.7][g.round - 1] ?? -.3 : .5, harder = g.ladder ? g.sharp || 0 : 0; for (const b of bots) if (now > this.at[b.id]) { const c = PK.think(g.sim, b.id, this.mind[b.id] ??= {}, Math.min(1, skill + harder)); this.at[b.id] = now + c.wait * 1000; if (c.go) g.handle(b.id, { t: 'go', k: g.key, ...c.go }); } }
     }
   };
   // What a computer player does next, and how long until it thinks again. skill: below 0 = slow and careless, 1 = quick.

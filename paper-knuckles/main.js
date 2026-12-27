@@ -32,11 +32,11 @@
     port = p; conns = new Map(); const seen = new Map(), banned = new Set();
     const local = m => { const c = clone(m); queueMicrotask(() => { if (game) onMessage(c); }); };
     game = new PK.Game({
-      max: PK.config.maxPlayers, rate: 50, ladder: solo,
+      max: PK.config.maxPlayers, rate: 50, ladder: solo && !rival,
       send: (id, m) => { if (id === me) local(m); else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } },
       cast: m => { local(m); if (!p || !conns.size) return; p.send([...conns.values()], m); },
     });
-    bots = new PK.Bots(game);
+    bots = new PK.Bots(game); if (solo) game.rival = rival;
     if (from) game.adopt(from, designs, me, token()); else me = game.add({ name: myName(), tok: token() }).id;
     const who = c => { for (const [id, x] of conns || []) if (x === c) return id; };
     game.onkick = q => { if (q.tok) banned.add(q.tok); const c = conns.get(q.id); if (c !== undefined) p?.send(c, { t: 'no', why: 'removed' }); conns.delete(q.id); };
@@ -102,9 +102,9 @@
   const busy = on => { for (const b of $('enter').querySelectorAll('button')) b.disabled = on; };
   async function open(kind, want) {
     PK.sound.unlock(); keep.set('name', $('name').value.trim()); $('note').textContent = ''; view = null; me = null; designs = {}; dKey = -1; sketch = null;
-    solo = kind === 'solo'; code = want || newCode();
+    solo = kind === 'solo'; if (!solo) rival = null; code = want || newCode();
     const last = want && keep.get('last', sessionStorage), saved = last?.code === want ? last : null; if (saved) { me = saved.view.me; designs = saved.designs; } // back after a refresh
-    if (solo) { code = null; runHost(null); PK.addBot(game); game.start(); game.flush(); return; }
+    if (solo) { code = null; runHost(null); if (!rival) PK.addBot(game); game.start(); game.flush(); return; }
     busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();
@@ -147,7 +147,7 @@
     if (s.ph === 'lobby') return lobby();
     if (s.ph === 'draw') { if (fresh) startPad(); return padInfo(); }
     if (s.ph === 'over') { if (fresh) S.play('win'); return finish(); }
-    if (fresh) { showCard(); setup(); if (s.ph === 'fight') { S.play('bell'); $('ring').focus({ preventScroll: true }); tip(); } if (s.ph === 'intro' || s.ph === 'result') S.play('done'); }
+    if (fresh) { showCard(); setup(); if (s.ph === 'fight') { S.play('bell'); $('ring').focus({ preventScroll: true }); tip(); twistNews(); } if (s.ph === 'intro' || s.ph === 'result') S.play('done'); }
     hud();
   }
   // Gets the arena ready as soon as the drawings are here.
@@ -307,6 +307,8 @@
     if (view.round === 1) say(touch ? 'The yellow ring is you. Tap somebody to hit them' : 'The yellow ring is you. Click somebody to hit them, or use the arrows and J', 8000); else if (view.round === 2) movesTip();
   }
   stage.onout = (f, by) => { koBy[f.id] = by ? by.id : 0; if (f.id === me) { stage.hint = false; say(`You’re out. ${touch ? 'Tap' : 'Click'} to drop paper balls on them`, 7000); } };
+  const twist = () => PK.TWISTS.find(t => t.key === view?.twist);
+  function twistNews() { const t = twist(); if (!t) return; const li = el('li', { className: 'big' }, `${t.name}! ${t.about}`); $('news').prepend(li); setTimeout(() => li.remove(), 4000); }
   // What just happened, in words, at the top of the screen.
   stage.onnews = (kind, f, by, part) => {
     if (kind === 'cut' && part === 'arm' && f.id !== me || kind !== 'out' && stage.f.length > 3 && f.id !== me && by?.id !== me) return; // in a crowd, only what concerns you
@@ -330,7 +332,7 @@
   }
   const art = (id, size, on) => { const p = player(id), d = designs[id]; return d ? PK.portrait(d, PK.TINTS[p?.tint || 0], size, on) : null; }, scars = id => { const f = loaded === view.key && stage.f.find(f => f.id === id); return f ? f.fin || f.on : null; };
   // Nobody in a fight shares a word of their name with somebody else. Everyone counts in the same order, so all screens agree.
-  const called = id => { const taken = []; for (const k of Object.keys(designs).sort()) { const n = PK.fighterName(designs[k], k, taken); if (k === id) return n; taken.push(...n.split(' ')); } return ''; };
+  const called = id => { if (rival?.boss != null && id !== me) return rival.name; const taken = []; for (const k of Object.keys(designs).sort()) { const n = PK.fighterName(designs[k], k, taken); if (k === id) return n; taken.push(...n.split(' ')); } return ''; };
   function showCard() {
     const c = $('card'), s = view; c.className = s.ph === 'fight' ? '' : 'on'; app.toggleAttribute('data-card', s.ph !== 'fight'); if (s.ph === 'fight') return; c.replaceChildren(); $('tip').textContent = ''; living = [];
     if (s.ph === 'pause') return c.append(el('h2', {}, 'The host left'), el('p', {}, 'Someone else is running the room now. Carrying on in a moment.'));
@@ -340,20 +342,54 @@
     const W = innerWidth - 28, H = innerHeight, tall = H > W, low = H < 520, rest = res ? list.slice(1) : list, win = res ? Math.min(W * .56, tall ? H * (rest.length > 3 ? .18 : .26) : H * .5, 300) : 0, room = [tall || !res ? W : W - win - 60, H - (low ? 118 : tall ? 210 : 190) - (res && tall ? win + 50 : 0)], text = res ? 40 : low ? 58 : 72, wide = low ? 80 : 92; let size = 0;
     for (let n = 1; n <= rest.length && (n === 1 || n * (wide + 10) <= room[0]); n++) { const rows = Math.ceil(rest.length / n); size = Math.max(size, Math.min((room[0] - n * 12) / n, room[1] / rows - text - 12, 230)); } size = Math.max(52, Math.floor(size));
     c.classList.toggle('res', res); c.classList.toggle('side', res && !tall);
-    c.append(el('h2', {}, res ? `${called(list[0])} wins` : PK.ARENAS[s.arena].name), el('div', { className: 'pics' }, res ? el('div', { className: 'first', style: `width:${Math.floor(win)}px` }, alive(list[0], 480, 'cheer'), el('b', {}, by(list[0])), plus(list[0])) : null,
-      el('ul', { className: 'line', style: `--size:${size}px;--wide:${wide}px` }, ...rest.map((id, i) => el('li', { style: `animation-delay:${i * .1}s` }, res ? art(id, 300, scars(id)) : alive(id, 300, ''), el('b', {}, res ? nameOf(id) : called(id)), res ? out(id) : by(id), plus(id))))),
-      el('p', {}, res ? 'Win for 3 points, 1 for each knockout.' : 'Lose both eyes and you’re out. Last one standing wins.'));
+    c.append(el('h2', {}, res ? `${called(list[0])} wins` : PK.ARENAS[s.arena].name), ...!res && twist() ? [el('p', { className: 'twist' }, el('b', {}, twist().name), ` ${twist().about}`)] : [], el('div', { className: 'pics' }, res ? el('div', { className: 'first', style: `width:${Math.floor(win)}px` }, alive(list[0], 480, 'cheer'), el('b', {}, by(list[0])), plus(list[0])) : null,
+      el('ul', { className: 'line', style: `--size:${size}px;--wide:${wide}px` }, ...rest.map((id, i) => el('li', { style: `animation-delay:${i * .1}s` }, res ? art(id, 300, scars(id)) : alive(id, 300, ''), el('b', {}, res ? nameOf(id) : called(id)), res ? out(id) : rival?.boss != null && id !== me ? null : by(id), plus(id))))),
+      el('p', {}, rival ? res ? '' : rival.boss != null ? PK.BOSSES[rival.boss].trick : `${rival.name} drew that one. Beat it.` : res ? 'Win for 3 points, 1 for each knockout.' : 'Lose both eyes and you’re out. Last one standing wins.'));
+  }
+
+  // ---------------- bosses, and fighters sent in a link ----------------
+  let rival = null, dare = null; // who is being fought alone, and the fighter a friend sent
+  function fight(who) { rival = who; open('solo'); }
+  const beaten = () => +(keep.get('bosses') || 0);
+  function bossList() {
+    const n = beaten(), list = $('bossList'); $('bossBox').hidden = false; $('enter').hidden = true;
+    list.replaceChildren(...PK.BOSSES.map((b, i) => { const open = i <= n, d = PK.bossRival(i).design; return el('li', {}, el('button', { type: 'button', disabled: !open, onclick: () => { closeBosses(); fight(PK.bossRival(i)); } }, open ? PK.portrait(d, PK.TINTS[(i + 1) % PK.TINTS.length], 96) : el('i', {}, '?'), el('span', {}, el('b', {}, open ? b.name : `Boss ${i + 1}`), el('small', {}, i < n ? 'Beaten. Fight again?' : open ? b.trick : 'Beat the one above first')))); }));
+    $('bossBox').scrollIntoView({ block: 'nearest' });
+  }
+  const closeBosses = () => { $('bossBox').hidden = true; $('enter').hidden = false; };
+  $('bosses').onclick = () => { PK.sound.unlock(); bossList(); }; $('bossBack').onclick = closeBosses;
+  // An invite to fight somebody's drawing: #f=the drawing.their name
+  function readDare() {
+    const m = location.hash.match(/^#f=([\w-]+)\.?(.*)$/), d = m && PK.unpackFighter(m[1]); let name = ''; try { name = decodeURIComponent(m?.[2] || ''); } catch { /* cut short in the chat */ }
+    dare = d ? { name: name.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').slice(0, 14) || 'A friend', skill: .1, twist: null, design: d } : null;
+    $('dare').hidden = !dare; if (m && !dare) $('note').textContent = 'That fighter link is broken. Ask for it again.';
+    if (dare) { $('darePic').replaceChildren(PK.portrait(dare.design, PK.TINTS[1], 160)); $('dareText').textContent = `${dare.name} sent their fighter. Can yours beat it?`; }
+  }
+  $('dareGo').onclick = () => fight(dare);
+  const mineLink = () => `${(PK.config.shareBase || location.href.split('#')[0])}#f=${PK.packFighter(designs[me])}.${encodeURIComponent(myName())}`;
+  $('send').onclick = async () => {
+    const url = mineLink(); if (touch && navigator.share) { try { await navigator.share({ title: 'Paper Knuckles', text: 'Beat my fighter.', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); $('saveNote').textContent = 'Link copied. Send it to a friend.'; } catch { $('saveNote').textContent = url; }
+  };
+  function rivalEnd(won) {
+    const boss = rival.boss, next = boss != null && won && boss + 1 < PK.BOSSES.length;
+    if (boss != null && won) keep.set('bosses', Math.max(beaten(), boss + 1));
+    $('again').textContent = next ? 'Next boss' : won ? 'Fight again' : 'Try again';
+    $('again').onclick = () => { if (next) rival = PK.bossRival(boss + 1); if (game) game.rival = rival; toHost({ t: 'start' }); };
+    return won ? boss != null ? next ? `You beat ${rival.name}` : boss + 1 === PK.BOSSES.length ? 'You beat every boss' : `You beat ${rival.name}` : `You beat ${rival.name}’s fighter` : boss != null ? `${rival.name} wins` : `${rival.name}’s fighter wins`;
   }
 
   // ---------------- the end ----------------
   function finish() {
     const s = view, boss = s.host === me, top = s.order.map(player).filter(Boolean); if (!top.length) return; const w = top[0];
-    $('champ').replaceChildren(...[(living = [], alive(w.id, 640, 'cheer')), el('h2', {}, designs[w.id] ? called(w.id) : w.name), el('p', { className: 'lead', style: 'margin:6px auto' }, w.id === me ? 'Champion, drawn by you' : `Champion, drawn by ${w.name}`)].filter(Boolean));
+    const head = rival ? rivalEnd(w.id === me) : ''; if (!rival) { $('again').textContent = 'Play again'; $('again').onclick = () => toHost({ t: 'start' }); }
+    $('send').hidden = !designs[me];
+    $('champ').replaceChildren(...[(living = [], alive(w.id, 640, 'cheer')), el('h2', {}, head || (designs[w.id] ? called(w.id) : w.name)), el('p', { className: 'lead', style: 'margin:6px auto' }, w.id === me ? 'Champion, drawn by you' : rival?.boss != null ? `Tip: ${PK.BOSSES[rival.boss].trick}` : `Champion, drawn by ${w.name}`)].filter(Boolean));
     $('table').replaceChildren(...top.map(p => el('li', {}, art(p.id, 108), el('span', {}, p.id === me ? 'You' : p.name, el('small', {}, `${p.wins} won, ${p.kos} knockout${p.kos === 1 ? '' : 's'}`)), el('b', {}, String(p.score)))));
     $('awards').replaceChildren(...s.awards.map(a => el('p', {}, el('b', {}, a.name), `${a.who === player(me)?.name ? 'You' : a.who}, ${a.what}`)));
-    $('again').hidden = !boss; $('toLobby').hidden = !boss; $('toLobby').textContent = solo ? 'Change the settings' : 'Back to the room'; $('saveNote').textContent = boss ? '' : 'The host can start another game.';
+    $('again').hidden = !boss; $('toLobby').hidden = !boss || !!rival; $('table').hidden = $('awards').hidden = !!rival; $('toLobby').textContent = solo ? 'Change the settings' : 'Back to the room'; $('saveNote').textContent = boss ? '' : 'The host can start another game.';
   }
-  $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => toHost({ t: 'lobby' });
+  $('toLobby').onclick = () => toHost({ t: 'lobby' });
   $('save').onclick = async () => {
     await document.fonts?.ready; const list = view.order.filter(id => designs[id] && player(id)).map(id => ({ by: player(id).name, tint: PK.TINTS[player(id).tint], design: designs[id], fighter: called(id) }));
     const data = await new Promise(r => PK.poster(list).toBlob(r, 'image/png')), filename = 'paper-knuckles-poster.png', file = new File([data], filename, { type: 'image/png' });
@@ -390,11 +426,11 @@
 
   // ---------------- home ----------------
   const hashCode = () => { const h = location.hash.slice(1).toUpperCase(); return /^[A-Z]{5}$/.test(h) ? h : null; };
-  function label() { const h = hashCode(); $('go').textContent = h ? `Join room ${h}` : 'Create a room'; roomChoice.invited(h); }
+  function label() { closeBosses(); readDare(); const h = hashCode(); $('go').textContent = h ? `Join room ${h}` : 'Create a room'; roomChoice.invited(h); }
   async function joinLink(h) { await open('join', h); if (!code && $('note').textContent === WHY.noroom) { $('code').value = ''; await open('host', h); } } // an old invite opens its room again
   $('enter').onsubmit = e => { e.preventDefault(); const h = hashCode(); if (h) joinLink(h); else open('host'); };
   $('join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
-  $('solo').onclick = () => open('solo'); $('leave').onclick = () => quit(); $('logo').onclick = () => { if (['lobby', 'end'].includes(shown)) quit(); };
+  $('solo').onclick = () => fight(null); $('leave').onclick = () => quit(); $('logo').onclick = () => { if (['lobby', 'end'].includes(shown)) quit(); };
   const muteText = () => { $('mute').querySelector('span').textContent = PK.sound.off ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', 'Sound'); press($('mute'), PK.sound.off); }; $('mute').onclick = () => { PK.sound.unlock(); PK.sound.toggle(); muteText(); };
   addEventListener('hashchange', () => { if (shown === 'home') label(); }); addEventListener('pointerdown', () => PK.sound.unlock(), { once: true });
 

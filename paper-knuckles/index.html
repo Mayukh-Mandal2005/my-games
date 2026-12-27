@@ -30,12 +30,14 @@
     <section class="front">
       <h1>Paper Knuckles</h1>
       <p class="lead">Draw a fighter. Give it a weapon. Knock the eyes off your friends’ drawings.</p>
+      <div id="dare" hidden><span id="darePic"></span><p id="dareText"></p><button id="dareGo" class="big red" type="button">Fight it</button></div>
+      <div id="bossBox" hidden><h2>Computer bosses</h2><ol id="bossList"></ol><button id="bossBack" class="mid pale" type="button">Back</button></div>
       <form id="enter">
         <label for="name">Your name</label>
         <input id="name" maxlength="14" autocomplete="off" placeholder="Type a name">
         <div class="pair with-friends"><button id="go" class="big red" type="submit">Create a room</button><button id="showJoin" class="big" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
         <div id="joinBox" class="or with-friends" hidden><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="join" class="mid" type="button">Join</button></div>
-        <button id="solo" class="big pale" type="button">Play the computer</button>
+        <div class="alone"><button id="solo" class="big pale" type="button">Play the computer</button><button id="bosses" class="big pale" type="button">Fight the bosses</button></div>
         <p id="note" role="status"></p>
         <button type="button" class="fb-open fb-link">Send feedback</button>
       </form>
@@ -89,7 +91,7 @@
   <main id="end">
     <section id="champ"></section>
     <section class="sheet table"><ol id="table"></ol><div id="awards"></div>
-      <div class="row"><button id="again" class="big red" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button><button id="save" class="big pale" type="button">Save the poster</button></div><p id="saveNote" role="status"></p></section>
+      <div class="row"><button id="again" class="big red" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button><button id="send" class="big pale" type="button">Send my fighter</button><button id="save" class="big pale" type="button">Save the poster</button></div><p id="saveNote" role="status"></p></section>
   </main>
   <div id="lost" role="alert"><div class="sheet"><h2>Reconnecting</h2><p>Finding the room again. This can take a few seconds.</p></div></div>
 </div>
@@ -98,6 +100,7 @@
 <script src="sim.js"></script>
 <script src="drawings.js"></script>
 <script src="engine.js"></script>
+<script src="bosses.js"></script>
 <script src="../shared/version.js"></script>
 <script src="../shared/net.js"></script>
 <script src="net.js"></script>
