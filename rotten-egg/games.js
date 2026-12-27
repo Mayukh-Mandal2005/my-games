@@ -222,7 +222,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
             const c = S.c; x += clamp(want - x, -2.6 * dt, 2.6 * dt);
             for (const e of it) {
               if (e.end || S.idle) continue; const y = 130 + (t - e.at) * e.v; if (t < e.at) continue;
-              if (y > 835 && y < 905 && Math.abs(e.x - x) < 112) { e.end = 1; good += e.bad ? -2 : 1; if (!e.bad) fine += 1 - Math.abs(e.x - x) / 112; pop = t; sign = e.bad ? -2 : 1; S.play(e.bad ? 'bad' : 'pop'); continue; }
+              if (y > 835 && y < 905 && Math.abs(e.x - x) < 112) { e.end = 1; good = Math.max(0, good + (e.bad ? -2 : 1)); if (!e.bad) fine += 1 - Math.abs(e.x - x) / 112; pop = t; sign = e.bad ? -2 : 1; S.play(e.bad ? 'bad' : 'pop'); continue; }
               if (y > 1100) { e.end = 1; continue; }
               if (e.bad) { egg(c, e.x, y, .95, '#4c7a1f', e.r); line(c, [[e.x - 15, y - 15], [e.x + 15, y + 15]], 9, INK); line(c, [[e.x + 15, y - 15], [e.x - 15, y + 15]], 9, INK); } else egg(c, e.x, y, .95, SHELL, Math.sin(t / 200 + e.r) * .4);
             }
@@ -345,6 +345,15 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
         };
       },
     },
+  };
+
+  // How close two results were, in words, or '' where the difference says nothing.
+  EGG.gap = (k, a, b) => {
+    const d = Math.abs(a - b); if (a >= 1e6 || b >= 1e6) return '';
+    if (['mash', 'boil', 'odd', 'order', 'fox', 'spoon'].includes(k)) return d < 10 ? 'a hair' : secs(d);
+    if (k === 'drop') { const n = Math.abs(Math.floor(-a / 1000) - Math.floor(-b / 1000)); return n ? `${n} ${n > 1 ? 'eggs' : 'egg'}` : 'a hair'; }
+    if (k === 'halves' || k === 'round') return `${(d / (k === 'round' ? 1000 : 2000)).toFixed(1)}%`;
+    return '';
   };
 
   // ---- the maths behind two of the games ----

@@ -10,8 +10,10 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     constructor(game) { this.g = game; this.key = ''; this.plan = []; }
     at(ms, fn) { this.plan.push({ t: this.g.now() + ms, fn }); }
     tick() {
-      const g = this.g, key = g.phase + g.round; if (key !== this.key) { this.key = key; this.plan = []; this.enter(); }
+      const g = this.g, key = g.phase + g.round; if (key !== this.key) { this.key = key; this.plan = []; this.rush = false; this.enter(); }
       const now = g.now(), due = this.plan.filter(j => j.t <= now); this.plan = this.plan.filter(j => j.t > now);
+      // Once every person has finished, the computer players do not keep them waiting.
+      if (g.phase === 'play' && !this.rush && !g.active().some(p => !p.bot && !(p.id in g.scores))) { this.rush = true; this.plan.sort((a, b) => a.t - b.t).forEach((j, i) => { j.t = Math.min(j.t, now + 250 + i * 200); }); }
       for (const j of due) if (g.phase + g.round === key) j.fn();
     }
     enter() {

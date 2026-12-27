@@ -37,7 +37,10 @@ test('fried eggs throw one yolk, survivors take two at most, and the best one co
 });
 test('joining mid-match lands in the pan; leaving does not stop the rest', () => {
   const g = make(), p = people(g, 4); g.start(); const late = g.add({ name: 'Late' }); assert(!late.alive); g.leave(p[0].id); run(g, 40000); assert(!p[0].alive); assert(g.running());
-  g.leave(p[1].id); g.leave(p[2].id); g.leave(late.id); assert.equal(g.phase, 'lobby');
+  g.leave(p[1].id); g.leave(p[2].id); g.leave(late.id); run(g, 12100); assert.equal(g.phase, 'lobby');
+});
+test('with two players, a refresh does not throw the match away', () => {
+  const g = make(), [a, b] = people(g, 2); g.start(); round(g, [[a, 5], [b, 9]]); g.leave(b.id); run(g, 3000); assert.equal(g.round, 1); g.back(b.id); until(g, () => g.phase === 'play'); assert.equal(g.round, 2); assert.equal(b.lives, 2);
 });
 test('handing over a room keeps shells, pan points and wins', () => {
   const g = make(), p = people(g, 4); g.start(); round(g, p.map((q, j) => [q, j])); p[1].wins = 2; const v = g.view(p[1].id), h = make(); h.adopt(v, p[1].id, 't');
@@ -62,6 +65,20 @@ test('with friends the match carries on, even if one of them has dropped out', (
   lose(); until(g, () => g.phase === 'intro'); lose(); assert(!a.alive); g.leave(b.id);
   until(g, () => g.phase !== 'result'); assert.notEqual(g.phase, 'over');
 });
+test('the next thing starts once every person is ready, and an old press does not count', () => {
+  const g = make(), [a, b] = people(g, 2); EGG.addBot(g); g.start(); const at = () => g.phase + g.round;
+  g.handle(a.id, { t: 'ready', at: at() }); run(g, 300); assert.equal(g.phase, 'intro'); g.handle(b.id, { t: 'ready', at: 'result0' }); run(g, 300); assert.equal(g.phase, 'intro');
+  g.handle(b.id, { t: 'ready', at: at() }); run(g, 200); assert.equal(g.phase, 'play');
+  round(g, [[a, 5], [b, 9], [g.players[2], 1]]); assert.equal(g.phase, 'result'); g.handle(a.id, { t: 'ready', at: at() }); g.leave(b.id); run(g, 200); assert.equal(g.phase, 'intro'); assert(!g.ready.size);
+});
+test('computer players hurry once every person has finished', () => {
+  const g = make(), bots = new EGG.Bots(g), [me] = people(g, 1); for (let i = 0; i < 4; i++) EGG.addBot(g); g.start(); until(g, () => g.phase === 'play', bots); g.handle(me.id, { t: 'score', r: 1, v: 1 }); run(g, 1300, bots); assert.equal(g.phase, 'result');
+});
+test('somebody who knows the easy games is not given them first again', () => {
+  const firsts = new Set(); for (let i = 0; i < 40; i++) { const g = make(i); people(g, 3); g.seen = new Set(Object.keys(EGG.GAMES)); g.start(); firsts.add(g.k); } assert(firsts.size > 6);
+  const g = make(); people(g, 3); g.start(); assert.equal(g.k, 'mash');
+});
+test('close results are told in words', () => { assert.equal(EGG.gap('mash', 4000, 4310), '0.31 s'); assert.equal(EGG.gap('drop', -9200, -8100), '1 egg'); assert.equal(EGG.gap('mash', 4000, 1.99e6), ''); assert.equal(EGG.gap('round', 4000, 5500), '1.5%'); });
 test('300 full matches with computer players', () => {
   let longest = 0, total = 0; for (let i = 0; i < 300; i++) { const g = make(i), bots = new EGG.Bots(g); g.add({ name: 'Me' }); for (let k = 0; k < 1 + i % 11; k++) EGG.addBot(g); g.start(); const t = clock; until(g, () => g.phase === 'over', bots); assert(g.winner || !g.players[0].alive); longest = Math.max(longest, clock - t); total += clock - t; }
   console.log(`     average ${(total / 3e5).toFixed(0)} s, longest ${(longest / 1000).toFixed(0)} s`);
