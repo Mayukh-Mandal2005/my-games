@@ -6,7 +6,7 @@ Free browser games. The games are plain files, and a small Cloudflare server in 
 | --- | --- |
 | `server/` | The live parts: `worker.js` answers the live addresses, `rooms.js` is one multiplayer room |
 | `pack.mjs` | Runs by itself on every push: puts each page's scripts and styles inside the page |
-| `shared/` | `net.js` connects the players of a room; `version.js` notices when two friends have different versions of a game; `home.js` is the house button that leads back to the main page, and asks first during a game; `offline.js` rests the buttons for rooms with friends while there is no internet; also the fonts, and PeerJS as a backup. |
+| `shared/` | `net.js` connects the players of a room; `rooms-ui.js` gives every start screen the same "Create a room" and "Join a room"; `version.js` notices when two friends have different versions of a game; `home.js` is the house button that leads back to the main page, and asks first during a game; `offline.js` rests the buttons for rooms with friends while there is no internet; also the fonts, and PeerJS as a backup. |
 | `sw.js` | Runs in the visitor's browser: saves the games and opens them without internet |
 | `_headers` | Security rules and caching, sent with every file |
 

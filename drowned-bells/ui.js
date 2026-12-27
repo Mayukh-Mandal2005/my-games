@@ -371,7 +371,7 @@
 
   // ---------- A friend on another device (room.js keeps the two devices together) ----------
   const WATCH = ['A bell with your flag on it scores at high tide.', 'Watch where they go. You can take any bell back.', 'Yellow sand goes under first. Green grass stays dry.', 'A soldier left in the water loses health.', 'Stand on their keep for a whole round and you win.'];
-  const TROUBLE = { full: 'Two friends are already playing in that room. Start your own.', elsewhere: 'You opened this game on another page, so it carries on there.', blocked: 'Your network blocked the connection. Try mobile data or another Wi-Fi.', offline: 'Could not connect. Check your internet. If it works, we are very busy right now, so try again later.' };
+  const TROUBLE = { full: 'Two friends are already playing in that room. Create your own room.', elsewhere: 'You opened this game on another page, so it carries on there.', blocked: 'Your network blocked the connection. Try mobile data or another Wi-Fi.', offline: 'Could not connect. Check your internet. If it works, we are very busy right now, so try again later.' };
   const NAME = document.title, LEAD = $('lead').textContent, link = () => location.href.split('#')[0] + '#' + room.code, hashCode = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z]{5}$/) || [''])[0];
   const setHash = h => { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) {} };
   // The game is kept in this tab, for a refresh, and on this device, for when the tab was closed.
@@ -438,13 +438,13 @@
   // The start screen has three faces: the usual one, an invitation from a friend, and waiting for a friend.
   function lobby() {
     if ($('title').hidden) return; const h = hashCode(), s = room && room.state; show('home-pane', !room); show('invite', !!room);
-    $('duo').textContent = h ? 'Join your friend' : 'Play with a friend'; $('start').textContent = h ? 'Play alone' : 'Play'; $('title').classList.toggle('invited', !!h && !room);
+    $('duo').textContent = h ? `Join room ${h}` : 'Create a room'; roomChoice.invited(h); $('start').textContent = h ? 'Play alone' : 'Play'; $('title').classList.toggle('invited', !!h && !room);
     $('lead').textContent = h && !room ? 'Your friend wants to play you. Walk your soldiers onto the bells, then get them home before the sea comes in. Every bell with your flag on it scores at high tide.' : LEAD;
     if (!room) return; const w = s === 'waiting'; $('codeBig').textContent = w ? room.code : ''; for (const id of ['copy', 'share', 'qrShow', 'inviteText']) if ($(id)) $(id).hidden = !w || id === 'share' && !navigator.share;
     $('ihead').textContent = w ? 'Invite your friend' : 'One moment'; $('wait').textContent = w ? 'Waiting for your friend…' : 'Connecting…';
   }
   const joinCode = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) openRoom(c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
-  $('join').onclick = joinCode; $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); joinCode(); } };
+  $('join').onclick = joinCode;
   $('duo').onclick = () => openRoom(hashCode()); $('cancel').onclick = title; $('copy').onclick = e => copyLink(e.currentTarget);
   $('share').onclick = () => navigator.share({ title: 'The Drowned Bells', text: 'Come and take the bells from me', url: link() }).catch(() => {});
   addEventListener('hashchange', () => { if (!room) lobby(); else if (hashCode() !== room.code) location.reload(); });

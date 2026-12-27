@@ -108,7 +108,7 @@
     done(); if (code === room) quit(WHY.offline);
   }
   const WHY = {
-    noroom: 'That room is not open. Check the code, or start your own.', full: 'That room is full.', removed: 'The host removed you from that room.',
+    noroom: 'That room is not open. Check the code, or create your own room.', full: 'That room is full.', removed: 'The host removed you from that room.',
     offline: 'Could not connect. Check your internet. If it works, we are very busy right now, so try again later.', blocked: 'Your network blocked the connection. Try mobile data or another Wi-Fi.',
   };
   const newCode = () => Array.from({ length: 5 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random() * 20)]).join('');
@@ -251,11 +251,10 @@
   // A friend may tap the link while whoever sent it is still in another app and their room has gone quiet.
   // Then we open the room, and they join us when they are back.
   const joinLink = async c => { await open('join', c); if (!code && $('note').textContent === WHY.noroom) await open('host', c); };
-  let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('solo').classList.toggle('hot', !asked); $('solo').textContent = asked ? 'Play alone' : 'Play now'; document.querySelector('.or').hidden = $('ways').hidden = !!asked; hole = null; }
-  $('enter').onsubmit = e => { e.preventDefault(); if (asked) joinLink(asked); else if (tidy($('code').value).length === 5 && document.activeElement === $('code')) open('join', tidy($('code').value)); else open('solo'); };
+  let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('solo').textContent = asked ? 'Play alone' : 'Play now'; roomChoice.invited(asked); $('open').hidden = $('duo').hidden = !!asked; hole = null; }
+  $('enter').onsubmit = e => { e.preventDefault(); if (asked) joinLink(asked); else open('solo'); };
   $('solo').onclick = e => { e.preventDefault(); open('solo'); }; $('open').onclick = () => open('host'); $('duo').onclick = () => open('duo'); $('join').onclick = () => joinLink(asked);
   $('go').onclick = () => { const c = tidy($('code').value); if (c.length === 5) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
-  $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('go').click(); } };
   addEventListener('hashchange', () => { const c = tidy(location.hash.slice(1)); if (c.length === 5 && c !== code) { if (me) quit(); invited(c); } });
 
   $('leave').onclick = () => quit(); $('start').onclick = $('again').onclick = () => { sound.unlock(); document.activeElement?.blur(); toHost({ t: 'start' }); }; $('toLobby').onclick = () => toHost({ t: 'lobby' }); $('addBot').onclick = () => toHost({ t: 'bot' });

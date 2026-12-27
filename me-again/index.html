@@ -38,12 +38,12 @@
         <label for="name" class="hide">Your name</label>
         <input id="name" maxlength="12" autocomplete="off" placeholder="Your name">
         <button id="join" class="with-friends big hot" type="button" hidden></button>
-        <button id="now" class="big hot" type="submit">Play now<small>Against three computer players</small></button>
+        <div class="pair with-friends"><button id="open" class="big hot" type="button">Create a room</button><button id="showJoin" class="big" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
+        <div id="joinBox" class="or with-friends" hidden><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="go" class="big" type="button">Join</button></div>
         <div class="row">
+          <button id="now" class="big" type="submit">Play now<small>Against three computer players</small></button>
           <button id="alone" class="big" type="button">Fight yourself<small id="best"></small></button>
-          <button id="open" class="with-friends big" type="button">Play with friends<small>Up to 6 people</small></button>
         </div>
-        <div class="or with-friends"><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Got a room code?"><button id="go" class="big" type="button">Join</button></div>
         <p id="note" role="status"></p>
         <button type="button" class="fb-open fb-link">Send feedback</button>
       </form>
@@ -102,6 +102,7 @@
 <script src="sound.js"></script>
 <script src="street.js"></script>
 <script src="view.js"></script>
+<script src="../shared/rooms-ui.js"></script>
 <script src="main.js"></script>
 <script src="../shared/qr/qrcode.js"></script>
 <script src="../shared/qr/qr.js"></script>

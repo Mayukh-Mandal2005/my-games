@@ -103,7 +103,7 @@
     done(); if (code === room) quit(WHY.offline);
   }
   const WHY = {
-    noroom: 'That room is not open. Check the code, or start your own room.', full: 'That room is full.', removed: 'The host removed you from that room.',
+    noroom: 'That room is not open. Check the code, or create your own room.', full: 'That room is full.', removed: 'The host removed you from that room.',
     offline: 'Could not connect. Check your internet. If it works, we are very busy right now, so try again later.', blocked: 'Your network blocked the connection. Try mobile data or another Wi-Fi.',
   };
   const newCode = () => Array.from({ length: 5 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random() * 20)]).join('');
@@ -119,7 +119,7 @@
       else for (let i = 0; ; i++) try { runHost(await WY.net().host(code), from); break; } catch (e) { if (e.code !== 'taken' || i > 3) throw e; if (want) { await connect(); break; } code = newCode(); }
       $('note').textContent = ''; keep.set('room', code, sessionStorage); setHash(code);
       navigator.wakeLock?.request('screen').catch(() => {});
-    } catch (e) { port?.close(); port = null; code = null; $('note').textContent = WHY[e.code] || WHY.offline; if (e.code === 'noroom') { $('code').value = want; } }
+    } catch (e) { port?.close(); port = null; code = null; $('note').textContent = WHY[e.code] || WHY.offline; if (e.code === 'noroom') { $('code').value = want; roomChoice.open(true); } }
     busy(false);
   }
   const setHash = h => { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* not allowed here */ } };
@@ -370,10 +370,10 @@
 
   // ---------------- home ----------------
   const hashCode = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z]{5}$/) || [''])[0];
-  function label() { const h = hashCode(); $('go').textContent = h ? `Join room ${h}` : 'Start a room'; $('code').value = ''; $('code').placeholder = h ? 'Another room code' : 'Room code'; }
+  function label() { const h = hashCode(); $('go').textContent = h ? `Join room ${h}` : 'Create a room'; roomChoice.invited(h); }
   const drawFace = () => { $('face').replaceChildren(el('img', { src: WY.face(face), alt: '' })); keep.set('face', face); };
   $('face').onclick = () => { WY.sound.unlock(); WY.sound.play('pop'); face = Math.floor(Math.random() * WY.LOOKS); drawFace(); };
-  $('enter').onsubmit = e => { e.preventDefault(); const typed = $('code').value.trim().toUpperCase(), h = hashCode(); if (typed) open('join', typed); else if (h) joinLink(h); else open('host'); };
+  $('enter').onsubmit = e => { e.preventDefault(); const h = hashCode(); if (h) joinLink(h); else open('host'); };
   // A link to a room that has closed opens it again, so old invites keep working.
   async function joinLink(h, from) { await open('join', h, from); if (!code && $('note').textContent === WHY.noroom) { $('code').value = ''; await open('host', h, from); } }
   $('join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };

@@ -33,10 +33,9 @@
       <form id="enter">
         <label for="name">Your name</label>
         <input id="name" maxlength="14" autocomplete="off" placeholder="Type a name">
-        <button id="solo" class="big red" type="button">Play the computer</button>
-        <button id="go" class="with-friends big" type="submit">Play with friends</button>
-        <div class="or with-friends"><label for="code" class="hide">Room code</label>
-          <input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="join" class="mid" type="button">Join</button></div>
+        <div class="pair with-friends"><button id="go" class="big red" type="submit">Create a room</button><button id="showJoin" class="big" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
+        <div id="joinBox" class="or with-friends" hidden><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="join" class="mid" type="button">Join</button></div>
+        <button id="solo" class="big pale" type="button">Play the computer</button>
         <p id="note" role="status"></p>
         <button type="button" class="fb-open fb-link">Send feedback</button>
       </form>
@@ -104,6 +103,7 @@
 <script src="net.js"></script>
 <script src="sound.js"></script>
 <script src="view.js"></script>
+<script src="../shared/rooms-ui.js"></script>
 <script src="main.js"></script>
 <script src="../shared/qr/qrcode.js"></script>
 <script src="../shared/qr/qr.js"></script>

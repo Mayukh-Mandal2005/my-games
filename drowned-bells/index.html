@@ -104,8 +104,8 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 #title .pane{padding:16px}fieldset{border:0;padding:0;margin:0 0 14px}legend{padding:0;font-weight:700;margin-bottom:6px}
 .pick{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.pick button{padding:6px 8px;line-height:1.2}.pick button[aria-pressed=true]{background:var(--ink);color:var(--sea);font-weight:700}
 #trait{margin:6px 0 0;font-size:15px;color:var(--dim);min-height:2.6em}
-#title .row{margin-top:0}#title .go{flex:1 1 100%;font-size:26px;min-height:62px}#title details{margin:6px 0 -8px}
-#title #duo{background:var(--ink);color:var(--sea)}#title #duo:hover{background:#d5e4dd}#title.invited #duo{order:-1;background:#d13a26;color:#fff}#title.invited #duo:hover{background:#b92f1d}#title.invited #start{flex:0 1 auto;font-size:inherit;font-weight:500;min-height:44px;padding:6px 14px;background:var(--sea2)}
+#title .row{margin-top:10px}#title .go{font-size:21px;min-height:60px;padding:6px 8px}#title details{margin:6px 0 -8px}#title .pair .go,#title #invite .go{width:100%}#title .code{margin-top:10px}#title #start{flex:1 1 100%;min-height:52px;font-size:19px;font-weight:700}
+#title .pair:not(.linked) #showJoin{background:var(--ink);color:var(--sea)}#title .pair:not(.linked) #showJoin:hover{background:#d5e4dd}
 #invite h2{font-size:38px}#invite p{margin:8px 0}#invite #codeBig{font-size:34px;line-height:1;font-weight:800;letter-spacing:.14em;margin:12px 0}#codeBig:empty,#note:empty,#fnote:empty{display:none}#note{margin:12px 0 0;font-weight:700}#fnote{font-weight:700}#title #invite .row{margin:12px 0 10px}#invite #wait{margin:0}#invite .row button:not(.go){flex:1 1 auto}
 .code{display:flex;gap:6px}.code input{font:inherit;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--sea);background:var(--ink);border:0;border-radius:6px;min-height:44px;padding:6px 12px;flex:1;width:100%}.code input::placeholder{letter-spacing:0;text-transform:none;font-weight:500;color:#4c6a69}
 @media(max-width:900px){#top{grid-template-columns:minmax(0,1fr) auto}#tide{grid-row:2;grid-column:1/3;width:auto;justify-self:stretch}#slots{height:40px}#lords{flex-direction:row;flex-wrap:wrap}#toast{top:200px}}
@@ -127,7 +127,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 /* Phone held sideways: smaller panels so the island can be seen. */
 @media (orientation:landscape) and (max-height:520px){
 #title{padding:14px clamp(14px,3vw,40px)}#title form{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);grid-template-rows:auto auto 1fr;column-gap:24px;align-items:start}#title form>*{grid-column:1;justify-self:start}#title h1{font-size:clamp(40px,7.4vw,64px)}#title .lead{font-size:17px;margin:12px 0;color:var(--ink);text-shadow:0 1px 6px #0a2c31}
-#title form>.pane{grid-column:2;grid-row:1/4;justify-self:stretch;align-self:center;margin:0;padding:12px 14px}#title .go{font-size:22px;min-height:50px}#invite h2{font-size:28px}#invite p{margin:4px 0;font-size:15px;line-height:1.3}#invite #codeBig{font-size:26px;margin:6px 0}#title #invite .row{margin:8px 0 6px}
+#title form>.pane{grid-column:2;grid-row:1/4;justify-self:stretch;align-self:center;margin:0;padding:12px 14px}#title .go{font-size:19px;min-height:50px}#invite h2{font-size:28px}#invite p{margin:4px 0;font-size:15px;line-height:1.3}#invite #codeBig{font-size:26px;margin:6px 0}#title #invite .row{margin:8px 0 6px}
 #top{padding:6px;gap:6px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.lord{padding:2px 8px 2px 0;column-gap:6px}.lord i{margin:-2px 0}.lord .s{display:none}.lord .n{font-size:19px}
 #lords{flex-direction:column;flex-wrap:nowrap}#tide{grid-row:1;grid-column:2;justify-self:center;width:min(280px,38vw);padding:4px 8px}#menu{grid-row:1;grid-column:3}#tide h2{font-size:19px}#tide p span{font-size:12px}#slots{height:30px}
 #menu{width:144px}
@@ -173,13 +173,14 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
   <h1>The Drowned Bells</h1>
   <p class="lead" id="lead">Walk your soldiers out to the old bells. Get them home before the sea comes in. Every bell with your flag on it scores at high tide.</p>
   <div class="pane" id="home-pane">
-    <div class="row"><button class="go" id="start">Play</button><button class="go with-friends" id="duo" type="button">Play with a friend</button><button id="resume" hidden>Continue</button><button id="learn">Lessons</button><button id="how">Rules</button><button id="home" class="go-home" type="button"></button></div>
+    <div class="pair with-friends"><button class="go" id="duo" type="button">Create a room</button><button class="go" id="showJoin" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
+    <div id="joinBox" class="code with-friends" hidden><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="Room code"><button id="join" type="button">Join</button></div>
+    <div class="row"><button id="start">Play</button><button id="resume" hidden>Continue</button><button id="learn">Lessons</button><button id="how">Rules</button><button id="home" class="go-home" type="button"></button></div>
     <details><summary>Change house, rival or difficulty</summary>
     <fieldset><legend>Your house</legend><div class="pick" data-set="house"></div><p id="trait"></p></fieldset>
     <fieldset><legend>Against</legend><div class="pick" data-set="foe"></div></fieldset>
     <fieldset id="lvl"><legend>Difficulty</legend><div class="pick" data-set="level"></div></fieldset>
-    <fieldset><legend>Game length</legend><div class="pick" data-set="len"></div></fieldset>
-    <fieldset class="with-friends"><legend>Join a friend with their code</legend><div class="code"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="Room code"><button id="join" type="button">Join</button></div></fieldset></details>
+    <fieldset><legend>Game length</legend><div class="pick" data-set="len"></div></fieldset></details>
     <p id="note" role="status"></p>
   </div>
   <div class="pane" id="invite" hidden>
@@ -196,7 +197,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
   <h2 id="hh">How to play</h2>
   <p>Six bells and one Great Bell lie on ground the sea covers. Walk a soldier onto a bell to claim it. Each time high tide arrives, your bells toll at the start of your next turn: 1 renown each, 2 for the Great Bell. The first house to 5 renown wins a short game. A full one goes to 12, or 9 when three houses play. Standing a soldier on a rival's keep until your next turn begins knocks that house out.</p>
   <h3>With a friend</h3>
-  <p>"Play with a friend" gives you a link to send. You take turns, each on your own phone, tablet or computer, and watch each other move. If one of you refreshes or loses the internet, open the link again and carry on.</p>
+  <p>"Create a room" gives you a link to send. You take turns, each on your own phone, tablet or computer, and watch each other move. If one of you refreshes or loses the internet, open the link again and carry on.</p>
   <h3>Walking and views</h3>
   <p>You walk each soldier yourself, one after another. Move with W A S D, the arrow keys or the thumb stick, or tap where to go. Drag to look around. Lit ground is as far as they can go this turn, and the beam of light marks a good move. The eye button switches between third person, first person and a map view, where you can also use rites.</p>
   <h3>The tide</h3>
@@ -224,6 +225,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 <script src="../shared/net.js"></script>
 <script src="duel.js"></script>
 <script src="room.js"></script>
+<script src="../shared/rooms-ui.js"></script>
 <script src="ui.js"></script>
 <script src="../shared/qr/qrcode.js"></script>
 <script src="../shared/qr/qr.js"></script>

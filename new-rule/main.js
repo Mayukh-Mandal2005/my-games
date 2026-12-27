@@ -139,7 +139,7 @@
   $('name').value = keep.get('name') || '';
   const tidy = s => String(s).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5), setHash = h => { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* not allowed here */ } };
   let asked = '';
-  function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('solo').classList.toggle('hot', !asked); $('solo').textContent = asked ? 'Play alone' : 'Play now'; document.querySelector('.or').hidden = $('open').hidden = !!asked; hole = null; }
+  function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; $('solo').textContent = asked ? 'Play alone' : 'Play now'; roomChoice.invited(asked); $('open').hidden = !!asked; hole = null; }
   const ready = () => { sound.unlock(); keep.set('name', $('name').value.trim()); keep.set('look', k); $('note').textContent = ''; document.activeElement?.blur(); };
   const alone = () => { ready(); room.playAlone(5); };
   async function together(code) {
@@ -150,7 +150,6 @@
   $('enter').onsubmit = e => { e.preventDefault(); if (asked) together(asked); else alone(); };
   $('solo').onclick = e => { e.preventDefault(); alone(); }; $('open').onclick = () => together(); $('join').onclick = () => together(asked);
   $('go').onclick = () => { const c = tidy($('code').value); if (c.length === 5) together(c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
-  $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('go').click(); } };
   addEventListener('hashchange', () => { const c = tidy(location.hash.slice(1)); if (c.length === 5 && c !== room.code) { if (me()) room.quit(); invited(c); } });
 
   $('leave').onclick = () => room.quit(); $('start').onclick = $('again').onclick = () => { sound.unlock(); document.activeElement?.blur(); room.send({ t: 'start' }); }; $('toLobby').onclick = () => room.send({ t: 'lobby' }); $('addBot').onclick = () => room.send({ t: 'bot' });
