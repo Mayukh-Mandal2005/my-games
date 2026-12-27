@@ -26,12 +26,24 @@ The person who starts a room is its host. Their browser runs the rules, and the 
 
 Players first meet on the site's own room server, which works on any network, and move to a direct line when their browsers find one. `../shared/net.js` explains how.
 
-The host's browser knows the secret word, so a technical host could peek. That is fine among friends. Public rooms with strangers would need the rules to run on a server; `engine.js` has no browser code, so it can move there as it is.
+The host's browser knows the secret word, so a technical host could peek. That is fine among friends. In a room of friends that is fine.
+
+## Playing with strangers
+
+**Play** joins one of the public rooms (`DJ.PUBLIC` in `net.js`) that has a free seat, or opens one. Their codes contain a U and an A, which private codes never do. In them:
+
+- Everything goes through our server, never directly between browsers, so strangers don't see each other's IP address. The PeerJS backup is not used.
+- Nobody is in charge: the game starts by itself, settings are the usual ones, and computer players make up the numbers to three. Somebody who arrives gets a turn in the same round.
+- `clean.js` blanks swearing, links, numbers and handles in names and chat. Drawings cannot be filtered.
+- **Report** hides that player for you. Two reports or more, from at least half of the other people, remove them, including whoever runs the room.
+
+The first player's browser still runs the rules, so a technical stranger who got in first could peek at words or cheat. Stopping that would mean running `engine.js` on a server; it has no browser code, so it can move there as it is.
 
 ## What each file does
 
 | File | Job |
 | --- | --- |
+| `clean.js` | The filter for rooms of strangers. |
 | `engine.js` | The rules: turns, guesses, scores, pranks, faker rounds, and what each player may see. |
 | `words.js` | Over 900 words in easy, medium and hard, grouped by category (only the faker is told the category), and 120 Desi words. |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |

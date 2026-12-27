@@ -36,6 +36,7 @@
           <button id="face" type="button" aria-label="Change your look"></button>
           <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Type a name"></label>
         </div>
+        <button id="play" class="big with-friends" type="button">Play<small>With anyone who’s online</small></button>
         <div class="pair with-friends"><button id="go" class="big" type="submit">Create a room</button><button id="showJoin" class="big" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
         <div id="joinBox" class="or with-friends" hidden>
           <label for="code" class="hide">Room code</label>
@@ -77,7 +78,7 @@
     <ol id="players"></ol>
     <section id="stage">
       <div id="bar"><span id="clock">0</span><div id="word"></div><span id="round"></span></div>
-      <div id="board"><canvas id="ink" aria-label="The drawing"></canvas><div id="tip" hidden></div><div id="floats" aria-hidden="true"></div><div id="flash" role="status"></div><div id="over"></div></div>
+      <div id="board"><canvas id="ink" aria-label="The drawing"></canvas><div id="tip" hidden></div><div id="floats" aria-hidden="true"></div><button id="flag" type="button" hidden>Report</button><div id="flash" role="status"></div><div id="over"></div></div>
       <div id="deck"></div>
     </section>
     <section id="talk">
@@ -91,6 +92,7 @@
     <section id="podium"></section>
     <ol id="rest" aria-label="Everyone else"></ol>
     <section id="awards"></section>
+    <p id="nextNote" hidden>The next game starts by itself in a moment.</p>
     <div class="row again"><button id="again" class="big" type="button">Play again</button><button id="toLobby" class="big pale" type="button">Back to the room</button></div>
     <section><div class="galleryTop"><div><h2>The gallery</h2><p>Tap a drawing to watch it being made and save it as a GIF.</p></div><button id="allGif" class="big" type="button">Whole game as one GIF</button></div><div id="gallery"></div><p class="credit">Some of the computer players’ drawings are by real people, from <a href="https://github.com/googlecreativelab/quickdraw-dataset">Quick, Draw!</a> by Google (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p></section>
   </main>
@@ -108,7 +110,7 @@
     <div id="lookParts"></div>
     <div class="row"><button id="lookAny" class="big pale" type="button">Surprise me</button><button id="lookOk" class="big" type="button">Done</button></div>
   </dialog>
-  <dialog id="card"><div id="cardFace"></div><h2 id="cardName"></h2><p id="cardNote"></p><div class="stack"><button id="cardMute" class="big pale" type="button"></button><button id="cardOut" class="big pale" type="button"></button><button id="cardShut" class="big" type="button">Close</button></div></dialog>
+  <dialog id="card"><div id="cardFace"></div><h2 id="cardName"></h2><p id="cardNote"></p><div class="stack"><button id="cardMute" class="big pale" type="button"></button><button id="cardOut" class="big pale" type="button"></button><button id="cardGo" class="big pale" type="button">Leave and find another room</button><button id="cardShut" class="big" type="button">Close</button></div></dialog>
   <div id="bubbles" aria-hidden="true"></div>
   <div id="lost" role="alert"><div class="sheet"><h2>Reconnecting</h2><p id="lostText"></p></div></div>
 </div>
@@ -119,6 +121,7 @@
 <script src="doodles.js"></script>
 <script src="eye.js"></script>
 <script src="talk.js"></script>
+<script src="clean.js"></script>
 <script src="engine.js"></script>
 <script src="bots.js"></script>
 <script src="run.js"></script>

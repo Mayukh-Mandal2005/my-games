@@ -68,11 +68,11 @@
   // The words "I'm moving" ({"~":"moved"}) go last on the old way, and whatever arrives on the new
   // way waits until they have been heard. So nothing is lost and nothing overtakes.
   class Link {
-    constructor({ guest, ordered, viaServer, hear, gone, moved }) {
-      Object.assign(this, { guest, ordered, viaServer, gone, moved, direct: false, heardMove: false, early: [], heardAt: Infinity, work: Promise.resolve() });
+    constructor({ guest, ordered, viaServer, hear, gone, moved, relay }) {
+      Object.assign(this, { guest, ordered, viaServer, gone, moved, relay, direct: false, heardMove: false, early: [], heardAt: Infinity, work: Promise.resolve() });
       this.read = joiner(m => m['~'] ? this.arrange(m) : hear(m)); this.readDirect = raw => { this.heardAt = performance.now(); if (this.heardMove) this.read(raw); else this.early.push(raw); };
       const rest = directFailed + 120000 - performance.now();
-      if (guest && globalThis.RTCPeerConnection) { if (rest > 0) this.patience = setTimeout(() => this.call(), rest); else this.call(); }
+      if (guest && !relay && globalThis.RTCPeerConnection) { if (rest > 0) this.patience = setTimeout(() => this.call(), rest); else this.call(); }
     }
     send(m) { if (!this.direct) return this.viaServer(m); if (this.ch.readyState === 'open') for (const s of split(m, PIECE)) this.ch.send(s); }
     prepare() {
@@ -94,7 +94,7 @@
       else if (m['~'] === 'hi') { if (this.guest) this.met?.(); else this.viaServer({ '~': 'hi' }); }
       else if (m['~'] === 'ice') this.then(pc => pc.addIceCandidate(m.v).catch(() => {}));
       else if (m['~'] === 'answer' && this.guest) this.then(pc => pc.setRemoteDescription(m.v));
-      else if (m['~'] === 'offer' && !this.guest && !this.pc && globalThis.RTCPeerConnection) {
+      else if (m['~'] === 'offer' && !this.guest && !this.relay && !this.pc && globalThis.RTCPeerConnection) {
         this.prepare().ondatachannel = e => this.use(e.channel);
         this.then(async pc => { await pc.setRemoteDescription(m.v); await pc.setLocalDescription(await pc.createAnswer()); this.viaServer({ '~': 'answer', v: pc.localDescription.toJSON() }); });
       } else if (m['~'] === 'nodirect' && !this.guest && !this.direct) this.giveUp();
@@ -110,7 +110,7 @@
     hangUp() { clearTimeout(this.patience); if (this.guest && this.direct && performance.now() - this.heardAt > 5000) directFailed = performance.now(); const pc = this.pc; this.pc = null; if (this.ch) this.ch.onclose = this.ch.onmessage = null; pc?.close(); }
   }
 
-  const ours = (game, ordered) => ({
+  const ours = (game, ordered, relay) => ({
     async host(code) {
       const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
       const links = new Map(), port = {}; let ws = null, closed = false, out = [];
@@ -122,7 +122,7 @@
       };
       const drop = link => { if (links.delete(link.id)) { link.hangUp(); safely(() => port.onleave?.(link))(); } };
       const add = id => {
-        const link = new Link({ ordered, viaServer: m => post([id], m), hear: safely(m => port.onmsg?.(link, m)), gone: () => drop(link) });
+        const link = new Link({ ordered, relay, viaServer: m => post([id], m), hear: safely(m => port.onmsg?.(link, m)), gone: () => drop(link) });
         link.id = id; links.set(id, link); safely(() => port.onjoin?.(link))();
       };
       const attach = ({ ws: s, here }) => {
@@ -166,7 +166,7 @@
       const flush = () => { clearTimeout(timer); timer = null; const list = out; out = []; if (list.length && ws.readyState === 1) ws.send(`[${list.join()}]`); };
       const post = m => { for (const s of split(m, PIECE)) { out.push(s); if (out.length > 1 && out.reduce((n, x) => n + x.length, 0) > 30000) flush(); } flush(); };
       const end = () => { if (closed) return; closed = true; link.hangUp(); ws.close(4000); port.onclose?.(); };
-      const link = new Link({ guest: true, ordered, viaServer: post, hear: safely(m => port.onmsg?.(m)), gone: end, moved: () => ws.close(4000) });
+      const link = new Link({ guest: true, ordered, relay, viaServer: post, hear: safely(m => port.onmsg?.(m)), gone: end, moved: () => ws.close(4000) });
       ws.onmessage = e => { let list; try { list = JSON.parse(e.data); } catch { return; } if (Array.isArray(list)) for (const x of list) link.read(x); };
       ws.onclose = () => { if (link.direct) link.serverGone(); else end(); };
       port.send = m => { if (!closed) link.send(m); };
@@ -228,11 +228,12 @@
   globalThis.document?.addEventListener('visibilitychange', stayAwake);
   const counted = port => { rooms++; const close = port.close; port.close = () => { if (port.close !== close) { rooms--; port.close = close; } close(); }; return port; };
 
+  // relay: true keeps everything on our server, so players never learn each other's addresses.
   // ordered: false lets a late message be overtaken, so one lost packet never holds up a fast game.
   // peer: options for PeerJS, only used by the backup.
-  globalThis.ROOMS = (game, { ordered = true, peer = {} } = {}) => {
-    const first = ours(game, ordered), second = backup(game, ordered, peer);
-    const either = what => code => first[what](code).catch(e => { if (e.code !== 'offline') throw e; return second[what](code); })
+  globalThis.ROOMS = (game, { ordered = true, peer = {}, relay = false } = {}) => {
+    const first = ours(game, ordered, relay), second = backup(game, ordered, peer);
+    const either = what => code => first[what](code).catch(e => { if (e.code !== 'offline' || relay) throw e; /* the backup links players directly */ return second[what](code); })
       .then(port => { globalThis.COUNT?.(what === 'host' ? 'room' : 'join', `${game}/${code}`); return counted(port); });
     return { host: either('host'), join: either('join') };
   };

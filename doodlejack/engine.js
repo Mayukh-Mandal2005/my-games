@@ -93,6 +93,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     get(id) { return this.players.find(p => p.id === id); }
     active() { return this.players.filter(p => p.on); }
     add({ name, av, bot = false, tok = null }) {
+      if (this.public && !bot && this.players.length >= this.max) { const spare = this.players.find(p => p.bot && p.id !== this.turn); if (spare) this.players = this.players.filter(p => p !== spare); }
       if (this.players.length >= this.max) this.players = this.players.filter(p => p.on);
       if (this.players.length >= this.max) return null;
       const taken = new Set(this.players.map(p => p.slot));
@@ -103,12 +104,15 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       };
       this.players.push(p);
       if (!this.host && !bot) this.host = p.id;
+      // In a public room nobody who has just arrived should wait a whole round for a turn.
+      if (this.public && !bot && this.turns && !['lobby', 'over'].includes(this.phase)) { this.queue.push(p.id); this.turns++; }
       this.say(null, { k: 'sys', text: `${p.name} joined` });
       this.change();
       return p;
     }
     cleanName(name) {
-      const base = String(name || '').replace(/[\p{C}]/gu, '').trim().slice(0, 14) || 'Someone';
+      let base = String(name || '').replace(/[\p{C}]/gu, '').trim().slice(0, 14) || 'Someone';
+      if (this.public && DJ.clean(base) !== base) base = 'Mystery Mango';
       let n = base, i = 2;
       while (this.players.some(p => p.name === n)) n = `${base} ${i++}`;
       return n;
@@ -185,6 +189,24 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       this.change();
     }
 
+    // ---- public rooms ----
+    // Nobody is in charge of a room of strangers. It starts by itself, and computer players make up
+    // the numbers to three, so there is always a game to walk into.
+    balance() {
+      const want = Math.max(0, 3 - this.active().filter(p => !p.bot).length), bots = this.players.filter(p => p.bot);
+      for (let i = bots.length; i < want; i++) DJ.addBot(this);
+      for (const b of bots.slice(want)) if (b.id !== this.turn || ['lobby', 'over'].includes(this.phase)) this.remove(b);
+    }
+    mindRoom() {
+      const t = this.now();
+      if (this.phase === 'lobby' || this.phase === 'over') {
+        this.autoAt ||= t + (this.phase === 'over' ? 12000 : 2000);
+        if (t >= this.autoAt) { this.autoAt = 0; this.balance(); this.start(); }
+      } else this.autoAt = 0;
+      // An artist who has walked away from the screen should not cost everyone a minute.
+      if (this.phase === 'draw' && !this.fake && !this.log.length && this.span - (this.end - t) > 25000) this.endDraw('idle');
+    }
+
     // ---- the flow of a game ----
     time(ms) { this.span = ms; this.end = this.now() + ms; }
     start() {
@@ -225,6 +247,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       for (;;) {
         if (!this.queue.length) {
           if (this.round >= this.cfg.rounds) return this.finish();
+          if (this.public) this.balance();
           this.round++;
           this.queue = this.active().map(p => p.id);
           // Alone with computer players, you see one of them draw before it is your turn.
@@ -266,7 +289,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     }
     guess(p, text) {
       text = String(text || '').replace(/[\p{C}]/gu, '').trim().slice(0, 80); if (!text) return;
-      const line = { k: 'say', by: p.id, text };
+      const line = { k: 'say', by: p.id, text: this.public ? DJ.clean(text) : text };
       if (!p.bot) this.onchat?.(text, p);
       if (this.phase !== 'draw') {
         // Artists must not write the secret word in chat during a faker round.
@@ -407,6 +430,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
 
     // Moves the game along when somebody leaves or everyone has acted.
     settle() {
+      if (this.public && this.phase !== 'lobby' && this.active().length < 2) this.balance(); // the computer steps in, so the game carries on
       const on = this.active();
       if (this.phase === 'lobby' || this.phase === 'over' || this.phase === 'pause') return;
       if (on.length < 2) return this.lobby('Everyone else left, so the game stopped.');
@@ -416,6 +440,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       if (this.phase === 'vote' && this.fake.order.every(id => !this.get(id)?.on || this.fake.votes[id])) this.tally();
     }
     tick() {
+      if (this.public) this.mindRoom();
       const t = this.now();
       if (this.prank && t >= this.prank.end) { this.prank = null; this.cool = t + DJ.REST; this.change(); }
       if (this.turn && ['choose', 'draw', 'stroke'].includes(this.phase)) {
@@ -446,7 +471,10 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     // ---- messages from players ----
     handle(id, m) {
       const p = this.get(id); if (!p || !m) return;
-      const boss = id === this.host;
+      const boss = id === this.host && !this.public;
+      if (this.public && m.t === 'say') { // strangers cannot flood the chat
+        const t = this.now(); p.said = (p.said || []).filter(x => t - x < 8000); if (p.said.length >= 6) return; p.said.push(t);
+      }
       switch (m.t) {
         case 'op': this.op(p, m); break;
         case 'done': if (this.phase === 'stroke' && this.turn === id && m.d === this.did && this.points > 2 && m.s === this.fake.step) { this.fake.step++; this.stroke(); } break;
@@ -486,11 +514,11 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         case 'start': if (boss && ['lobby', 'over'].includes(this.phase)) this.start(); break;
         case 'lobby': if (boss && this.phase === 'over') this.lobby(); break;
         case 'bot': if (boss && this.phase === 'lobby') DJ.addBot(this); break;
-        case 'kick': { const q = this.get(m.who); if (q && q.id !== id && q.id !== this.host) { if (boss) this.remove(q); else if (!q.bot) this.against(p, q); } break; }
+        case 'kick': { const q = this.get(m.who); if (q && q.id !== id && (this.public || q.id !== this.host)) { if (boss) this.remove(q); else if (!q.bot) this.against(p, q); } break; }
       }
       this.flush();
     }
-    remove(q) { this.onkick?.(q); this.leave(q.id); this.players = this.players.filter(r => r !== q); this.change(); }
+    remove(q) { this.onkick?.(q); if (q.id === this.host) return; this.leave(q.id); this.players = this.players.filter(r => r !== q); this.change(); }
     // Anyone may ask for someone to go. It takes half of the other people, and never fewer than two.
     against(p, q) {
       const people = this.active().filter(r => !r.bot && r !== q); q.out ??= new Set(); if (q.out.has(p.id)) return; q.out.add(p.id);
