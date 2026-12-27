@@ -18,8 +18,11 @@ var PK = globalThis.PK || (globalThis.PK = {});
     { key: 'hammer', name: 'Mjolnir', does: 'Slow and heavy', power: 'Lightning', about: 'Calls lightning down on somebody', len: 165, hit: 1.3, slow: 1.28, knock: 1.35, life: 1, wait: 6 },
     { key: 'gun', name: 'Ink gun', does: 'Hits from far away', power: 'Big shot', about: 'One huge blot of ink', len: 105, hit: .6, slow: .72, knock: .4, life: 1, wait: 6 },
     { key: 'knife', name: 'Knife', does: 'Very fast', power: 'Dash', about: 'Rushes straight through people', len: 125, hit: .56, slow: .64, knock: .7, life: 1, wait: 5.5 },
+    { key: 'pan', name: 'Frying pan', does: 'Sends them flying', power: 'Ground slam', about: 'Shakes the floor, so jump', len: 130, hit: 1.3, slow: 1.15, knock: 1.9, life: 1, wait: 6 },
+    { key: 'bow', name: 'Bow', does: 'Arrows from afar', power: 'Arrow rain', about: 'Arrows fall from above', len: 90, hit: .55, slow: .95, knock: .5, life: 1, wait: 9 },
+    { key: 'sword', name: 'Glow sword', does: 'Longest reach', power: 'Light wave', about: 'Goes through everyone', len: 195, hit: .66, slow: 1.05, knock: .8, life: 1, wait: 6 },
   ];
-  const HANDS = 0, HAMMER = 1, GUN = 2, KNIFE = 3, AMMO = 6;
+  const HANDS = 0, HAMMER = 1, GUN = 2, KNIFE = 3, PAN = 4, BOW = 5, SWORD = 6, AMMO = 6, shoots = w => w === GUN || w === BOW;
   // What a creature is busy with. These numbers go over the network.
   const SWING = 1, HURT = 2, CHEER = 3, KICK = 4, SHOOT = 5, CAST = 6, STAB = 7, SPIN = 8;
   PK.ACT = { SWING, HURT, CHEER, KICK, SHOOT, CAST, STAB, SPIN };
@@ -126,7 +129,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       let j = -1, out = -1; for (const r of l.runs) for (const i of r) { const d = Math.hypot(rig.beads[i].x - l.px, rig.beads[i].y - l.py); if (on(i) && d > out) { out = d; j = i; } } const b = j < 0 ? { x: l.px, y: l.py } : rig.beads[j], q = pose[rig.hold];
       [x, y] = PK.bend(l, q, b.x, b.y); const [u, v] = PK.bend(l, q, l.px + (b.x - l.px) * .7, l.py + (b.y - l.py) * .7); a = j < 0 ? 0 : Math.atan2(y - v, x - u);
     } else { x = rig.mid[0] + rig.hw + 8; y = rig.mid[1] + 12; a = s.act === SWING ? s.p < PK.WIND ? mix(-.6, -2.2, s.p / PK.WIND) : mix(-2.2, .8, Math.min(1, (s.p - PK.WIND) / (PK.STRIKE - PK.WIND))) : 0; if (s.act === STAB && s.p > .28) x += 40 * up; } // no arms: it floats in front
-    if (w === GUN) a = s.act === CHEER ? -1.2 : s.act === SHOOT ? (s.p > .3 && s.p < .7 ? -.4 * Math.sin((s.p - .3) / .4 * Math.PI) : 0) : .2;
+    if (shoots(w)) a = s.act === CHEER ? -1.2 : s.act === SHOOT ? (s.p > .3 && s.p < .7 ? -.4 * Math.sin((s.p - .3) / .4 * Math.PI) : 0) : .2;
     else if (s.act === CAST) a = mix(a - .9, -1.57, up); else if (s.act === STAB) a = mix(a - .9, s.p < .28 ? -.2 : 0, up); else if (s.act === SWING) a -= .9 * (1 - up); else if (s.act !== SPIN && l) a -= .9;
     return [x, y, a];
   };
@@ -176,7 +179,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
         let out = 0; for (const r of l.runs) for (const j of r) if (f.b[j].on) out = Math.max(out, far(f.rig.beads[j], { x: l.px, y: l.py })); l = { ...l, out };
         if (l.k === 'leg' && out > l.len * .5) f.legs++; if (l.k === 'arm' && out > 25) { f.arms++; reach = Math.max(reach, (l.px - f.rig.mid[0]) * f.k + out * f.k); }
       });
-      f.foot = foot; f.hw = f.rig.hw * f.k; f.bare = f.arms ? Math.max(f.hw + 34, reach) : f.hw + 34; f.reach = f.bare + (f.wn === GUN ? 0 : f.arm.len * f.k * .8); f.ink = n; if (first) f.ink0 = [...n];
+      f.foot = foot; f.hw = f.rig.hw * f.k; f.bare = f.arms ? Math.max(f.hw + 34, reach) : f.hw + 34; f.reach = f.bare + (shoots(f.wn) ? 0 : f.arm.len * f.k * .8); f.ink = n; if (first) f.ink0 = [...n];
       const legs = f.legs ? .55 + .45 * f.legs / Math.max(f.legs, f.legs0 || f.legs) : 0;
       f.speed = legs ? (250 + 5.5 * Math.min(40, n[LEG])) * legs : 150; f.leap = legs ? (1080 + 8 * Math.min(40, n[LEG])) * (.7 + .3 * legs) : 760;
       f.base = f.arms ? T.hit + T.arm * Math.min(70, Math.max(n[ARM], f.ink0[ARM] * .6)) : T.butt + .12 * Math.min(40, n[ARM]); f.power = f.base * f.arm.hit; f.dur0 = (T.swing + (f.arms ? f.bare - f.hw : 0) * T.reach) * f.arm.slow;
@@ -216,9 +219,9 @@ var PK = globalThis.PK || (globalThis.PK = {});
     // Starts an attack: 'hit' uses the weapon, 'kick' a leg, 'power' is the weapon's special move.
     begin(f, kind, g) {
       if (kind === 'power' && this.t < f.full) return false; if (g) f.face = g.x < f.x ? -1 : 1; f.actAt = this.t; f.struck.clear(); f.done = false; f.special = kind === 'power'; f.at = g || null;
-      if (kind === 'kick') { f.act = KICK; f.dur = .44; } else f.act = [f.special ? SPIN : SWING, f.special ? CAST : SWING, SHOOT, STAB][f.wn];
-      if (kind === 'hit') f.dur = f.dur0; if (f.special) { f.dur = [.8, .75, .6, .55][f.wn]; f.full = this.t + f.arm.wait; this.events.push(['y', f.i, f.wn]); } else this.events.push(['s', f.i, kind === 'kick' ? 9 : f.wn]);
-      f.ready = this.t + f.dur + .1; if (f.act === SHOOT && !f.special && --f.ammo <= 0) { f.ready += 1.5; f.ammo = AMMO; this.events.push(['r', f.i]); } return true;
+      if (kind === 'kick') { f.act = KICK; f.dur = .44; } else f.act = (f.special ? [SPIN, CAST, SHOOT, STAB, CAST, CAST, SWING] : [SWING, SWING, SHOOT, STAB, SWING, SHOOT, SWING])[f.wn];
+      if (kind === 'hit') f.dur = f.dur0; if (f.special) { f.dur = [.8, .75, .6, .55, .75, .8, .6][f.wn]; f.full = this.t + f.arm.wait; this.events.push(['y', f.i, f.wn]); } else this.events.push(['s', f.i, kind === 'kick' ? 9 : f.wn]);
+      f.ready = this.t + f.dur + .1; if (f.act === SHOOT && f.wn === GUN && !f.special && --f.ammo <= 0) { f.ready += 1.5; f.ammo = AMMO; this.events.push(['r', f.i]); } return true;
     }
     jump(f, vx, vy) { f.vx = vx; f.vy = vy; f.air = true; f.on = null; f.leapt = this.t; this.events.push(['j', f.i]); }
 
@@ -228,7 +231,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       const busy = this.busy(f); let want = f.dir * f.speed, g = f.go; if (g && t > g.until || g?.foe && !g.foe.alive) g = f.go = null;
       if (g?.foe) {
         const e = g.foe, dx = e.x - f.x, d = Math.abs(dx), gap = d - e.hw * .7, high = e.y - f.y; if (!busy) f.face = dx < 0 ? -1 : 1;
-        if (f.wn === GUN ? gap < 620 && Math.abs(high) < Math.max(150, d * .5) : gap < f.reach * .92 && Math.abs(high) < (f.foot + e.foot) * .75 + 20) { if (!busy && t > f.ready) { this.begin(f, 'hit', e); f.go = null; } }
+        if (shoots(f.wn) ? gap < 620 && Math.abs(high) < Math.max(150, d * .5) : gap < f.reach * .92 && Math.abs(high) < (f.foot + e.foot) * .75 + 20) { if (!busy && t > f.ready) { this.begin(f, 'hit', e); f.go = null; } }
         else if (!busy) { want = Math.sign(dx) * f.speed; if (!f.air && high < -110 && d < 420 && t > f.leapt + .5) this.jump(f, ...PK.aim(dx, high, f.leap, this.g)); if (!f.air && high > 110 && f.on?.k !== 'floor') f.thru = t + .25; }
         if (gap < f.reach * .7) want = 0;
       } else if (g) {
@@ -238,7 +241,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       } else if (f.dir && !busy) f.face = f.dir;
       if (f.up > t && !f.air) { f.up = false; this.jump(f, f.dir * f.speed * 1.15, -f.leap * .92); }
       if (f.wish && !busy && (t > f.ready || f.wish.k !== 'hit' && t > f.actAt + f.dur)) { // turns to whoever is near enough, otherwise straight ahead
-        const { k, until } = f.wish, far = k !== 'kick' && (f.wn === GUN || k === 'power' && f.wn === HAMMER) ? 900 : k === 'power' && f.wn === KNIFE ? 480 : f.reach + 130; f.wish = null; if (until > t) this.begin(f, k, this.foes(f).find(e => Math.abs(e.x - f.x) < far));
+        const { k, until } = f.wish, far = k !== 'kick' && (shoots(f.wn) || k === 'power' && (f.wn === HAMMER || f.wn === SWORD)) ? 900 : k === 'power' && (f.wn === KNIFE || f.wn === PAN) ? 440 : f.reach + 130; f.wish = null; if (until > t) this.begin(f, k, this.foes(f).find(e => Math.abs(e.x - f.x) < far));
       }
       f.want = this.busy(f) ? want * .35 : want;
     }
@@ -278,19 +281,30 @@ var PK = globalThis.PK || (globalThis.PK = {});
     lay(f) {
       if (f.laid === this.t) return; f.laid = this.t; const L = f.rig.limbs, st = this.state(f), pose = PK.pose(f.rig, st), c = Math.cos(f.a), s = Math.sin(f.a), [mx, my] = f.rig.mid;
       for (const b of f.b) { let x = b.lx, y = b.ly; if (b.limb >= 0) { const q = PK.bend(L[b.limb], pose[b.limb], x + mx, y + my); x = q[0] - mx; y = q[1] - my; } b.x = f.x + (x * c - y * s) * f.k * f.face; b.y = f.y + (x * s + y * c) * f.k; }
-      f.tool = []; if (f.wn) { const [x, y, a] = PK.grip(f.rig, j => f.b[j].on, pose, st, f.wn), head = f.wn === HAMMER ? 44 : 20; for (const q of [.3, .55, .8, 1]) { const u = x + Math.cos(a) * f.arm.len * q - mx, v = y + Math.sin(a) * f.arm.len * q - my; f.tool.push({ x: f.x + (u * c - v * s) * f.k * f.face, y: f.y + (u * s + v * c) * f.k, r: (q > .6 ? head : 16) * f.k }); } }
+      f.tool = []; if (f.wn) { const [x, y, a] = PK.grip(f.rig, j => f.b[j].on, pose, st, f.wn), head = f.wn === HAMMER || f.wn === PAN ? 44 : 20; for (const q of [.3, .55, .8, 1]) { const u = x + Math.cos(a) * f.arm.len * q - mx, v = y + Math.sin(a) * f.arm.len * q - my; f.tool.push({ x: f.x + (u * c - v * s) * f.k * f.face, y: f.y + (u * s + v * c) * f.k, r: (q > .6 ? head : 16) * f.k }); } }
     }
     // What an attack does at this moment.
     attack(f, live) {
       const p = (this.t - f.actAt) / f.dur, a = f.act;
-      if (a === SWING && p > PK.WIND + .02 && p < PK.STRIKE + .06) this.strike(f, live, 'arm', f.power, f.arm.knock, 1);
+      if (a === SWING && f.special) { // the glow sword throws its swing forward
+        if (p > PK.WIND && !f.done) { f.done = true; this.shots.push({ id: ++this.ballId, x: f.x + f.face * (f.hw + 30), y: f.y, vx: f.face * 900, vy: 0, r: 52, by: f, style: f.face > 0 ? 3 : 6, dmg: f.base * 1.15, knock: 1.1, hit: new Set(), until: this.t + .85 }); this.events.push(['q', f.i, Math.round(f.x + f.face * f.hw), Math.round(f.y), 3]); }
+      } else if (a === SWING && p > PK.WIND + .02 && p < PK.STRIKE + .06) this.strike(f, live, 'arm', f.power, f.arm.knock, 1);
       else if (a === STAB && p > .3 && p < .82) this.strike(f, live, 'arm', f.power * (f.special ? 1.55 : 1), f.arm.knock * (f.special ? 1.4 : 1), 1);
       else if (a === KICK && p > .34 && p < .68) this.strike(f, live, f.legs ? 'leg' : 'body', 7, 1.75, 3);
       else if (a === SPIN && p > .12 && p < .88) { for (const g of live) if (g !== f && g.alive && !f.struck.has(g) && Math.abs(g.x - f.x) - g.hw * .7 < f.reach * 1.1 && Math.abs(g.y - f.y) < (f.foot + g.foot) * .75) this.land(f, g, g.x - Math.sign(g.x - f.x) * g.hw * .6, g.y, f.base * .95, 1.5, 1); }
       else if (a === SHOOT && p > .32 && !f.done) {
         f.done = true; this.lay(f); const m = f.tool[3], g = f.at?.alive ? f.at : null, tilt = g ? Math.max(-.6, Math.min(.6, Math.atan2(g.y - m.y, Math.max(60, Math.abs(g.x - m.x))))) : 0, v = f.special ? 1000 : 1350;
-        this.shots.push({ id: ++this.ballId, x: m.x, y: m.y, vx: Math.cos(tilt) * v * f.face, vy: Math.sin(tilt) * v, r: f.special ? 30 : 12, by: f, big: f.special, until: this.t + .8 }); f.vx -= f.face * (f.special ? 330 : 50); this.events.push(['q', f.i, Math.round(m.x), Math.round(m.y), f.special ? 1 : 0]);
-      } else if (a === CAST && p > .5 && !f.done) { f.done = true; const g = f.at?.alive ? f.at : null; this.bolts.push({ id: ++this.ballId, x: Math.max(40, Math.min(W - 40, g ? g.x + g.vx * .15 : f.x + f.face * 260)), from: this.t, at: this.t + .55, by: f }); }
+        const bow = f.wn === BOW; this.shots.push({ id: ++this.ballId, x: m.x, y: m.y, vx: Math.cos(tilt) * v * f.face, vy: Math.sin(tilt) * v, r: f.special ? 30 : 12, by: f, style: bow ? f.face > 0 ? 2 : 5 : f.special ? 1 : 0, dmg: f.base * (f.special ? 1.05 : f.arm.hit), knock: f.special ? 1.5 : .32, until: this.t + .8 }); f.vx -= f.face * (f.special ? 330 : bow ? 0 : 50); this.events.push(['q', f.i, Math.round(m.x), Math.round(m.y), f.special ? 1 : bow ? 2 : 0]);
+      } else if (a === CAST && p > .5 && !f.done) { f.done = true; const g = f.at?.alive ? f.at : null;
+        if (f.wn === PAN) this.slam(f, live); else if (f.wn === BOW) this.rain(f, g); else this.bolts.push({ id: ++this.ballId, x: Math.max(40, Math.min(W - 40, g ? g.x + g.vx * .15 : f.x + f.face * 260)), from: this.t, at: this.t + .55, by: f }); }
+    }
+    slam(f, live) { // the floor jumps: anybody standing near, at the same height, is thrown
+      const y = f.y + f.foot; this.events.push(['w', Math.round(f.x), Math.round(y)]);
+      for (const g of live) if (g !== f && g.alive && !g.air && Math.abs(g.x - f.x) < 420 && Math.abs(g.y + g.foot - y) < 70) this.land(f, g, g.x, g.y + g.foot * .5, f.base * 1.15, .9, 3);
+    }
+    rain(f, g) {
+      const x = g ? g.x + g.vx * .2 : f.x + f.face * 300;
+      for (let i = -3; i <= 3; i++) this.shots.push({ id: ++this.ballId, x: x + i * 48, y: -40 - Math.abs(i) * 60, vx: 0, vy: 1000, r: 12, by: f, style: 4, dmg: f.base * .5, knock: .3, until: this.t + 1.5 });
     }
     // Whoever the arms, the weapon or the leg touch gets hit, once.
     strike(f, live, part, power, knock, kind) {
@@ -311,9 +325,9 @@ var PK = globalThis.PK || (globalThis.PK = {});
       g.vx = way * (330 + dmg * 13) * knock; if (!soft) { g.vy = -(230 + dmg * 7) * Math.min(1.5, knock); g.air = true; g.on = null; g.stun = this.t + (block ? .16 : kind === 5 ? .55 : .3); g.act = HURT; g.actAt = this.t; g.w += way * g.face * 7; } if (kind < 3) f.vx -= way * (block ? 420 : f.dashed ? 0 : 160);
       this.events.push(['h', Math.round(x), Math.round(y), Math.round(Math.min(9, dmg / 3)), kind, g.i, f.i]); if (!soft && this.clock > this.froze) { this.freeze = block ? .04 : .075; this.froze = this.clock + .3; } this.hurt(g, dmg, x, y, f);
     }
-    fly(live) { // ink from the gun
+    fly(live) { // ink, arrows and waves of light
       this.shots = this.shots.filter(q => q.until > this.t && q.x > -20 && q.x < W + 20 && q.y < FLOOR);
-      for (const q of this.shots) { q.x += q.vx * DT; q.y += q.vy * DT; for (const g of live) { if (g === q.by || !g.alive || Math.abs(g.x - q.x) > g.reach + 60 || Math.abs(g.y - q.y) > g.foot * 1.6 + 40) continue; this.lay(g); if (!g.b.some(b => b.on && Math.hypot(b.x - q.x, b.y - q.y) < b.r + q.r + 5)) continue; q.until = 0; this.land(q.by, g, q.x, q.y, q.by.base * (q.big ? 1.05 : PK.WEAPONS[GUN].hit), q.big ? 1.5 : .32, 4); break; } }
+      for (const q of this.shots) { q.x += q.vx * DT; q.y += q.vy * DT; for (const g of live) { if (g === q.by || !g.alive || q.hit?.has(g) || Math.abs(g.x - q.x) > g.reach + 60 || Math.abs(g.y - q.y) > g.foot * 1.6 + 40) continue; this.lay(g); if (!g.b.some(b => b.on && Math.hypot(b.x - q.x, b.y - q.y) < b.r + q.r + 5)) continue; if (q.hit) q.hit.add(g); else q.until = 0; this.land(q.by, g, q.x, q.y, q.dmg, q.knock, q.hit ? 1 : 4); if (!q.hit) break; } }
     }
     storm(live) { // lightning: a mark on the ground first, so that there is time to run
       for (const q of this.bolts) if (this.t >= q.at) { this.events.push(['z', Math.round(q.x)]); for (const g of live) if (g !== q.by && g.alive && Math.abs(g.x - q.x) < 62 + g.hw * .6) this.land(q.by, g, g.x, g.y - g.foot * .3, q.by.base * 1.35, .55, 5); }
@@ -359,7 +373,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
     snap(full) {
       const cheer = this.won && this.t > this.won, s = { T: Math.round(this.clock * 1000), f: this.left().map(f => { const act = cheer ? CHEER : f.act; return [f.i, Math.round(f.x), Math.round(f.y), Math.round(f.a * 100), f.face, Math.max(1, Math.round(f.hp / f.life * 100)), Math.round(Math.abs(f.vx) / 10), Math.round(f.ph * 100), f.air ? 1 : 0, act, !cheer && this.busy(f) ? Math.round((this.t - f.actAt) / f.dur * 100) : 0, Math.max(0, Math.min(100, Math.round(100 - (f.full - this.t) / f.arm.wait * 100)))]; }) };
       if (this.balls.length) s.b = this.balls.map(q => [q.id, Math.round(q.x), Math.round(q.y)]);
-      if (this.shots.length) s.p = this.shots.map(q => [q.id, Math.round(q.x), Math.round(q.y), q.big ? 1 : 0, q.by.i]);
+      if (this.shots.length) s.p = this.shots.map(q => [q.id, Math.round(q.x), Math.round(q.y), q.style, q.by.i]);
       if (this.bolts.length) s.z = this.bolts.map(q => [Math.round(q.x), Math.round((this.t - q.from) / (q.at - q.from) * 100)]);
       if (this.wall > -80) s.w = Math.round(this.wall);
       if (full) s.m = this.f.map(f => f.alive ? PK.pack(f.b.map(b => b.on)) : '');

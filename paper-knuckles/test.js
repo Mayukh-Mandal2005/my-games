@@ -43,7 +43,14 @@ test('weapons: each one hurts in its own way, and the special needs time', () =>
   const far = duel(2); far.a.x = 300; far.b.x = 800; far.a.face = 1; far.s.order('a', { hit: 1 }); far.run(2); assert(far.seen.some(q => q[0] === 'q') && far.b.hp < far.b.life && far.a.x < 420, 'the gun hits from far away');
   const t = duel(1); t.a.x = 300; t.b.x = 900; t.s.order('a', { power: 1 }); t.run(.3); assert(!t.seen.some(q => q[0] === 'y'), 'not ready at the start'); t.run(8); const hp = t.b.hp; t.s.order('b', { dir: 0 }); t.s.order('a', { power: 1 }); t.run(2.5); assert(t.seen.some(q => q[0] === 'z') && t.b.hp < hp, 'lightning'); const n = t.seen.filter(q => q[0] === 'y').length; t.s.order('a', { power: 1 }); t.run(1); assert.equal(t.seen.filter(q => q[0] === 'y').length, n, 'needs time again');
   const k = duel(0); k.a.x = 700; k.b.x = 760; k.a.face = 1; k.s.order('a', { kick: 1 }); k.run(1); assert(k.seen.some(q => q[0] === 'h' && q[4] === 3), 'a kick');
-  for (const w of [-1, 4, 1.5, 'gun', null, {}]) assert.equal(PK.cleanDesign({ ...PK.ready('cat'), w }, PK.INK).w, 0); assert.equal(PK.cleanDesign({ ...PK.ready('cat'), w: 3 }, PK.INK).w, 3);
+  for (const w of [-1, 7, 1.5, 'gun', null, {}]) assert.equal(PK.cleanDesign({ ...PK.ready('cat'), w }, PK.INK).w, 0); assert.equal(PK.cleanDesign({ ...PK.ready('cat'), w: 3 }, PK.INK).w, 3);
+});
+test('frying pan, bow and glow sword: each hits, and each special lands', () => {
+  for (const w of [4, 5, 6]) {
+    const duel = () => { const s = new PK.Sim([{ id: 'a', design: { ...PK.ready('king'), w } }, { id: 'b', design: PK.ready('cat') }], 0, { shrink: 1e9 }), seen = [], run = sec => { for (let i = 0; i < sec * 120; i++) { s.step(1 / 120); seen.push(...s.events); s.events = []; } }; run(1); return { s, seen, run, a: s.f[0], b: s.f[1] }; };
+    const d = duel(); for (let i = 0; i < 60 && d.b.hp === d.b.life; i++) { d.s.order('a', { foe: 1 }); d.run(.3); } assert(d.b.hp < d.b.life, 'weapon ' + w);
+    const p = duel(); p.run(8); p.a.x = 600; p.b.x = 820; p.a.face = 1; const hp = p.b.hp; p.s.order('a', { power: 1 }); p.run(3); assert(p.seen.some(q => q[0] === 'y') && p.b.hp < hp, 'special ' + w);
+  }
 });
 test('a leg that is cut through falls off and the creature gets slower; an arm keeps a stump', () => {
   const s = new PK.Sim([{ id: 'a', design: PK.ready('king') }, { id: 'b', design: PK.ready('cat') }], 0, { shrink: 1e9 }), f = s.f[0], leg = f.rig.limbs.findIndex(l => l.k === 'leg'), speed = f.speed;

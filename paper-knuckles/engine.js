@@ -142,7 +142,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
   PK.addBot = g => g.add({ name: NAMES.filter(n => !g.players.some(p => p.name === n)).sort(() => Math.random() - .5)[0] || 'Bot', bot: true });
   PK.Bots = class {
     constructor(game) { this.g = game; this.key = null; this.at = {}; this.pick = {}; this.mind = {}; this.arms = []; }
-    weapon() { if (!this.arms.length) this.arms = [0, 1, 2, 3].sort(() => Math.random() - .5); return this.arms.pop(); } // everything gets its turn
+    weapon() { if (!this.arms.length) this.arms = PK.WEAPONS.map((_, i) => i).sort(() => Math.random() - .5); return this.arms.pop(); } // everything gets its turn
     tick() {
       const g = this.g, now = g.now(), k = g.phase + g.key, bots = g.players.filter(p => p.bot && p.on);
       if (k !== this.key) { this.key = k; this.mind = {}; for (const b of bots) this.at[b.id] = now + (g.phase === 'draw' ? 5000 + Math.random() * 14000 : 900 + Math.random() * 900); }
@@ -163,8 +163,8 @@ var PK = globalThis.PK || (globalThis.PK = {});
     if (sim.wall > 0 && (f.x < sim.wall + 170 || f.x > PK.W - sim.wall - 170)) return { wait: .5, go: { x: PK.W / 2, y: f.y } };
     // Sticks with one opponent for a while, and prefers one that nobody else is after: duels are easier to follow than a pile.
     if (!mind.foe?.alive || sim.t > mind.until) { const after = g => sim.f.filter(q => q !== f && q.alive && q.go?.foe === g).length; mind.foe = [...foes].sort((a, b) => Math.abs(a.x - f.x) + after(a) * 420 - Math.abs(b.x - f.x) - after(b) * 420)[0]; mind.until = sim.t + 5 + Math.random() * 3; }
-    const g = mind.foe, away = Math.sign(f.x - g.x) || 1, d = Math.abs(g.x - f.x), gun = f.wn === 2, close = d < (gun ? 230 : f.reach + g.hw + 60), k = Math.random();
-    if (sim.t > f.full && k < .3 + skill * .12 && d < [f.reach + g.hw, 900, 600, 420][f.wn]) return { wait, go: { power: 1 } };
+    const g = mind.foe, away = Math.sign(f.x - g.x) || 1, d = Math.abs(g.x - f.x), gun = f.wn === 2 || f.wn === 5, close = d < (gun ? 230 : f.reach + g.hw + 60), k = Math.random();
+    if (sim.t > f.full && k < .3 + skill * .12 && d < [f.reach + g.hw, 900, 600, 420, 380, 900, 700][f.wn]) return { wait, go: { power: 1 } };
     if (d < f.bare + g.hw && k > .82) return { wait: wait * .8, go: { kick: 1 } };
     if (close && r < .3 - skill * .12) return { wait: wait * .8, go: { x: f.x + away * (180 + Math.random() * 200), y: f.y - (Math.random() < .4 ? 250 : 0) } }; // steps back
     if (r > .9 - skill * .1) return { wait, go: { x: g.x, y: g.y - 200 } }; // jumps on their head

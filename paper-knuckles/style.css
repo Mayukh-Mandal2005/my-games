@@ -138,3 +138,11 @@ input { background: #fff; border: 3px solid var(--ink); border-radius: 5px; padd
 }
 /* The box that asks before you leave: shared/home.js */
 body dialog.leaving { border-radius: 5px; }
+
+/* Seven weapons: four across, picture and name only. What the chosen one does is written above. */
+[data-rack] #rack { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+#rack button { padding: 4px 1px 5px; border-width: 3px; align-content: start; } #rack small { display: none; } #rack b { font-size: 13px; line-height: 1.1; margin-top: 3px; } #rack canvas { width: 40px; height: 40px; }
+@media (orientation: portrait) and (min-width: 600px) { #rack b { font-size: 17px; } #rack canvas { width: 62px; height: 62px; } }
+@media (orientation: portrait) and (max-height: 620px) { #rack canvas { width: 30px; height: 30px; } #rack b { font-size: 11px; } #rack button { padding: 2px 0; } }
+@media (orientation: landscape) and (max-height: 420px) { #rack canvas { width: 28px; height: 28px; } #rack b { font-size: 11px; } #rack button { padding: 2px 0; } [data-rack] #rack, [data-rack] .kit { gap: 3px; } }
+#news li { text-align: center; }

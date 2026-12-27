@@ -89,6 +89,9 @@ var PK = globalThis.PK || (globalThis.PK = {});
     [[slab(-6, -10, 110, 20, 6), '#8a5a33'], [slab(8, -11, 9, 22, 2), '#e8b93c'], [slab(34, -11, 9, 22, 2), '#e8b93c'], [slab(60, -11, 9, 22, 2), '#e8b93c'], [shape(94, -26, 108, -66, 146, -58, 170, 0, 146, 58, 108, 66, 94, 26), '#9fb0c6'], [shape(112, -44, 120, -48, 120, 48, 112, 44), '#e8b93c'], [shape(130, -20, 137, -20, 137, -12, 152, 0, 137, 12, 137, 20, 130, 20), '#4fd0ff']],
     [[shape(4, 6, 30, 6, 22, 54, -4, 54), '#ff8a1f'], [slab(-10, -18, 84, 34, 10), '#ffd23f'], [slab(72, -10, 24, 18, 3), '#ff8a1f'], [slab(94, -15, 12, 28, 4), '#1d1b26'], [disc(26, -30, 19), '#3a7bff']],
     [[shape(36, -13, 104, -17, 128, 6, 100, 16, 36, 14), '#dfe7f0'], [slab(-8, -11, 40, 22, 8), '#d0452f'], [slab(28, -19, 11, 38, 4), '#e8b93c']],
+    [[slab(-8, -9, 70, 18, 7), '#8a5a33'], [disc(108, 0, 56), '#4a4a58'], [disc(108, 0, 42), '#6d6d7e'], [shape(84, -8, 96, -28, 118, -22, 138, -26, 140, 2, 130, 26, 108, 22, 90, 26), '#fff7e6'], [disc(112, -2, 13), '#ffb100']],
+    [[shape(8, -86, 26, -84, 58, -46, 62, 0, 58, 46, 26, 84, 8, 86, 40, 40, 44, 0, 40, -40), '#c8702f'], [slab(10, -86, 5, 172, 2), '#f3f0e6'], [slab(-6, -5, 96, 10, 3), '#8a5a33'], [shape(86, -15, 116, 0, 86, 15), '#dfe7f0']],
+    [[slab(-12, -10, 38, 20, 6), '#5b5870'], [slab(24, -18, 10, 36, 4), '#e8b93c'], [shape(34, -12, 196, -10, 216, 0, 196, 10, 34, 12), '#5df2c0'], [slab(38, -4, 160, 8, 4), '#eafff8']],
   ];
   PK.weapon = (g, w, cut = true) => { const list = ARSENAL()[w]; if (!list) return; g.lineJoin = 'round'; if (cut) { g.strokeStyle = '#fff'; g.lineWidth = 24; for (const [q] of list) g.stroke(q); } g.strokeStyle = INK; g.lineWidth = 9; for (const [q] of list) g.stroke(q); for (const [q, c] of list) { g.fillStyle = c; g.fill(q); g.lineWidth = 3; g.stroke(q); } };
   // A bolt of lightning from (x, y0) down to (x, y1).
@@ -96,13 +99,16 @@ var PK = globalThis.PK || (globalThis.PK = {});
   // Small pictures for the buttons, drawn in a 100 x 100 square.
   PK.icon = (c, what) => {
     const g = c.getContext('2d'), k = c.width / 100; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, 100, 100); g.lineJoin = g.lineCap = 'round';
-    const arm = w => { g.save(); if (w) { g.translate(24, 76); g.rotate(-.8); const s = [0, .5, .72, .68][w]; g.scale(s, s); PK.weapon(g, w); } g.restore(); }, stroke = (c, w, f) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); f(); g.stroke(); };
-    if (what === 'hit1' || what === 'hit2' || what === 'hit3') arm(+what[3]);
+    const arm = w => { g.save(); if (w) { g.translate(...[[24, 76], [24, 76], [24, 76], [24, 76], [24, 76], [30, 70], [20, 80]][w]); g.rotate(-.8); const s = [0, .5, .72, .68, .5, .5, .38][w]; g.scale(s, s); PK.weapon(g, w); } g.restore(); }, stroke = (c, w, f) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); f(); g.stroke(); };
+    if (/^hit[1-9]$/.test(what)) arm(+what[3]);
     else if (what === 'hit0') { for (const [col, w] of [['#fff', 34], ['#ee2a35', 24]]) stroke(col, w, () => { g.moveTo(16, 78); g.quadraticCurveTo(52, 74, 62, 42); }); dot(g, 64, 36, 23, '#fff'); dot(g, 64, 36, 18, '#ee2a35'); }
     else if (what === 'kick') { for (const [col, w] of [['#fff', 32], ['#1766ff', 22]]) stroke(col, w, () => { g.moveTo(22, 24); g.lineTo(46, 54); g.lineTo(80, 44); g.moveTo(80, 44); g.lineTo(74, 20); }); }
     else if (what === 'power1') { const q = shape(58, 4, 22, 56, 46, 56, 36, 96, 80, 40, 54, 40); g.strokeStyle = INK; g.lineWidth = 12; g.stroke(q); g.fillStyle = '#ffe14d'; g.fill(q); }
     else if (what === 'power2') { dot(g, 56, 50, 33, INK); dot(g, 56, 50, 28, '#3a7bff'); dot(g, 46, 40, 8, '#fff'); for (const [x, y, r] of [[16, 34, 6], [10, 54, 8], [18, 74, 5]]) dot(g, x, y, r, '#3a7bff'); }
     else if (what === 'power3') { stroke('#fff', 6, () => { for (const y of [28, 50, 72]) { g.moveTo(4, y); g.lineTo(30, y); } }); g.save(); g.translate(38, 50); g.scale(.5, .5); PK.weapon(g, 3); g.restore(); }
+    else if (what === 'power4') { stroke('#fff', 8, () => { g.moveTo(8, 78); g.lineTo(92, 78); }); for (const [r, w] of [[20, 9], [38, 6]]) stroke('#ffe14d', w, () => g.arc(50, 78, r, Math.PI * 1.1, Math.PI * 1.9)); g.save(); g.translate(50, 8); g.rotate(1.57); g.scale(.33, .33); PK.weapon(g, 4); g.restore(); }
+    else if (what === 'power5') { for (const [x, y] of [[24, 14], [50, 34], [76, 10]]) { stroke(INK, 11, () => { g.moveTo(x, y); g.lineTo(x, y + 48); }); stroke('#f3f0e6', 5, () => { g.moveTo(x, y); g.lineTo(x, y + 48); }); dot(g, x, y + 52, 9, INK); dot(g, x, y + 52, 6, '#dfe7f0'); } }
+    else if (what === 'power6') { for (const [c, w] of [[INK, 22], ['#5df2c0', 16], ['#eafff8', 6]]) stroke(c, w, () => g.arc(22, 50, 46, -1.05, 1.05)); }
     else stroke('#ffe14d', 10, () => { for (let i = 0; i < 44; i++) { const a = i / 44 * TAU * 2.1, r = 6 + i * .85; g.lineTo(50 + Math.cos(a) * r, 50 + Math.sin(a) * r); } });
   };
 
@@ -167,8 +173,9 @@ var PK = globalThis.PK || (globalThis.PK = {});
         case 'l': if (f) { f.sq = Math.min(.26, e[2] / 4200); if (!e[3]) this.puff(f.x, f.y + this.feet(f), e[2] / 500); } if (e[3]) S?.play('boing'); else if (e[2] > 700) S?.play('land'); break;
         case 'j': if (f) { f.sq = -.2; this.puff(f.x, f.y + this.feet(f), 1); if (f.id === this.me) S?.play('leap'); } break;
         case 's': S?.play(e[2] === 2 ? 'none' : 'swish'); break;
-        case 'q': S?.play(e[4] ? 'cannon' : 'shot'); this.pops.push({ x: e[2], y: e[3], s: e[4] ? 5 : 1.6, t: 0, c: '#7fb0ff' }); break;
-        case 'y': S?.play(['spin', 'charge', 'none', 'dash'][e[2]]); break;
+        case 'q': S?.play(e[4] === 1 ? 'cannon' : e[4] === 3 ? 'dash' : 'shot'); this.pops.push({ x: e[2], y: e[3], s: e[4] % 2 ? 5 : 1.6, t: 0, c: e[4] === 3 ? '#5df2c0' : e[4] === 2 ? '#fff' : '#7fb0ff' }); break;
+        case 'w': this.shake = Math.max(this.shake, 14); S?.play('thunder'); this.pops.push({ x: e[1], y: e[2], s: 9, t: 0, c: '#ffe14d', text: 'SLAM!' }); for (let i = 0; i < 18; i++) this.scrap(e[1] + (i - 9) * 42, e[2] - 10, i % 2 ? '#ffe14d' : '#fff', 1.4); break;
+        case 'y': S?.play(['spin', 'charge', 'none', 'dash', 'charge', 'charge', 'charge'][e[2]]); break;
         case 'r': if (f?.id === this.me) this.pops.push({ x: f.x, y: this.top(f) - 10, s: 0, t: 0, text: 'refilling ink', c: '#fff' }); break;
         case 'z': this.zap.push({ x: e[1], until: now + 480 }); this.flash = now + 90; this.shake = Math.max(this.shake, 12); S?.play('thunder'); for (let i = 0; i < 10; i++) this.scrap(e[1], PK.FLOOR - 20, i % 2 ? '#ffe14d' : '#fff', 1.4); break;
         case 'w': this.scrap(e[1], e[2], '#ff9fb8'); break;
@@ -237,7 +244,10 @@ var PK = globalThis.PK || (globalThis.PK = {});
         const k = p / 100, y = PK.FLOOR; g.globalAlpha = .25 + .35 * k; g.fillStyle = '#ffe14d'; g.beginPath(); g.moveTo(x - 20, this.top0); g.lineTo(x + 20, this.top0); g.lineTo(x + 70, y); g.lineTo(x - 70, y); g.fill(); g.globalAlpha = 1; g.strokeStyle = now % 160 < 80 ? '#fff' : '#ffe14d'; g.lineWidth = 8; g.beginPath(); g.ellipse(x, y, 74 * (1.5 - .5 * k), 17, 0, 0, TAU); g.stroke();
       }
       this.zap = this.zap.filter(q => q.until > now); for (const q of this.zap) PK.bolt(g, q.x, this.top0 - 20, PK.FLOOR, 26);
-      for (const [x, y, big, by] of this.shots) { const r = big ? 32 : 14, s = Math.sin(now / 40) * r * .12; dot(g, x, y, r + 5, '#fff'); dot(g, x, y, r + s, '#3a7bff'); dot(g, x - r * .3, y - r * .35, r * .24, '#fff'); }
+      for (const [x, y, style, by] of this.shots) {
+        if (style === 2 || style === 4 || style === 5) { g.save(); g.translate(x, y); g.rotate(style === 4 ? Math.PI / 2 : style === 5 ? Math.PI : 0); for (const [c, w] of [['#fff', 16], [INK, 10], ['#c8702f', 4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(-42, 0); g.lineTo(12, 0); g.stroke(); } dot(g, 16, 0, 9, INK); dot(g, 16, 0, 6, '#dfe7f0'); dot(g, -40, 0, 7, '#ee2a35'); g.restore(); continue; }
+        if (style === 3 || style === 6) { const d = style === 3 ? 1 : -1; for (const [c, w] of [['#fff', 30], ['#5df2c0', 20], ['#eafff8', 8]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x - d * 40, y, 62, d > 0 ? -1.1 : Math.PI - 1.1, d > 0 ? 1.1 : Math.PI + 1.1); g.stroke(); } continue; }
+        const r = style ? 32 : 14, s = Math.sin(now / 40) * r * .12; dot(g, x, y, r + 5, '#fff'); dot(g, x, y, r + s, '#3a7bff'); dot(g, x - r * .3, y - r * .35, r * .24, '#fff'); }
       if (this.wall > -80) for (const s of [1, -1]) { g.save(); g.translate(s > 0 ? this.wall : W - this.wall, 0); g.scale(s, 1); g.fillStyle = '#ff86a6'; g.beginPath(); g.roundRect(-900, 120, 900, PK.FLOOR - 120, [0, 46, 14, 0]); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(-34, 170, 10, PK.FLOOR - 230); g.fillStyle = '#2f6fe4'; g.fillRect(-900, 120, 780, PK.FLOOR - 120); g.fillStyle = '#fff'; g.fillRect(-150, 120, 14, PK.FLOOR - 120); g.restore(); }
       this.effects(g, dt, now);
       for (const f of alive) if (!f.out) this.label(g, f, dt, now);
