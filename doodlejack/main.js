@@ -241,17 +241,24 @@
     $('startNote').textContent = open ? 'The game starts by itself in a moment.' : !boss ? 'The host starts the game.' : people.length < 2 ? 'You need at least one more player.' : ''; $('startNote').hidden = !$('startNote').textContent;
   }
   // Built again only when something in it changed, so an open menu never closes under your finger.
+  let explain = false;
   function options(c, boss, people) {
     const box = $('opts'), key = JSON.stringify([c, boss, people < 3]); // the line about rounds depends on `c` alone if (box.dataset.key === key) return; box.dataset.key = key;
     const send = (k, v) => toHost({ t: 'cfg', c: { ...view.cfg, [k]: v } }), at = document.activeElement?.dataset?.k;
     const pick = (title, k, text) => { const e = el('select', { disabled: !boss, onchange: () => send(k, +e.value) }, ...DJ.CHOICES[k].map(v => el('option', { value: v, selected: c[k] === v }, text(v)))); e.dataset.k = k; return el('label', { className: 'pick' }, el('span', {}, title), e); };
     const flip = (title, k, note) => { const e = el('input', { type: 'checkbox', checked: c[k], disabled: !boss, onchange: () => send(k, e.checked) }); e.dataset.k = k; e.setAttribute('role', 'switch'); return el('label', { className: 'flip' }, el('span', {}, el('b', {}, title), el('small', {}, note)), e); };
+    const need = people < 3 ? ' Needs 3 players.' : '';
+    // What "Letters shown" means, behind a small (i). The button stays outside the label, or a tap on it would open the menu.
+    const about = el('p', { id: 'lettersNote', className: 'note', hidden: !explain }, 'While people guess, letters of the word appear one by one as a clue. This sets how many: none, up to 1 in 5, up to 2 in 5, or up to 2 in 3. Fewer letters make it harder.');
+    const info = el('button', { type: 'button', className: 'info', 'aria-label': 'What does Letters shown mean?', 'aria-expanded': String(explain), 'aria-controls': 'lettersNote', onclick: () => { explain = !explain; about.hidden = !explain; info.setAttribute('aria-expanded', String(explain)); } }, 'i');
+    const letters = el('div', { className: 'withInfo' }, pick('Letters shown', 'hints', v => ['None', 'A few', 'Some', 'Most'][v]), info);
     box.replaceChildren(
       el('p', { className: 'howlong' }, `${c.rounds} round${c.rounds > 1 ? 's' : ''}. In each, everyone draws once${c.faker || c.duel ? ', plus the extra turns switched on below' : ''}.`),
-      el('div', { className: 'picks' }, pick('Rounds', 'rounds', v => v), pick('Drawing time', 'secs', v => v < 120 ? `${v} seconds` : `${v / 60} minutes`), pick('Words to choose from', 'pick', v => v), pick('Letters shown', 'hints', v => ['None', 'A few', 'Some', 'Most'][v])),
-      flip('Pranks', 'pranks', 'Guess right to earn ink, then spend it on wrecking the drawing.'),
-      flip('Faker round', 'faker', people < 3 ? 'Needs three players. Add a computer player to try it.' : 'Everyone adds one line. One of you doesn’t know the word.'),
-      flip('Draw-off', 'duel', people < 3 ? 'Needs three players. Add a computer player to try it.' : 'Everyone draws the same word at once, with a catch. Then you vote.'),
+      el('div', { className: 'picks' }, pick('Rounds', 'rounds', v => v), pick('Drawing time', 'secs', v => v < 120 ? `${v} seconds` : `${v / 60} minutes`), pick('Words to choose from', 'pick', v => v), letters),
+      about,
+      flip('Pranks', 'pranks', 'Guess right to earn ink, then use it to flip, shake or hide the artist’s drawing.'),
+      flip('Faker round', 'faker', 'Everyone adds one line to a shared drawing. One player doesn’t know the word: find them.' + need),
+      flip('Draw-off', 'duel', 'Everyone draws the same word at once with a catch, like eyes shut. Vote for the best.' + need),
       flip('Desi words', 'desi', 'Mixes in jalebi, gully cricket, flying chappal and more.'),
       flip('Hidden word', 'hide', 'Nobody sees how long the word is, and no letters appear.'));
     if (at) box.querySelector(`[data-k=${at}]`)?.focus();

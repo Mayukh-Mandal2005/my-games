@@ -294,6 +294,11 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
 .kb:not(.upright) #app[data-screen=game] #game { display: grid; max-width: none; margin: 0; padding: 0; gap: 0; grid-template: 38px minmax(0, 1fr) / min(calc((var(--vh) - 38px) * 4 / 3), 60%) minmax(0, 1fr); align-items: stretch; }
 .kb:not(.upright) #app #stage { display: contents; } .kb:not(.upright) #app #bar { grid-area: 1 / 1 / 2 / 3; } .kb:not(.upright) #app #board { grid-area: 2 / 1; width: 100%; align-self: start; margin: 0; } .kb:not(.upright) #app #talk { grid-area: 2 / 2; }
 
+/* The (i) beside a setting. It looks small, but the area to tap is 40px. */
+.withInfo { position: relative; } .info { position: absolute; top: -10px; right: 0; width: 40px; min-height: 40px; height: 40px; padding: 0; background: none; font: 700 14px/1 Figtree, sans-serif; color: var(--ink); display: grid; place-items: center; z-index: 0; }
+.info::before { content: ""; position: absolute; inset: 9px; border: 2px solid currentColor; border-radius: 50%; } .info[aria-expanded=true] { color: #fff; } .info[aria-expanded=true]::before { background: var(--ink); border-color: var(--ink); z-index: -1; }
+#opts .note { margin: 0 0 8px; padding: 10px 12px; border-radius: 6px; background: #eaf1ee; font-size: 14px; line-height: 1.4; }
+
 /* Public rooms */
 #play { font-size: 26px; padding: 14px; } #play small { display: block; font: 500 14px/1.3 Figtree, sans-serif; }
 #enter .pair .big { background: var(--ink); color: #fff; }
