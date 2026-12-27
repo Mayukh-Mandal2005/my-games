@@ -143,7 +143,7 @@
     const old = view || {}; view = s; me = s.me; if (code) keep.set('save', { code, me, view: s, at: Date.now() }, sessionStorage); endAt = performance.now() + s.left; const key = s.ph + s.round, fresh = key !== started;
     if (fresh) {
       started = key; clearTimeout(crackT);
-      if (s.ph === 'intro') { myResult = null; EGG.stage.run({ k: s.k, seed: 4242, idle: true, me: picture(mine()) }); }
+      if (s.ph === 'intro') { myResult = null; EGG.stage.run({ k: s.k, seed: 4242, idle: true, intro: true, me: picture(mine()) }); }
       if (s.ph === 'play') {
         const r = s.round; if (mine().done) EGG.stage.run({ k: s.k, seed: 4242, idle: true, me: picture(mine()) });
         else {
@@ -181,10 +181,10 @@
   }
   const lifeDots = (n, of) => el('span', { className: 'lives', role: 'img', 'aria-label': `${n} of ${of} lives` }, ...Array.from({ length: of }, (_, i) => el('i', { className: i < n ? '' : 'lost' })));
   const place = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
-  let lastN = -1;
+  let lastN = '';
   setInterval(() => {
     if (!view || shown !== 'stage') return; const left = endAt - performance.now() - (view.ph === 'play' ? view.grace : 0), n = Math.max(0, Math.ceil(left / 1000));
-    if (n === lastN) return; lastN = n; const soon = view.ph === 'intro' && n <= 3 && n > 0; $('clock').textContent = view.ph === 'play' || soon ? n : ''; $('clock').classList.toggle('soon', soon); if (view.ph === 'intro' && n <= 3 && n > 0) EGG.sound.play('tick');
+    if (view.ph + n === lastN) return; lastN = view.ph + n; const soon = view.ph === 'intro' && n > 0; $('clock').textContent = view.ph === 'play' || soon ? n : ''; $('clock').classList.toggle('soon', soon); if (view.ph === 'intro' && n <= 3 && n > 0) EGG.sound.play('tick');
   }, 60);
 
   // ---------------- the carton: lobby, results and the end ----------------
