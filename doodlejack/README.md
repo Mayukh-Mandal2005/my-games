@@ -3,7 +3,7 @@
 A multiplayer drawing and guessing game for 2 to 12 friends. One draws, the rest guess, or spend ink on wrecking the drawing. No sign-up, nothing to install.
 
 - **Pranks:** guess right to earn ink, then flip the artist's canvas, shake it, hide the ink, mix up the colours or swap the pen for a fat marker.
-- **Rounds:** as in skribbl.io, everyone draws once in each round, and the top bar says which round and which turn it is. The faker round and draw-off are extra turns the host can switch on.
+- **Rounds:** as in skribbl.io, everyone draws once in each round, and the top bar says which round and which turn it is. The faker round and draw-off are extra turns the host can switch on. In a full game against the computer both are on, and take turns: a draw-off in one round, a faker round in the next.
 - **Faker round:** everyone adds one line to the same drawing, but one player only knows the category.
 - **Draw-off:** once a round when switched on, everyone draws the same word at the same time with a catch (eyes shut, one line, upside down, twelve seconds, fat pen). Then all vote, and nobody sees who drew what until the end.
 - **Beat the clock:** a game for one. You draw word after word, the computer calls out what it sees, and every right answer adds time. High scores win extra characters.
@@ -50,7 +50,8 @@ The first player's browser still runs the rules, so a technical stranger who got
 | `ink.js` | The canvas: drawing, fill, undo, replays and the GIF maker. |
 | `run.js` | Beat the clock, the game for one. It answers the same messages as a room. |
 | `bots.js` | Computer players: when they speak, what they guess, how they draw, and what they do when nobody gets it. |
-| `doodles.js`, `sketches.js` | The pictures they can draw: ours in colour, and real people's doodles. |
+| `art.js`, `doodles.js` | The pictures they can draw: about 540 words, as pen strokes and paint. `bots.js` checks that paint stays inside the lines before it pours any. |
+| `sketches.js` | Real people's doodles. Used only by the tests; the game does not load it. |
 | `eye.js`, `eye.bin` | How they recognise a drawing: a small neural network that runs in the host's browser. Loaded only in rooms with computer players. |
 | `faces.js`, `sound.js` | Player faces and icons (SVG), and sounds made in code. |
 | `main.js` | Screens, the pen, chat, and running the room as host. |
@@ -59,4 +60,6 @@ The first player's browser still runs the rules, so a technical stranger who got
 
 ## Credit
 
-`sketches.js` holds drawings from [Quick, Draw!](https://github.com/googlecreativelab/quickdraw-dataset) by Google, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), made smaller. `eye.bin` was trained on the same dataset: 273 kinds of drawing, 1,500 examples of each. It names the right one first time for about 66% of drawings it has not seen before, and has it in its top five for about 89%. The other words in the game it does not know by sight, so there the computer players go by the letters alone.
+Most pictures in `art.js` were made from [OpenMoji](https://openmoji.org), the open-source emoji project, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): turned into pen strokes and paint in the game's own colours. The rest are ours. That one file is therefore shared under CC BY-SA 4.0 too.
+
+`sketches.js` holds drawings from [Quick, Draw!](https://github.com/googlecreativelab/quickdraw-dataset) by Google, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), made smaller. `eye.bin` was trained on the same dataset: 273 kinds of drawing, 1,500 examples of each. It names the right one first time for about 66% of drawings it has not seen before, and has it in its top five for about 89%. The other words in the game it does not know by sight, so there they compare the lines with the pictures in `art.js` (`DJ.recall` in `bots.js`), and otherwise go by the letters.
