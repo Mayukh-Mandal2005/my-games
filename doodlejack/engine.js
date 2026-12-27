@@ -14,7 +14,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     ghost:  { cost: 3, ms: 7000, name: 'Invisible ink', did: 'made the ink invisible' },
   };
   DJ.DEFAULTS = { rounds: 2, secs: 60, pick: 3, hints: 2, hide: false, desi: false, pranks: true, faker: false, duel: false };
-  DJ.CHOICES = { rounds: [1, 2, 3, 4, 5, 6, 8, 10], secs: [30, 50, 60, 80, 120, 180], pick: [2, 3, 4, 5], hints: [0, 1, 2, 3] };
+  DJ.CHOICES = { rounds: [1, 2, 3, 4, 5, 6, 8, 10], secs: [30, 50, 60, 90, 120, 180], pick: [2, 3, 4, 5], hints: [0, 1, 2, 3] };
   const LETTERS = [0, 0.2, 0.4, 0.65]; // the share of a word's letters that may appear, for each setting of `hints`
   // Only these settings exist, whatever a message or a saved room says.
   const cleanCfg = c => Object.fromEntries(Object.entries(DJ.DEFAULTS).map(([k, usual]) => {
