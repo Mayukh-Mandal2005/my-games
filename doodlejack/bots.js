@@ -185,12 +185,13 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     // The outlines of a picture as single lines for several people to take turns with. Long ones are shared out.
     parts(way) {
       const long = s => s.p.reduce((n, v, i) => i < 2 ? n : n + Math.abs(v - s.p[i - 2]), 0), out = outlines(this.vary(way, '')).filter(s => long(s) > 60);
-      while (out.length && out.length < 10) {
+      while (out.length && out.length < 6) {
         const i = out.reduce((b, s, i) => long(s) > long(out[b]) ? i : b, 0), s = out[i]; if (long(s) < 400) break;
         const p = s.p.length > 6 ? s.p : [...s.p.slice(0, 2), (s.p[0] + s.p.at(-2)) / 2, (s.p[1] + s.p.at(-1)) / 2, ...s.p.slice(-2)], half = Math.floor(p.length / 4) * 2;
         out.splice(i, 1, { ...s, p: p.slice(0, half + 2) }, { ...s, p: p.slice(half) });
       }
-      return out;
+      const main = [...out].sort((a, b) => long(b) - long(a)).slice(0, 6); // the big shapes first: there may be no turns left for the rest
+      return [...out.filter(s => main.includes(s)), ...out.filter(s => !main.includes(s))];
     }
     // Players who know the same picture each draw it in their own hand: one wide with a thick pen, one narrow in a single colour.
     style(way, n) {
@@ -452,7 +453,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const t = any(TALK[kind].filter(t => !this.talked.has(t))); if (t) { this.talked.add(t); g.handle(b.id, { t: 'say', text: t }); }
       };
       // Nobody thinks of every word. Things they have often seen drawn come to mind easily, clever phrases less so.
-      const mind = new Set(g.words().filter(w => Math.random() < (DJ.canDraw(w.word) ? 0.88 : [0, 0.6, 0.45, 0.3][w.lv])).map(w => w.word));
+      const mind = new Set(g.words().filter(w => Math.random() < ((DJ.canDraw(w.word) ? [0, 0.88, 0.8, 0.6] : [0, 0.6, 0.45, 0.3])[w.lv])).map(w => w.word));
       let mask = g.mask;
       const think = () => {
         if (b.got) return;
