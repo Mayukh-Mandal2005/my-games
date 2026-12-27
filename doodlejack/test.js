@@ -1,6 +1,6 @@
 // Plays whole games without a browser: node test.js
 const assert = require('assert');
-for (const f of ['words', 'sketches', 'doodles', 'eye', 'engine', 'bots', 'run', 'ink', '../shared/net']) require('./' + f + '.js');
+for (const f of ['words', 'sketches', 'doodles', 'eye', 'talk', 'engine', 'bots', 'run', 'ink', '../shared/net']) require('./' + f + '.js');
 const DJ = globalThis.DJ, file = require('fs').readFileSync(__dirname + '/eye.bin');
 DJ.openEye(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 let clock = 0; const box = {};
@@ -205,3 +205,19 @@ test('200 full games with computer players', () => {
   console.log('     turns ended by', Object.keys(ends).join(', '));
 });
 console.log(n + ' tests passed');
+test('computer players understand chat: greetings, questions, guesses in a sentence, and requests to redraw', () => {
+  const g = make(), me = g.add({ name: 'Priya' }); DJ.addBot(g); const bots = new DJ.Bots(g), bot = g.players[1];
+  const said = () => box[me.id].filter(m => m.t === 'chat' && m.by === bot.id).map(m => m.text);
+  const type = text => { const n = said().length; g.handle(me.id, { t: 'say', text }); run(g, 3900, bots); return said().slice(n); };
+  run(g, 200, bots); assert(type('hello').length, 'greets back'); assert(/computer/.test(type('are you a bot?').join()), 'never claims to be a person');
+  g.cfg.duel = false; g.start(); g.turn = bot.id; g.choices = [DJ.words.find(w => w.word === 'cat')]; g.pick(0); bots.tick(); run(g, 3000, bots);
+  assert(type('what is this').length, 'answers'); const did = bots.art.tries; type('draw it again'); run(g, 3000, bots); assert.equal(bots.art.tries, did + 1, 'draws it again when asked');
+  assert(/warm|close|track/.test(type('dog').join()), 'knows a dog is near a cat');
+  assert(!me.got); g.handle(me.id, { t: 'say', text: 'i love my cat so much' }); assert(!me.got); assert(box[me.id].some(m => m.k === 'close' && /just the word/.test(m.text)));
+  g.handle(me.id, { t: 'say', text: 'is it a cat?' }); assert(me.got, 'a guess inside a question counts');
+});
+test('computer players do not draw a word the same way twice', () => {
+  const g = make(), bots = new DJ.Bots(g), way = DJ.ways('cat')[0];
+  assert.notDeepEqual(bots.vary(way, 'cat'), bots.vary(way, 'cat'));
+  for (const s of bots.vary(way, 'cat')) s.p.forEach((v, i) => assert(v >= 0 && v <= (i % 2 ? DJ.H : DJ.W)));
+});

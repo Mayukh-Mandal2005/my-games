@@ -266,6 +266,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     guess(p, text) {
       text = String(text || '').replace(/[\p{C}]/gu, '').trim().slice(0, 80); if (!text) return;
       const line = { k: 'say', by: p.id, text };
+      if (!p.bot) this.onchat?.(text, p);
       if (this.phase !== 'draw') {
         // Artists must not write the secret word in chat during a faker round.
         if (this.fake && this.fake.id !== p.id && this.phase !== 'reveal' && this.word && plain(text).includes(plain(this.word.word)))
@@ -274,10 +275,14 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       }
       const knows = q => q.got || q.id === this.turn;
       if (knows(p)) return this.say(knows, { ...line, k: 'secret' });
-      const a = plain(text), b = plain(this.word.word);
+      const b = plain(this.word.word), bare = plain(DJ.bare(text)), a = plain(text) === b ? b : bare;
       if (a !== b) {
+        // The word inside a sentence would hand it to everyone, so only the sender sees that line.
+        if ((' ' + String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ').includes(' ' + this.word.word.toLowerCase() + ' '))
+          return this.say(q => q === p, { k: 'close', text: 'You’ve said it! Type just the word.' });
         this.say(null, line); this.onheard?.(text, p);
-        if (b.length > 3 && a.length > 2 && distance(a, b) === 1) this.say(q => q === p, { k: 'close', text: `“${text}” is so close!` });
+        if (DJ.SAME?.[this.word.word]?.split(',').some(w => plain(w) === a)) this.say(q => q === p, { k: 'close', text: `Right idea! The word is another name for “${DJ.bare(text)}”.` });
+        else if (b.length > 3 && a.length > 2 && distance(a, b) === 1) this.say(q => q === p, { k: 'close', text: `“${text}” is so close!` });
         return;
       }
       const left = Math.max(0, this.end - this.now()) / this.span;

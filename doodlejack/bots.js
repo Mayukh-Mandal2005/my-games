@@ -16,6 +16,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     paint: ['maybe some colour helps', 'let me colour it in', 'now with colour'],
     again: ['ok, let me draw it another way', 'hmm, let me try again', 'new drawing, same word', 'wait, i can do better', 'one more try'],
     bold: ['last chance, i made it bolder', 'almost out of time! look again'],
+    oops: ['oops', 'no no, undo', 'that line was not the plan', 'slipped!'],
     ruined: ['hey! who did that?', 'my poor drawing. again!', 'very funny. starting over', 'that was going so well'],
   };
   const RED = 3;
@@ -51,7 +52,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
   };
 
   DJ.Bots = class {
-    constructor(game) { this.g = game; this.key = ''; this.plan = []; game.onheard = (text, p) => this.hear(text, p); }
+    constructor(game) { this.g = game; this.key = ''; this.plan = []; game.onheard = (text, p) => this.hear(text, p); game.onchat = (text, p) => this.chat(text, p); this.drew = new Map(); this.spoke = new Map(); }
     at(ms, fn) { this.plan.push({ t: this.g.now() + ms, fn }); }
     op(id, o) { this.g.handle(id, { t: 'op', d: this.g.did, n: this.g.log.length, o: this.g.phase === 'draw' && this.g.prank ? this.jolt(o) : o }); }
 
@@ -117,6 +118,10 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         const eye = this.look(); // the caught faker names the option that looks most like the drawing
         g.handle(g.fake.id, { t: 'steal', word: eye ? g.fake.options.reduce((a, b) => (eye.get(b) || 0) > (eye.get(a) || 0) ? b : a) : any(g.fake.options) });
       });
+      if (g.phase === 'reveal' && g.last && !g.duel) { // one of them has something to say about the round
+        const by = bots.find(b => b.id === g.last.byId), b = by && Math.random() < 0.6 ? by : any(bots);
+        if (Math.random() < 0.7) this.at(1500 + Math.random() * 2500, () => this.speak(b, any(DJ.REPLIES.after[b === by ? 'artist' : 'any']), { word: g.last.word }));
+      }
       if (g.phase === 'reveal') for (const b of bots) if (Math.random() < 0.6) this.at(1000 + Math.random() * 3000, () => g.handle(b.id, { t: 'react', k: any(['love', 'lol']) }));
     }
     // A drawing for the draw-off, with the trouble that the catch gives a person.
@@ -125,7 +130,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       const far = s => s.p.reduce((n, v, i) => i < 2 ? n : n + Math.abs(v - s.p[i - 2]), 0);
       if (tw === 'line') art = [...art].sort((a, b) => far(b) - far(a)).slice(0, 1);
       if (tw === 'fast') art = art.slice(0, Math.ceil(art.length * 0.7));
-      return art.map(s => {
+      return this.vary(art).map(s => {
         const dx = tw === 'blind' ? Math.random() * 260 - 130 : 0, dy = tw === 'blind' ? Math.random() * 200 - 100 : 0;
         const p = thick(s, tw === 'fast' || tw === 'blind' ? 18 : 10).map((v, i) => { const q = v + (i % 2 ? dy : dx); return tw === 'flip' ? (i % 2 ? DJ.H : DJ.W) - q : q; });
         return { k: 'b', c: s.c, w: s.w, p: p.slice(0, 400) };
@@ -138,41 +143,64 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       // Clear drawings with something in them come first. A bare one of two lines is kept for later.
       const lines = way => way.filter(s => s.k === 'l').map(s => s.p);
       this.art = { id, did: g.did, word, hue: DJ.hue(word), said: new Set(), wrong: '', tries: 0, rest: Infinity, queue: [], prank: null,
-        ways: ways.map(way => { const eye = DJ.look(lines(way)); return { way, eye, good: (eye?.get(word) ?? 0.8) + Math.min(5, way.length) * 0.1 + Math.random() * 0.3 }; }) };
+        ways: ways.map((plan, i) => { const way = this.vary(plan, word), eye = DJ.look(lines(way)); return { way, eye, i, good: (eye?.get(word) ?? 0.8) + Math.min(5, way.length) * 0.1 + Math.random() * 0.8 - (this.drew.get(word) === i ? 0.7 : 0) }; }) };
       this.begin();
     }
     say(kind, text = any(ARTIST[kind].filter(t => !this.art.said.has(t)))) { if (text) { this.art.said.add(text); this.g.say(null, { k: 'say', by: this.art.id, text }); } }
 
     // Draws the word: a new way each time, unless the last one was ruined by a prank.
-    begin() {
+    begin(asked) {
       const g = this.g, a = this.art, left = g.end - g.now(), again = a.tries++ > 0;
-      if (again) this.say(a.ruined ? 'ruined' : 'again');
+      if (again && !asked) this.say(a.ruined ? 'ruined' : 'again');
       if (!again || !a.ruined) {
         const old = a.now; if (!a.queue.length) a.queue = a.ways.filter(w => w !== old || a.ways.length === 1);
         // If people keep seeing something else in it, the next drawing is the one that looks least like that.
         const wrong = this.known(), score = w => w.good - wrong.reduce((s, x) => s + (w.eye?.get(x) || 0), 0);
-        a.now = a.queue.reduce((x, y) => score(y) > score(x) ? y : x); a.queue = a.queue.filter(w => w !== a.now);
+        a.now = a.queue.reduce((x, y) => score(y) > score(x) ? y : x); a.queue = a.queue.filter(w => w !== a.now); this.drew.set(a.word, a.now.i);
       }
       a.ruined = a.touched = false; let way = a.now.way;
       const plain = way.every(s => s.k === 'l' && s.c === 0), key = again && plain && a.hue ? this.telling() : -1;
       if (key >= 0 && !a.hue.all) way = way.map((s, i) => i === key ? { ...s, c: a.hue.c, w: 22 } : s);
       const ms = Math.max(9000, Math.min(22000, 5000 + 1800 * way.length)) * g.span / 80000 * (again ? 0.6 : 1);
       if (again) this.op(a.id, { k: 'x' });
-      this.settle(this.sketch(a.id, way, Math.min(ms, left - 4000)), again ? null : 'done');
+      const slip = !again && way.length > 2 && left > 20000 && Math.random() < 0.3 ? 1 + Math.floor(Math.random() * (way.length - 1)) : -1;
+      this.settle(this.sketch(a.id, way, Math.min(ms, left - 4000), slip), again ? null : 'done');
     }
     // Moves the pen at the speed of a hand, for about `ms` in all. Returns when it will be finished.
-    sketch(id, art, ms) {
+    // `slip` is a line that comes out wrong the first time, is undone and drawn again.
+    sketch(id, art, ms, slip = -1) {
       const far = s => { let d = 120; if (s.k !== 'f') for (let i = 2; i < s.p.length; i += 2) d += Math.hypot(s.p[i] - s.p[i - 2], s.p[i + 1] - s.p[i - 1]); return d; };
       const gap = Math.min(900, ms * 0.3 / art.length), total = art.reduce((n, s) => n + far(s), 0); let t = 500;
-      for (const s of art) {
-        if (s.k === 'f') { this.at(t, () => this.op(id, { k: 'f', c: s.c, p: s.p })); t += gap; continue; }
+      const rest = () => gap * (0.4 + Math.random() * 1.2); // a hand stops to think, not to a beat
+      for (const [at, s] of art.entries()) {
+        if (s.k === 'f') { this.at(t, () => this.op(id, { k: 'f', c: s.c, p: s.p })); t += rest(); continue; }
+        if (at === slip) {
+          const off = thick({ p: s.p.map((v, i) => v + (i % 2 ? 1 : -1) * (40 + 90 * i / s.p.length)) }, 18);
+          this.at(t, () => this.op(id, { k: 'b', c: s.c, w: s.w, p: off.slice(0, 2) }));
+          this.at(t + 250, () => this.op(id, { k: 'a', p: off.slice(2, 400) }));
+          this.at(t + 800, () => { this.op(id, { k: 'u' }); this.say('oops'); });
+          t += 1300;
+        }
         const own = Math.min((ms - gap * art.length) * far(s) / total, far(s) * 4), n = Math.max(1, Math.round(own / 100));
         const p = thick(s, Math.max(5, Math.min(18, far(s) / n / 5))), step = Math.ceil(p.length / 2 / n) * 2, count = Math.ceil(p.length / step);
         this.at(t, () => this.op(id, { k: 'b', c: s.c, w: s.w, p: p.slice(0, 2) }));
         for (let i = 0; i < count; i++) { const o = { k: 'a', p: p.slice(Math.max(2, i * step), (i + 1) * step) }; if (o.p.length) this.at(t + (i + 1) * own / count, () => this.op(id, o)); }
-        t += own + gap;
+        t += own + rest();
       }
       return t;
+    }
+    // Nobody draws a thing the same way twice: the other way round, a bit smaller or tilted, off centre, lines begun from the other end.
+    vary(way, word) {
+      const flip = Math.random() < 0.5 && !/clock|watch|compass|calendar|map|error|way/.test(word || '') ? -1 : 1;
+      const k = 0.84 + Math.random() * 0.18, turn = (Math.random() - 0.5) * 0.14, dx = (Math.random() - 0.5) * 140, dy = (Math.random() - 0.5) * 90;
+      const cos = Math.cos(turn) * k, sin = Math.sin(turn) * k, bend = Math.random() * 14, p1 = Math.random() * 6, p2 = Math.random() * 6;
+      const move = p => p.map((v, i) => {
+        if (i % 2) return [];
+        let x = (p[i] - DJ.W / 2) * flip, y = p[i + 1] - DJ.H / 2; x += bend * Math.sin(y / 170 + p1); y += bend * Math.sin(x / 190 + p2);
+        return [Math.round(Math.max(0, Math.min(DJ.W, DJ.W / 2 + x * cos - y * sin + dx))), Math.round(Math.max(0, Math.min(DJ.H, DJ.H / 2 + x * sin + y * cos + dy)))];
+      }).flat();
+      const back = p => { const out = []; for (let i = p.length - 2; i >= 0; i -= 2) out.push(p[i], p[i + 1]); return out; };
+      return way.map(s => ({ ...s, p: s.k === 'f' ? move(s.p) : Math.random() < 0.4 ? back(move(s.p)) : move(s.p) }));
     }
     // Once the pen is down, it gives people some time to guess.
     settle(ms, word) {
@@ -250,7 +278,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     }
     // What a prank does to a computer artist's pen.
     jolt(o) {
-      const k = this.g.prank.k; if (o.k === 'x') return o;
+      const k = this.g.prank.k; if (o.k === 'x' || o.k === 'u') return o;
       if (o.k === 'b') this.slip = [Math.random() * 360 - 180, Math.random() * 280 - 140];
       if (this.art && k !== 'colour') this.art.ruined = true;
       if (k === 'marker') return o.k === 'b' ? { ...o, w: 120 } : o;
@@ -270,10 +298,57 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     }
     // Called with everything anyone says, so wrong words are never tried twice.
     hear(text, p) {
-      this.heard?.add(DJ.plain(text)); const a = this.art, t = this.g.now();
+      this.heard?.add(DJ.plain(text)); this.heard?.add(DJ.plain(DJ.bare(text))); const a = this.art, t = this.g.now();
       if (!a || p.bot && text !== DJ.words.find(w => w.word === text)?.word) return; // small talk
       if (!p.bot && text.length <= 24) a.wrong = text;
       if (a.rest !== Infinity) a.rest = Math.min(a.rest, Math.max(t + 1500, a.since + 3500));
+    }
+
+    // ---- talking ----
+    speak(b, line, fill = {}) {
+      if (!line || !b.on) return;
+      const g = this.g, text = line.replace(/\{(\w+)\}/g, (_, k) => fill[k] ?? (k === 'me' ? b.name : ''));
+      if (g.phase === 'draw' && b.id === g.turn) g.say(null, { k: 'say', by: b.id, text }); else g.handle(b.id, { t: 'say', text });
+    }
+    // Somebody typed something. One computer player answers, after the time it takes to read and type.
+    chat(text, p) {
+      const g = this.g, drawing = g.phase === 'draw', bots = g.players.filter(b => b.bot && b.on);
+      const named = bots.find(b => text.toLowerCase().includes(b.name.toLowerCase()));
+      // While drawing, people who have the word talk among themselves, so whoever answers must be heard by the sender.
+      const artist = drawing && bots.find(b => b.id === g.turn), knows = q => q.got || q.id === g.turn;
+      const hears = bots.filter(b => !drawing || knows(b) === knows(p) || b === artist);
+      let kind = DJ.intent(named ? text.replace(new RegExp(named.name, 'i'), '').trim() || 'hi' : text), who = named && hears.includes(named) ? named : null, said = DJ.bare(text).slice(0, 20);
+      const a = artist && this.art, guess = a && !knows(p) && this.guessed(said);
+      if (guess) {
+        const part = a.word.toLowerCase().split(' ').some(w => w.length > 2 && said.toLowerCase().split(' ').includes(w));
+        const cat = g.words().find(w => w.word === a.word)?.cat;
+        kind = part ? 'part' : guess.cat === cat && !a.warmed ? 'warm' : Math.random() < 0.3 ? 'other' : null;
+        if (kind === 'warm') a.warmed = true;
+        who = kind && artist;
+      }
+      if (!kind || DJ.plain(said) === DJ.plain(g.word?.word || '')) return;
+      who ??= artist && ['redraw', 'colour', 'bigger', 'hint', 'confused', 'mock', 'praise', 'asked'].includes(kind) ? artist : hears.length ? any(hears) : null;
+      if (!who || g.now() - (this.spoke.get(who.id) || -1e9) < 3500) return;
+      const lines = DJ.REPLIES[kind], list = (who === artist && lines.artist) || lines.any;
+      if (!list) return;
+      this.spoke.set(who.id, g.now());
+      const wait = 900 + Math.random() * 1400;
+      this.at(wait, () => this.speak(who, any(list), { you: p.name, said }));
+      if (who === artist && ['redraw', 'colour', 'bigger'].includes(kind)) this.at(wait + 900, () => this.asked(kind));
+    }
+    // A word from the game that is in what somebody typed.
+    guessed(said) { const t = DJ.plain(said); return this.g.words().find(w => DJ.plain(w.word) === t); }
+    // Does what it was asked to do with the drawing, once each.
+    asked(kind) {
+      const a = this.art, g = this.g, left = g.end - g.now();
+      if (!a || a.done?.has(kind) || g.rush || left < 8000) return;
+      (a.done ??= new Set()).add(kind);
+      this.plan = []; a.rest = Infinity;
+      const lines = a.now.way.filter(s => s.k === 'l');
+      if (kind === 'redraw') return this.begin(true);
+      const hue = a.hue?.c ?? RED, spots = kind === 'colour' && a.hue?.all ? this.spots() : [];
+      const more = spots.length ? spots.map(p => ({ k: 'f', c: hue, p })) : lines.map(s => kind === 'bigger' ? { ...s, w: s.w + 12 } : { ...s, c: hue, w: s.w + 4 });
+      this.settle(this.sketch(a.id, more, Math.min(6000, left - 2000)));
     }
 
     // Everything a guesser may know: the drawing, the blanks and letters, and what was already said.
