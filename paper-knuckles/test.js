@@ -77,6 +77,11 @@ test('alone against the computer: one more opponent in each fight', () => {
   const g = make(); g.ladder = true; g.add({ name: 'Me' }); PK.addBot(g); const bots = new PK.Bots(g), sizes = []; g.start(); for (let r = 1; r <= 3; r++) { until(g, () => g.phase === 'fight' && g.round === r, bots); sizes.push(g.sim.f.length); } assert.deepEqual(sizes, [2, 3, 4]);
   until(g, () => g.phase === 'over', bots); g.handle(g.host, { t: 'start' }); assert.equal(g.players.length, 2);
 });
+test('the computer tries harder after an easy win, and forgets it in a new match', () => {
+  const g = make(); g.ladder = true; const me = g.add({ name: 'Me' }); PK.addBot(g); const bots = new PK.Bots(g); g.start(); until(g, () => g.phase === 'fight', bots);
+  for (const f of g.sim.f) if (f.id !== me.id) g.sim.hurt(f, 1e6, f.x, f.y); until(g, () => g.phase === 'result', bots); assert.equal(g.sharp, 1);
+  g.lobby(); g.ladder = true; PK.addBot(g); g.start(); assert.equal(g.sharp, 0);
+});
 const N = +process.argv[2] || 12;
 test(N + ' full matches with computer players', () => {
   for (let i = 0; i < N; i++) {

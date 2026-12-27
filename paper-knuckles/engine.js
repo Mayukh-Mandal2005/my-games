@@ -44,7 +44,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       if (this.active().length < 2) return;
       this.players = this.active(); if (this.ladder) this.players = this.players.filter((p, i, all) => !p.bot || p === all.find(q => q.bot));
       for (const p of this.players) Object.assign(p, { score: 0, delta: 0, kos: 0, dealt: 0, wins: 0, extra: 0, design: null, place: 0 });
-      this.round = 0; this.awards = []; this.first = Math.floor(Math.random() * PK.ARENAS.length); this.draw();
+      this.round = 0; this.sharp = 0; this.awards = []; this.first = Math.floor(Math.random() * PK.ARENAS.length); this.draw();
     }
     draw() {
       this.players = this.active(); if (this.players.length < 2) return this.lobby();
@@ -73,6 +73,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
       this.order = rank; rank.forEach((id, i) => {
         const p = this.get(id), f = s.f.find(f => f.id === id); if (!p) return;
         p.place = i + 1; p.delta = (i === 0 ? 3 : i === 1 && n > 2 ? 1 : 0) + f.kos; p.score += p.delta; p.kos += f.kos; p.dealt += f.dealt; if (!i) p.wins++;
+        if (!i && !p.bot && this.ladder && f.hp > f.life / 2) this.sharp = (this.sharp || 0) + 1; // won with ease: the computer tries harder next time
         if (i === n - 1) p.extra++;
       });
       this.phase = 'result'; this.sim = null; this.time(7000); this.change();
@@ -148,7 +149,7 @@ var PK = globalThis.PK || (globalThis.PK = {});
           g.handle(b.id, { t: 'design', k: g.key, done: true, d: PK.ready(this.pick[b.id], g.ink(b), this.weapon()) });
         }
       }
-      if (g.sim) { const skill = g.ladder ? [-2.3, -1.3, -.7][g.round - 1] ?? -.3 : .5; for (const b of bots) if (now > this.at[b.id]) { const c = PK.think(g.sim, b.id, this.mind[b.id] ??= {}, skill); this.at[b.id] = now + c.wait * 1000; if (c.go) g.handle(b.id, { t: 'go', k: g.key, ...c.go }); } }
+      if (g.sim) { const skill = g.ladder ? [-2.3, -1.3, -.7][g.round - 1] ?? -.3 : .5, harder = g.ladder ? g.sharp || 0 : 0; for (const b of bots) if (now > this.at[b.id]) { const c = PK.think(g.sim, b.id, this.mind[b.id] ??= {}, Math.min(1, skill + harder)); this.at[b.id] = now + c.wait * 1000; if (c.go) g.handle(b.id, { t: 'go', k: g.key, ...c.go }); } }
     }
   };
   // What a computer player does next, and how long until it thinks again. skill: below 0 = slow and careless, 1 = quick.

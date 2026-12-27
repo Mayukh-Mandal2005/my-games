@@ -159,7 +159,7 @@
   let shown = 'home';
   function screen(s) {
     if (shown !== s) { shown = s; app.dataset.screen = s; document.body.style.background = { lobby: '#19b5ad', draw: '#19b5ad', fight: '#2b2740' }[s] || ''; scrollTo(0, 0); if (s === 'home') startDemo(); }
-    $('where').textContent = s === 'home' || s === 'lobby' ? '' : solo ? 'Practice' : `Room ${code}`;
+    $('where').textContent = s === 'home' || s === 'lobby' ? '' : solo ? 'Vs computer' : `Room ${code}`;
   }
 
   // ---------------- lobby ----------------
@@ -350,7 +350,7 @@
     const s = view, boss = s.host === me, top = s.order.map(player).filter(Boolean); if (!top.length) return; const w = top[0];
     $('champ').replaceChildren(...[(living = [], alive(w.id, 640, 'cheer')), el('h2', {}, designs[w.id] ? called(w.id) : w.name), el('p', { className: 'lead', style: 'margin:6px auto' }, w.id === me ? 'Champion, drawn by you' : `Champion, drawn by ${w.name}`)].filter(Boolean));
     $('table').replaceChildren(...top.map(p => el('li', {}, art(p.id, 108), el('span', {}, p.id === me ? 'You' : p.name, el('small', {}, `${p.wins} won, ${p.kos} knockout${p.kos === 1 ? '' : 's'}`)), el('b', {}, String(p.score)))));
-    $('awards').replaceChildren(...s.awards.map(a => el('p', {}, el('b', {}, a.name), `${a.who}, ${a.what}`)));
+    $('awards').replaceChildren(...s.awards.map(a => el('p', {}, el('b', {}, a.name), `${a.who === player(me)?.name ? 'You' : a.who}, ${a.what}`)));
     $('again').hidden = !boss; $('toLobby').hidden = !boss; $('toLobby').textContent = solo ? 'Change the settings' : 'Back to the room'; $('saveNote').textContent = boss ? '' : 'The host can start another game.';
   }
   $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => toHost({ t: 'lobby' });
