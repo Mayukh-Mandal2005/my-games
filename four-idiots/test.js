@@ -87,4 +87,13 @@ for (const [lag, jitter] of [[25, 5], [60, 20], [120, 40]]) {
   for (const a of FI.JOBS) for (const b of FI.JOBS) { const w = FI.newWorld(), minds = [{}, {}, {}, {}]; for (const id of [a.id, b.id]) { FI.startJob(w, 1, 1, id); w.ph = 'play'; w.t0 = w.t; for (let i = 0; i < 150; i++) { for (const l of [0, 1, 2, 3]) FI.think(w, l, minds[l]); FI.step(w, true); } } }
   const w = FI.newWorld(); FI.startJob(w, 1, 1, 'chai'); w.b[12] = NaN; FI.step(w, true); for (let i = 0; i < 60; i++) FI.step(w, true); assert(w.b.every(Number.isFinite) && w.s.cups.every(c => Number.isFinite(c.x)), 'he comes back');
 }
+{ // Today's job is the same everywhere, eleven days go through all eleven, and a day of it ends with a score.
+  const block = Math.ceil(FI.today() / 11) * 11, ids = Array.from({ length: 11 }, (_, i) => FI.daily(block + i).id); assert.equal(new Set(ids).size, 11);
+  for (let i = 0; i < 11; i++) {
+    const boards = [0, 1].map(() => { const g = new FI.Game(() => {}); g.add({ bot: true }); g.start(block + i); assert.equal(g.plan.length, 1); return g; });
+    assert.equal(JSON.stringify(boards[0].w.s), JSON.stringify(boards[1].w.s), 'same layout for everybody'); assert.equal(boards[0].w.seed, boards[1].w.seed);
+    const g = boards[0]; for (let t = 0; t < 60 * 700 && g.w.ph !== 'over'; t++) g.tick(); assert.equal(g.w.ph, 'over', ids[i]); assert(g.score.got && g.score.day === block + i);
+  }
+  const g = new FI.Game(() => {}); const a = g.add({ name: 'A' }).id, b = g.add({ name: 'B' }).id; g.handle(b, { t: 'fit', k: 'crown' }); assert.equal(g.fit, 'crown'); g.handle(a, { t: 'fit', k: '<x>' }); assert.equal(g.fit, 'crown');
+}
 console.log('all good');

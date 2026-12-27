@@ -31,9 +31,19 @@ var FI = globalThis.FI || (globalThis.FI = {});
     { id: 'dance', name: 'Survive the wedding', tip: 'Put your hand or foot on its ring before it closes.', secs: 999 },
   ];
   const JOB = Object.fromEntries(JOBS.map(j => [j.id, j])), DAY = ['alarm', 'road', 'chai', 'climb', 'dance'];
+  // What he can wear, and how many stars on this device open it. Only the look changes.
+  const OUTFITS = [['vest', 'Plain vest', 0], ['shades', 'Cool shades', 4], ['cap', 'Cricket cap', 10], ['pagdi', 'Pink pagdi', 18], ['garland', 'Marigold garland', 28], ['sherwani', 'Shaadi sherwani', 40], ['crown', 'King’s crown', 60]].map(([id, name, stars]) => ({ id, name, stars }));
   // Now and then a job comes with a twist, told before it starts.
   const TWISTS = { ice: 'The floor is ice', moon: 'Gravity is on holiday', dark: 'Power cut', mix: 'Limbs change hands all the time', paws: 'His hands are huge' };
   const NO_TWIST = { alarm: ['moon'], climb: ['ice'], chai: ['moon', 'dark'], bus: ['ice', 'moon'], pot: ['ice'], road: ['dark'], goal: ['dark'], dance: ['ice'], ball: ['dark'] };
+  // Today's job: the same job, twist and layout for everybody, worked out from the date (India's) alone.
+  // Eleven days go through all eleven jobs.
+  const today = (at = Date.now()) => Math.floor((at + 19800000) / 864e5);
+  const seeded = n => { let r = n % 2147483646 + 1; const next = () => (r = r * 48271 % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) next(); return next; };
+  const daily = day => {
+    const mix = seeded(Math.floor(day / JOBS.length) * 7919 + 13), id = JOBS.map(j => [mix(), j.id]).sort((a, b) => a[0] - b[0])[day % JOBS.length][1], can = Object.keys(TWISTS).filter(t => t !== 'mix' && !(NO_TWIST[id] || []).includes(t));
+    return { day, id, tw: can[Math.floor(seeded(day * 31 + 7)() * can.length)], rnd: seeded(day * 101 + 3) };
+  };
   const ROAD = { from: 130, lane: 190, lanes: 4, end: 130 + 190 * 4 + 90 };
   // With one mouse the hand must come down before a foot can move: for one or two people, drivers wait longer and come less often.
   const patience = w => w.n === 1 ? 480 : w.n === 2 ? 420 : 260;
@@ -440,6 +450,6 @@ var FI = globalThis.FI || (globalThis.FI = {});
   const pack = w => JSON.stringify(w, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * (abs(v) < 3 ? 1e4 : 100)) / (abs(v) < 3 ? 1e4 : 100) : v);
   const unpack = s => JSON.parse(s);
 
-  Object.assign(FI, { JOBS, JOB, secs, DAY, PICTURE, BUGS, BUG_FLY, TWISTS, NO_TWIST, BALL, GOAL, keeperY, ballFly, HANDLES, HANDLE_Y, busPush, POT, pot, itchSpot, clocks, bugStay, bugSpot, PURIS, MOUTH, SNEEZE, CHAPPAL, pocket, ear, surprise: start, ROAD, patience, CLIMB_TOP, LEDGE, CHAI_END, TRAY, PETS, POSES, TORSO, NECK, ARM, LEG, BEAT, REST, clamp, ground, holds, newWorld, startJob, stand, step, joint, at, reach, tilt, raised, pack, unpack, event, isLeg, side, petAt });
+  Object.assign(FI, { OUTFITS, today, daily, JOBS, JOB, secs, DAY, PICTURE, BUGS, BUG_FLY, TWISTS, NO_TWIST, BALL, GOAL, keeperY, ballFly, HANDLES, HANDLE_Y, busPush, POT, pot, itchSpot, clocks, bugStay, bugSpot, PURIS, MOUTH, SNEEZE, CHAPPAL, pocket, ear, surprise: start, ROAD, patience, CLIMB_TOP, LEDGE, CHAI_END, TRAY, PETS, POSES, TORSO, NECK, ARM, LEG, BEAT, REST, clamp, ground, holds, newWorld, startJob, stand, step, joint, at, reach, tilt, raised, pack, unpack, event, isLeg, side, petAt });
 }
 if (typeof module !== 'undefined') module.exports = FI;

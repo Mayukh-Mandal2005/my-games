@@ -17,11 +17,11 @@ var FI = globalThis.FI || (globalThis.FI = {});
   const SLIM = { climb: 370, dance: 345, bite: 452, puri: 432, lobby: 330, road: 425, chai: 400, alarm: 385, goal: 545, ball: 398, bus: 372, pot: 395 }, CLOSE = [330, 330];
 
   FI.View = class extends FI.Places {
-    constructor(cv) { super(); this.cv = cv; this.g = cv.getContext('2d', { alpha: false }); this.night = this.far = 0; this.cam = null; this.bits = []; this.words = []; this.pet = 0; this.punch = 0; this.talk = null; this.says = []; this.shake = 0; this.level = this.warm = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.resize(); }
-    resize() { const r = min(devicePixelRatio || 1, [2, 1.5, 1.15][this.level || 0]); this.r = r; this.W = innerWidth; this.H = innerHeight; this.cv.width = this.W * r; this.cv.height = this.H * r; }
+    constructor(cv, size) { super(); this.fixed = size; this.cv = cv; this.g = cv.getContext('2d', { alpha: false }); this.night = this.far = 0; this.cam = null; this.bits = []; this.words = []; this.pet = 0; this.punch = 0; this.talk = null; this.says = []; this.shake = 0; this.level = this.warm = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.resize(); }
+    resize() { const r = this.fixed ? 1 : min(devicePixelRatio || 1, [2, 1.5, 1.15][this.level || 0]); this.r = r; [this.W, this.H] = this.fixed || [innerWidth, innerHeight]; this.cv.width = this.W * r; this.cv.height = this.H * r; }
     // A phone that can't keep up gets a slightly softer picture: fewer dots to paint.
     pace() {
-      const now = performance.now(), dt = now - (this.tick || now); this.tick = now; if (!dt || dt > 1000 || document.hidden || this.level > 1) return; this.slow = (this.slow || 0) + dt; this.seen = (this.seen || 0) + 1; if (this.slow < 2000) return;
+      if (this.fixed) return; const now = performance.now(), dt = now - (this.tick || now); this.tick = now; if (!dt || dt > 1000 || document.hidden || this.level > 1) return; this.slow = (this.slow || 0) + dt; this.seen = (this.seen || 0) + 1; if (this.slow < 2000) return;
       const ms = this.slow / this.seen; this.slow = this.seen = 0; if (this.warm++ && ms > 24) { this.level = (this.level || 0) + 1; this.warm = 1; this.resize(); }
     }
     // screen spot to world spot

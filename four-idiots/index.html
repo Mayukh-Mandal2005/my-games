@@ -38,9 +38,9 @@
       <button id="join" class="with-friends big hot" type="button" hidden></button>
       <div class="pair with-friends"><button id="open" class="big hot" type="button">Create a room</button><button id="showJoin" class="big" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
       <div id="joinBox" class="or with-friends" hidden><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="go" class="big" type="button">Join</button></div>
-      <button id="solo" class="big" type="submit">Play alone</button>
+      <div class="pair"><button id="solo" class="big" type="submit">Play alone</button><button id="daily" class="big" type="button">Today’s job<small id="dailyName"></small></button></div>
       <p id="note" role="status"></p>
-      <button type="button" class="fb-open fb-link">Send feedback</button>
+      <div class="foot"><button type="button" class="fit fb-link"></button><button type="button" class="fb-open fb-link">Send feedback</button></div>
     </form>
     <div class="hole"></div>
   </main>
@@ -51,7 +51,7 @@
       <p id="inviteText">Send the link. It opens straight into this room.</p>
       <div class="row" id="inviteRow"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="big" type="button">Share</button></div>
       <ul id="crowd"></ul>
-      <div class="chips"><button id="addBot" class="chip" type="button">Add a computer idiot</button><button class="chip trick" type="button"></button></div>
+      <div class="chips"><button id="addBot" class="chip" type="button">Add a computer idiot</button><button id="startDaily" class="chip" type="button"></button><button class="chip fit" type="button"></button><button class="chip trick" type="button"></button></div>
       <button id="start" class="big hot" type="button">Start the day</button>
       <p id="startNote"></p>
     </section>
@@ -68,6 +68,7 @@
       <p id="sum"></p>
       <ol id="day"></ol>
       <ol id="table"></ol>
+      <div class="extras"><button id="video" class="big" type="button">Video of the worst fall</button><button id="score" class="big" type="button">Share your score</button></div>
       <div class="row"><button id="again" class="big hot" type="button">Another day</button><button id="toLobby" class="big" type="button">Back to the room</button></div>
       <button class="chip trick" type="button"></button>
       <p id="endNote"></p>

@@ -7,7 +7,7 @@
   };
   // Names go in as text, never as markup.
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e && k !== 'style' ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
-  const view = new FI.View(cv);
+  let view = new FI.View(cv);
   const sound = FI.sound, touch = matchMedia('(pointer: coarse)').matches, LIMBS = FI.LIMBS;
 
   let info = null, me = null, code = null, solo = false, game = null, guest = null, port = null, conns = null, stopLoop = null, clock = 0, carry = 0, prev = null, seenEv = 0, joinTok = null, hopping = false, heard = 0;
@@ -62,6 +62,22 @@
     told = s; toldAt = now; port.fast({ t: 'i', n: Math.round(now), q: pulls });
   }
 
+  // ---------------- his clothes ----------------
+  // Stars earned on this device, kept here and nowhere else, open new things for him to wear.
+  const wallet = () => +keep.get('stars') || 0, opened = () => FI.OUTFITS.filter(o => wallet() >= o.stars);
+  const myFit = () => (opened().find(o => o.id === keep.get('fit')) || FI.OUTFITS[0]).id;
+  let fresh = '';
+  function fits() {
+    const id = info?.fit || myFit(), now = FI.OUTFITS.find(o => o.id === id), next = FI.OUTFITS.find(o => o.stars > wallet());
+    for (const b of document.querySelectorAll('.fit')) b.textContent = `He wears: ${now.name}` + (next && next !== now && !b.closest('#lobby') ? ` (${next.stars - wallet()} stars to ${next.name})` : '');
+  }
+  function dress() { // the next thing that is open
+    const list = opened(), id = list[(list.findIndex(o => o.id === (info?.fit || myFit())) + 1) % list.length].id; sound.unlock(); sound.play('tap'); keep.set('fit', id); if (me) toHost({ t: 'fit', k: id }); fits();
+  }
+  function earn(n) {
+    const had = opened().length; keep.set('stars', wallet() + n); const got = opened().slice(had).at(-1); if (got) { fresh = got.name; keep.set('fit', got.id); toHost({ t: 'fit', k: got.id }); }
+  }
+
   // ---------------- connecting ----------------
   const toHost = m => { if (game) game.handle(me, m); else port?.send(m); };
   // A timer in a worker keeps its pace when the host looks at another tab.
@@ -86,6 +102,7 @@
     boot(new FI.Game((id, m) => { if (id === me) onInfo(m.s); else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } }));
     game.bag = keep.get('bag') || []; game.first = keep.get('first') || []; game.onchoose = q => { keep.set('bag', q.bag); keep.set('first', q.first); }; // so that tomorrow doesn't start like today
     if (from) game.adopt(from, old, me, token()); else me = game.add({ name: myName(), tok: token() }).id;
+    if (!from) game.fit = myFit();
     seenEv = game.w.evn - 1; const who = c => { for (const [id, x] of conns) if (x === c) return id; }, lose = id => { conns.delete(id); game.leave(id); };
     const mine = game, over = () => game !== mine; // once we have left, late messages must not touch whatever runs next
     game.onkick = q => { if (q.tok) banned.add(q.tok); const c = conns.get(q.id); if (c !== undefined) p?.send(c, { t: 'no', why: 'removed' }); conns.delete(q.id); };
@@ -152,10 +169,10 @@
   const busy = on => { for (const b of $('enter').querySelectorAll('button')) b.disabled = on; };
   const setHash = h => { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* not allowed here */ } };
 
-  async function open(kind, want) {
+  async function open(kind, want, day) {
     sound.unlock(); keep.set('name', $('name').value.trim()); $('note').textContent = ''; document.activeElement?.blur();
     solo = kind === 'solo'; info = null; me = null; guest = null;
-    if (solo) { game = null; runHost(null); game.start(); return; }
+    if (solo) { game = null; runHost(null); game.start(day); return; }
     code = want || newCode(); busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();
@@ -167,7 +184,7 @@
   function quit(why = '') {
     if (conns) for (const [, c] of conns) port?.send(c, { t: 'bye' }); else port?.send({ t: 'bye' });
     const p = port; port = null; code = null; stopHost(); guest = null; setTimeout(() => p?.close(), 200);
-    info = null; me = null; solo = false; letGo(); keep.set('last', null, 'sessionStorage'); setHash(''); invited(''); $('note').textContent = why; screen('home'); overlays(); startDemo();
+    info = null; me = null; solo = false; fresh = ''; fits(); letGo(); keep.set('last', null, 'sessionStorage'); setHash(''); invited(''); $('note').textContent = why; screen('home'); overlays(); startDemo();
   }
   addEventListener('pagehide', () => { if (conns) for (const [, c] of conns) port?.send(c, { t: 'bye' }); else port?.send({ t: 'bye' }); });
   addEventListener('pageshow', e => { if (e.persisted && code) location.reload(); });
@@ -195,31 +212,40 @@
 
   function onInfo(s) {
     if (!me || info && s.v < info.v) return; const old = info; info = s; hole = null; if (code) keep.set('last', { code, me, info: s }, 'sessionStorage');
-    screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game'); const boss = s.host === me, on = s.players.filter(p => p.on), job = jobAt(s, s.job), people = on.filter(p => !p.bot).length;
+    if (old?.ph === 'play' && s.ph === 'done') { fresh = ''; earn(s.stars[s.job] || 0); }
+    screen({ lobby: 'lobby', over: 'end' }[s.ph] || 'game'); fits(); const boss = s.host === me, on = s.players.filter(p => p.on), job = jobAt(s, s.job), people = on.filter(p => !p.bot).length;
     if (old?.ph === 'play' && s.ph === 'play' && old.job === s.job && on.length > 1) { const was = [0, 1, 2, 3].filter(l => old.own[l].includes(me)).join(), now = limbsOf(me); if (was !== now.join()) { letGo(); flash(`Switch! You are now the ${list(now.map(l => LIMBS[l].name))}.`, 4200); } }
-    if (s.job === 0 && s.ph === 'intro' && (old?.job !== 0 || old.ph !== 'intro')) clips.length = 0;
+    if (s.job === 0 && s.ph === 'intro' && (old?.job !== 0 || old.ph !== 'intro')) clips.length = 0, video = null;
     if (shown === 'lobby') {
       $('codeBig').textContent = code || ''; $('share').hidden = !navigator.share;
       $('crowd').replaceChildren(...on.map(p => el('li', {}, ...dots(limbsOf(p.id)), el('span', {}, p.id === me ? `${p.name} (you) ` : p.name + ' ', el('small', {}, limbsOf(p.id).length > 3 ? 'everything' : list(limbsOf(p.id).map(l => LIMBS[l].name)))), boss && p.id !== me ? el('button', { type: 'button', 'aria-label': `Remove ${p.name}`, onclick: () => toHost({ t: 'kick', id: p.id }) }, 'Remove') : null)));
-      $('addBot').hidden = !boss || on.length >= FI.config.maxPlayers; $('start').hidden = !boss; $('startNote').textContent = s.soon ? 'The host left. The job starts again in a moment.' : boss ? 'Drag your limb around while you wait.' : 'Drag your limb around while you wait. The host starts the day.'; if (s.trick && people > 2) $('startNote').textContent = 'One of you will be a secret traitor who makes him fall on purpose. At the end you vote.';
+      $('addBot').hidden = !boss || on.length >= FI.config.maxPlayers; $('start').hidden = !boss; $('startDaily').hidden = !boss; $('startDaily').textContent = `Today’s job: ${FI.JOB[FI.daily(FI.today()).id].name}`; $('startNote').textContent = s.soon ? 'The host left. The job starts again in a moment.' : boss ? 'Drag your limb around while you wait.' : 'Drag your limb around while you wait. The host starts the day.'; if (s.trick && people > 2) $('startNote').textContent = 'One of you will be a secret traitor who makes him fall on purpose. At the end you vote.';
     } else if (shown === 'game') {
       $('jobName').textContent = job?.name || '';
       if (s.ph === 'done') {
         const n = s.stars[s.job] || 0, counts = [0, 1, 2, 3].map(l => s.blame.filter(b => b[0] === l).length), worst = counts.indexOf(Math.max(...counts)), alone = on.length < 2;
         $('resTitle').textContent = n === 3 ? 'Flawless, somehow' : n === 2 ? 'Not bad, idiots' : n ? 'Technically done' : 'What was that?'; $('stars').replaceChildren(starRow(n));
-        $('resText').textContent = !s.blame.length ? n ? 'Nobody to blame this time.' : 'Time ran out. At least nobody fell.' : `Mostly the fault of ${alone ? 'the ' + LIMBS[worst].name : list(ownersOf(worst).map(x => x === 'You' ? 'you' : x))} (${plural(counts[worst], 'disaster')}).`; $('next').hidden = !boss; $('next').textContent = s.job < s.plan.length - 1 ? 'Next job' : 'See the verdict';
+        $('resText').textContent = !s.blame.length ? n ? 'Nobody to blame this time.' : 'Time ran out. At least nobody fell.' : `Mostly the fault of ${alone ? 'the ' + LIMBS[worst].name : list(ownersOf(worst).map(x => x === 'You' ? 'you' : x))} (${plural(counts[worst], 'disaster')}).`; if (fresh) $('resText').textContent += ` New for him: ${fresh}!`; $('next').hidden = !boss; $('next').textContent = s.job < s.plan.length - 1 ? 'Next job' : 'See the verdict';
       }
     } else if (old?.ph !== 'over' || old.v !== s.v) {
       const sum = s.stars.reduce((a, b) => a + (b || 0), 0), most = (k, low) => Math[low ? 'min' : 'max'](...on.map(p => p[k])), used = new Set();
-      $('verdict').textContent = sum > 12 ? 'One whole human being' : sum > 8 ? 'Almost a person' : sum > 4 ? 'Idiots with potential' : 'Four complete idiots'; $('sum').textContent = `${sum} of 15 stars`; if (old?.ph !== 'over') sound.play(sum > 8 ? 'win' : 'lose'); court(s, old, on);
+      $('verdict').textContent = sum > 12 ? 'One whole human being' : sum > 8 ? 'Almost a person' : sum > 4 ? 'Idiots with potential' : 'Four complete idiots'; $('sum').textContent = `${sum} of 15 stars`; if (old?.ph !== 'over') sound.play(sum > (s.daily ? 0 : 8) ? 'win' : 'lose'); court(s, old, on);
+      const c = s.daily && s.score; if (c) { // one job: compare with the best go so far today
+        const was = keep.get('today'), better = !was || was.day !== c.day || c.stars > was.stars || c.stars === was.stars && (c.points > was.points || c.points === was.points && c.secs < was.secs); if (better) keep.set('today', c);
+        $('verdict').textContent = c.stars === 3 ? 'Today: flawless' : c.stars ? 'Today: done' : 'Today: not yet';
+        $('sum').textContent = `${'★'.repeat(c.stars)}${'☆'.repeat(3 - c.stars)} ${c.got}, ${plural(c.falls, 'fall')}.` + (better ? '' : ` Your best today: ${was.stars} stars, ${was.got}.`);
+      }
+      if (fresh) $('sum').textContent += ` New for him: ${fresh}!`;
+      $('score').hidden = !c; $('score').textContent = 'Share your score'; $('again').textContent = s.daily ? 'Try again' : 'Another day';
       $('day').replaceChildren(...s.plan.map((j, i) => el('li', {}, FI.JOB[j].name, starRow(s.stars[i] || 0))));
       const award = p => { const t = [[p.falls > 0 && p.falls === most('falls'), 'Biggest idiot'], [p.spills > 0 && p.spills === most('spills'), 'Owes the chai stall money'], [p.falls === 0, 'Suspiciously innocent'], [p.moves === most('moves'), 'Did all the work'], [p.moves === most('moves', true), 'Was mostly watching']].find(([ok, t]) => ok && !used.has(t))?.[1] || 'Also present'; used.add(t); return t; };
       $('table').hidden = on.length < 2; $('table').replaceChildren(...[...on].sort((a, b) => b.falls - a.falls || b.spills - a.spills).map(p => el('li', {}, el('b', {}, p.id === me ? `${p.name} (you)` : p.name), el('span', {}, award(p)), el('small', {}, (p.falls ? `Dropped everyone ${p.falls === 1 ? 'once' : p.falls === 2 ? 'twice' : p.falls + ' times'}` : 'Never dropped anyone') + (p.spills ? `, spilled ${plural(p.spills, 'chai')}` : '')))));
       $('again').hidden = !boss; $('toLobby').hidden = !boss || solo; $('endNote').textContent = boss ? '' : 'The host starts another day.';
     }
+    for (const b of document.querySelectorAll('.fit')) b.onclick = dress;
     for (const b of document.querySelectorAll('.trick')) { b.hidden = !boss || solo; b.disabled = people < 3; b.textContent = people < 3 ? 'Secret traitor: needs 3 friends' : `Secret traitor: ${s.trick ? 'on' : 'off'}`; b.setAttribute('aria-pressed', !!s.trick); b.onclick = () => { sound.play('tap'); toHost({ t: 'trick', on: !s.trick }); }; }
     if (old && old.host !== me && boss && on.length > 1) flash('You are the host now.');
-    overlays();
+    overlays(); offerVideo();
   }
   // The traitor: first everybody votes, then the truth.
   function court(s, old, on) {
@@ -323,6 +349,40 @@
     const k = Math.min(Math.floor(film.at), c.frames.length - 2); if (!film.w || k !== old) { film.w = FI.unpack(c.frames[k + 1]); film.b = FI.unpack(c.frames[k]).b; if (!k) film.ev = film.w.evn - 1; }
     view.draw(film.w, film.b, Math.min(1, film.at - k), null, { hole: findHole(), close: true, mine: [], pulling: [0, 1, 2, 3].filter(l => film.w.lim[l].on), hover: -1, coach: null, names: null }, dt); events(film.w, film.w.ev, true);
   }
+  // ---------------- the worst fall, as a video to send to somebody ----------------
+  // It is drawn again on a canvas of its own and recorded here, in this browser. Nothing is uploaded.
+  let video = null, filming = false; const FILM = [720, 900];
+  const filmType = () => window.MediaRecorder && ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const worst = () => [...clips].sort((a, b) => (FUN[b.why] || 2) - (FUN[a.why] || 2))[0];
+  function offerVideo() { const b = $('video'); b.hidden = shown !== 'end' || !clips.length || !filmType() || !document.createElement('canvas').captureStream; if (!filming) b.textContent = !video ? 'Video of the worst fall' : canSend(video) ? 'Send the video' : 'Save the video'; }
+  const canSend = f => !!navigator.canShare?.({ files: [f] });
+  function send() {
+    if (canSend(video)) return navigator.share({ files: [video], text: `Look what we did to him. ${location.href.split('#')[0]}` }).catch(() => {});
+    const a = el('a', { href: URL.createObjectURL(video), download: video.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+  async function makeVideo() {
+    if (filming) return; if (video) return send(); const c = worst(), type = filmType(); if (!c || !type) return; filming = true; $('video').textContent = 'Making the video…';
+    const cv2 = el('canvas', { 'aria-hidden': 'true', style: 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.02;pointer-events:none' }); document.body.append(cv2);
+    try {
+      const v = new FI.View(cv2, FILM), g = cv2.getContext('2d'), [W, H] = FILM, site = document.querySelector('meta[property="og:site_name"]')?.content || '';
+      v.fit = view.fit; let w = null, before = null, last = -1, seen = 0;
+      const paint = at => {
+        const k = Math.min(Math.floor(at), c.frames.length - 2); if (k !== last) { last = k; w = FI.unpack(c.frames[k + 1]); before = FI.unpack(c.frames[k]).b; if (!k) seen = w.evn - 1; }
+        v.draw(w, before, Math.min(1, at - k), null, { hole: { x: 0, y: 120, w: W, h: H - 260 }, mine: [], pulling: [0, 1, 2, 3].filter(l => w.lim[l].on), hover: -1 }, 1 / 30);
+        const main = view, mark = film.ev; view = v; film.ev = seen; events(w, w.ev, true); seen = film.ev; view = main; film.ev = mark; // the bangs and words of the fall
+        g.setTransform(1, 0, 0, 1, 0, 0); g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#1b1842'; g.fillStyle = '#fffaf0';
+        const line = (t, y, size, font) => { g.font = `${size}px ${font}`; while (g.measureText(t).width > W - 40 && size > 18) g.font = `${--size}px ${font}`; g.lineWidth = size / 4; g.strokeText(t, W / 2, y); g.fillText(t, W / 2, y); };
+        line(c.text, 84, 50, 'Modak, sans-serif'); line('Four Idiots, One Body', H - 66, 40, 'Modak, sans-serif'); line(`${site ? site + ' · ' : ''}${location.host}`, H - 26, 26, '700 Mukta, sans-serif'.replace('700 ', ''));
+      };
+      paint(0); const stream = cv2.captureStream(30), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2500000 }), parts = []; rec.ondataavailable = e => e.data.size && parts.push(e.data);
+      const done = new Promise((ok, no) => { rec.onstop = ok; rec.onerror = no; }); rec.start(); const t0 = performance.now();
+      await new Promise((ok, no) => { const next = () => { const at = (performance.now() - t0) / 1000 * 22; try { paint(Math.min(at, c.frames.length - 1.001)); } catch (e) { return no(e); } if (at > c.frames.length + 14) ok(); else setTimeout(next, 33); }; next(); });
+      rec.stop(); await done; stream.getTracks().forEach(t => t.stop()); const kind = type.split(';')[0]; video = new File(parts, `four-idiots.${kind.split('/')[1]}`, { type: kind });
+    } catch { flash('This browser could not make the video.'); }
+    cv2.remove(); filming = false; offerVideo();
+  }
+  $('video').onclick = makeVideo;
+
   // A finger shows how to pull your limb: in the lobby, in the first job until you have done it a few times, and
   // later whenever you have done nothing for a while. In a job it shows what a computer player would do now.
   const minds = [{}, {}, {}, {}]; let tip = null; // [when, limb, dx, dy], shown long enough to follow with the eyes
@@ -350,7 +410,7 @@ hinted = w.t0; const mine = myLimbs(), legs = mine.filter(FI.isLeg).length, walk
   function frame() {
     requestAnimationFrame(frame); const now = performance.now(), dt = Math.min(.05, (now - lastT) / 1000); lastT = now; readKeys(dt); let w, a = 1, before, evs;
     if (game) { runWorld(); if (!game) return; w = game.w; a = Math.min(1, carry); before = prev; evs = w.ev; } else if (guest) { guest.pulls = pulls; guest.shared = info?.own.map(o => o.length > 1); tellHost(now); guest.advance(now); guest.ease(dt); w = guest.w; a = guest.a; before = guest.prev; evs = guest.ev; }
-    if (!w) return; if (me) record(w, now); const showing = shown === 'end' && clips.length > 0; $('film').hidden = !showing; if (showing) { seenEv = Math.max(seenEv, evs.at(-1)?.[0] || 0); return replay(dt); } film.i = -1; film.at = 1e9;
+    if (!w) return; view.fit = me && info ? info.fit : myFit(); if (me) record(w, now); const showing = shown === 'end' && clips.length > 0; $('film').hidden = !showing; if (showing) { seenEv = Math.max(seenEv, evs.at(-1)?.[0] || 0); return replay(dt); } film.i = -1; film.at = 1e9;
     const mine = myLimbs(), pulling = mine.filter(l => pulls[l]?.[0]); if (!pulling.length && now - chosen < 1200 && mine.length > 1) pulling.push(sel);
     view.draw(w, before, a, guest?.err, { hole: findHole(), close: shown !== 'game', mine, pulling, hover: pulling.length ? -1 : hover, coach: coach(w, mine, now), names: me && info?.players.length > 1 ? info.own.map(o => o.map(nameOf).join(' + ')) : null }, dt); if (seenEv >= 0) events(w, evs); if (w.job === 'chai' && !w.limp) cups = w.s.cups.filter(c => c.on).length; if (me) narrate(w);
   }
@@ -364,12 +424,17 @@ hinted = w.t0; const mine = myLimbs(), legs = mine.filter(FI.isLeg).length, walk
   const joinLink = async c => { await open('join', c); if (!code && $('note').textContent === WHY.noroom) await open('host', c); };
   let asked = ''; function invited(c) { asked = c.length === 5 ? c : ''; $('join').hidden = !asked; $('join').textContent = `Join room ${asked}`; roomChoice.invited(asked); $('open').hidden = !!asked; hole = null; }
   $('enter').onsubmit = e => { e.preventDefault(); if (asked) joinLink(asked); else open('host'); };
-  $('solo').onclick = e => { e.preventDefault(); open('solo'); }; $('open').onclick = () => open('host'); $('join').onclick = () => joinLink(asked);
+  $('solo').onclick = e => { e.preventDefault(); open('solo'); }; $('daily').onclick = () => open('solo', null, FI.today()); $('dailyName').textContent = FI.JOB[FI.daily(FI.today()).id].name; fits(); for (const b of document.querySelectorAll('.fit')) b.onclick = dress; $('open').onclick = () => open('host'); $('join').onclick = () => joinLink(asked);
   $('go').onclick = () => { const c = tidy($('code').value); if (c.length === 5) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
   $('name').onkeydown = e => { if (e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); $('enter').onsubmit(e); } };
   addEventListener('hashchange', () => { const c = tidy(location.hash.slice(1)); if (c.length === 5 && c !== code) { if (me) quit(); invited(c); } });
 
-  $('leave').onclick = () => quit(); $('start').onclick = $('again').onclick = () => { sound.unlock(); document.activeElement?.blur(); toHost({ t: 'start' }); }; $('toLobby').onclick = () => toHost({ t: 'lobby' }); $('addBot').onclick = () => toHost({ t: 'bot' }); $('next').onclick = () => { document.activeElement?.blur(); toHost({ t: 'next' }); };
+  $('leave').onclick = () => quit(); $('start').onclick = () => { sound.unlock(); document.activeElement?.blur(); toHost({ t: 'start' }); }; $('startDaily').onclick = () => { sound.unlock(); document.activeElement?.blur(); toHost({ t: 'start', daily: 1 }); };
+  $('again').onclick = () => { sound.unlock(); document.activeElement?.blur(); toHost({ t: 'start', daily: info?.daily ? 1 : 0 }); };
+  $('score').onclick = () => {
+    const c = info?.score; if (!c) return; const d = FI.daily(c.day), url = location.href.split('#')[0], text = `Four Idiots, today’s job: ${FI.JOB[d.id].name} (${FI.TWISTS[d.tw].toLowerCase()}). ${'★'.repeat(c.stars)}${'☆'.repeat(3 - c.stars)} ${c.got}, ${plural(c.falls, 'fall')}. Can you beat that?`;
+    if (navigator.share) return navigator.share({ text, url }).catch(() => {}); navigator.clipboard?.writeText(`${text} ${url}`).then(() => { $('score').textContent = 'Copied. Paste it anywhere.'; }).catch(() => {});
+  }; $('toLobby').onclick = () => toHost({ t: 'lobby' }); $('addBot').onclick = () => toHost({ t: 'bot' }); $('next').onclick = () => { document.activeElement?.blur(); toHost({ t: 'next' }); };
   $('shouts').append(...FI.SHOUTS.map((t, k) => el('button', { type: 'button', className: 'chip', onclick: () => { sound.unlock(); toHost({ t: 'say', k }); document.activeElement?.blur(); } }, t)));
   const muted = () => { const m = $('mute'); m.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z"/>${sound.off ? '<path d="M16 9.500l5 5m0-5l-5 5"/>' : '<path d="M15.500 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>'}</svg>`; m.setAttribute('aria-label', 'Sound'); m.setAttribute('aria-pressed', !sound.off); m.title = sound.off ? 'Sound off' : 'Sound on'; }; $('mute').onclick = () => { sound.unlock(); sound.toggle(); muted(); }; muted();
   const link = () => location.href.split('#')[0] + '#' + code;

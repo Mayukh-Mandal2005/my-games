@@ -36,7 +36,10 @@ var FI = globalThis.FI || (globalThis.FI = {});
       g.fillStyle = PAPER; g.fill(VEST); g.save(); g.clip(VEST);
       g.fillStyle = SKIN; g.beginPath(); g.ellipse(0, -96, 17, 24, 0, 0, TAU); g.fill(); g.fillStyle = '#5b4bb0'; g.fillRect(-50, -4, 100, 40); g.fillStyle = INK; g.fillRect(-50, -8, 100, 5); g.restore(); g.strokeStyle = INK; g.lineWidth = 5; g.stroke(VEST);
       g.lineWidth = 2.5; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) this.line(s * 25 - 4, -76 + k * 9, s * 25 + 4, -73 + k * 9, INK, 2.5);
-      this.oval(3, -28, 2.4, 3, '#cfc6b4'); const lump = w.s.up?.[1]; if (lump) this.oval(6, -34, 9 + lump * 5, 8 + lump * 5, '#f0564a', INK, 4); g.restore();
+      this.oval(3, -28, 2.4, 3, '#cfc6b4'); const fit = this.fit;
+      if (fit === 'sherwani') { g.fillStyle = '#8f1f45'; g.fill(VEST); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(VEST); this.line(0, -88, 0, 8, '#ffd45e', 5); for (let y = -72; y < 0; y += 17) this.oval(8, y, 3.4, 3.4, '#ffd45e', INK, 2); this.box(-18, -94, 36, 12, '#ffd45e', INK, 6, 4); }
+      if (fit === 'garland') for (let k = 0; k <= 12; k++) { const a = k / 12 * PI; this.oval(-cos(a) * 27, -82 + sin(a) * 56, 8, 8, k % 2 ? '#ffb81c' : '#f3701c', INK, 2.5); }
+      const lump = w.s.up?.[1]; if (lump) this.oval(6, -34, 9 + lump * 5, 8 + lump * 5, '#f0564a', INK, 4); g.restore();
       if (w.job === 'chai' && !w.limp) this.tray(w, b);
       for (const i of [0, 1]) if (w.job !== 'chai') this.arm(L[i], i, C(i), halo(i), w);
       this.head(w, b);
@@ -67,8 +70,18 @@ var FI = globalThis.FI || (globalThis.FI = {});
       g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-8, 8, -20, 12, -24, 20 - (worry ? 5 : 0)); g.bezierCurveTo(-16, 21, -6, 21, 0, 17); g.bezierCurveTo(6, 21, 16, 21, 24, 20 - (worry ? 5 : 0)); g.bezierCurveTo(20, 12, 8, 8, 0, 12); g.closePath(); g.fillStyle = INK; g.fill();
       if (w.s.chew > 0 && w.job === 'puri') { const k = 9 + sin(t * 26) * 3; for (const s of [-1, 1]) this.oval(s * 24, 20, k, k, SKIN, INK, 4); }
       if (this.print && t - this.print < 3) { g.globalAlpha = min(1, 3 - (t - this.print)); g.fillStyle = '#d43a2f'; for (let k = 0; k < 4; k++) { g.save(); g.translate(18, 8); g.rotate(-.7 + k * .36); g.beginPath(); g.roundRect(-3, -21, 5.5, 18, 3); g.fill(); g.restore(); } this.oval(18, 9, 8, 7, '#d43a2f'); g.globalAlpha = 1; } // five fingers on his cheek
+      this.wear(w);
       if (w.job === 'pot' && w.s.hits > 4) { for (const [x, y, a, h] of [[-24, -30, 13, 11], [-9, -40, 16, 12], [10, -41, 17, 13], [26, -31, 13, 11], [-30, -10, 6, 17], [-13, -20, 7, 15], [12, -17, 7, 19], [31, -8, 6, 15]]) this.oval(x, y, a, h, '#fff', INK, 4); this.box(-31, -40, 62, 16, '#fff', null, 8); } // what was in the pot
       g.restore();
+    }
+
+    // On his head, drawn over the hair. The head is 62 wide, its top at -36, the eyes at 13 either side.
+    wear(w) {
+      const g = this.g, fit = this.fit;
+      if (fit === 'shades') { for (const s of [-1, 1]) { this.box(s * 13 - 12, -14, 24, 17, INK, '#fff', 6, 2); this.line(s * 13 - 6, -10, s * 13 - 1, -10, '#fff', 3); this.line(s * 24, -9, s * 31, -12, INK, 4); } this.line(-2, -10, 2, -10, INK, 4); }
+      if (fit === 'cap') { g.beginPath(); g.ellipse(0, -30, 32, 22, 0, PI, TAU); g.closePath(); g.fillStyle = '#17a2b8'; g.fill(); g.strokeStyle = INK; g.lineWidth = 4.5; g.stroke(); this.box(2, -34, 46, 10, '#17a2b8', INK, 5, 4); this.oval(0, -52, 5, 4, PAPER, INK, 3); }
+      if (fit === 'pagdi') { for (const [y, r] of [[-33, 36], [-45, 31], [-56, 22]]) this.oval(0, y, r, 11, '#e0559a', INK, 4.5); this.line(-24, -30, 10, -50, '#ffb3d4', 5); this.oval(0, -40, 7, 8, '#ffd45e', INK, 3.5); this.path([[0, -48], [8, -76], [14, -62]]); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); }
+      if (fit === 'crown') this.shape([[-28, -34], [-32, -68], [-15, -52], [0, -76], [15, -52], [32, -68], [28, -34]], '#ffd45e', INK, 4.5), this.oval(0, -46, 5, 6, '#e8304a', INK, 2.5);
     }
 
     // ---- things ----
