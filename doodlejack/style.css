@@ -52,6 +52,7 @@ h1 { font-size: clamp(52px, 6.6vw, 88px); line-height: .9; letter-spacing: -.045
 .you label { font-weight: 700; } .you input { margin-top: 4px; }
 #face { background: var(--wash); padding: 16px 14px 8px; height: 92px; position: relative; } #face::after { content: "Edit"; position: absolute; left: 0; right: 0; bottom: 0; font: 700 12px/20px Figtree, sans-serif; background: var(--ink); color: #fff; border-radius: 0 0 8px 8px; } #face svg { height: 58px; } #face:hover { background: var(--edge); }
 svg { display: block; width: 100%; height: 100%; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pair.linked { grid-template-columns: 1fr; } #showJoin { background: var(--ink); color: #fff; } .linked #showJoin { background: none; color: var(--ink); font: 700 15px Figtree, sans-serif; text-decoration: underline; min-height: 36px; padding: 4px; }
 .or { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 #code { text-transform: uppercase; } #code::placeholder { text-transform: none; }
 #enter .or .mid { background: var(--ink); color: #fff; }
