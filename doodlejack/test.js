@@ -45,7 +45,7 @@ test('words get harder from round to round, and letters appear with time but nev
   assert.deepEqual([1, 2, 3].map(r => [...seen[r]].join()), ['1,1,2', '1,2,3', '2,2,3']);
 });
 test('computer players watch the drawing: no repeats, and a good drawing beats a scribble', () => {
-  const words = Object.keys(DJ.ART).filter(w => DJ.words.some(x => x.word === w)).filter((_, i) => i % 12 === 0), got = { true: 0, false: 0 }; let turns = 0;
+  const words = Object.keys(DJ.sketches).filter(DJ.canDraw).filter((_, i) => i % 6 === 0), got = { true: 0, false: 0 }; let turns = 0;
   for (const good of [true, false]) for (const word of words) {
     const g = make(), me = g.add({ name: 'Me' }), bots = new DJ.Bots(g), said = [], guess = g.guess;
     g.guess = function (p, text) { if (p.bot && !p.got && DJ.words.some(w => w.word === text)) said.push(text); guess.call(this, p, text); };
