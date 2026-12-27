@@ -20,7 +20,7 @@ const Duel = (() => {
     if (a.k === 'rite') { if (!own(E.RITES, a.r) || !E.canRite(S, a.r)) return false; const l = E.riteTargets(S, a.r); return !l || l.includes(a.h); }
     return false;
   }
-  // Only what the rules need. The path of a walk is worked out again on the other side.
+  // Only what the rules need. The path of a move is worked out again on the other side.
   const bare = a => { const o = {}; for (const k of ['k', 'u', 'h', 'v', 's', 't', 'r']) if (a[k] != null) o[k] = a[k]; return o; };
 
   // A state from the other device, rebuilt field by field. Anything odd in it, and it is refused (null).

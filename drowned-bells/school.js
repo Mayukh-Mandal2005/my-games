@@ -66,7 +66,7 @@ const School = (() => {
   ];
   // Hints for the practice match, one at the start of each turn, chosen by the tide.
   const HINTS = [
-    S => S.round === 1 ? 'This is a real match, but a short one: first to ' + S.target + ' points. Walk your soldiers toward the nearest bells.' : 'Low tide. This is the time to run out and claim bells.',
+    S => S.round === 1 ? 'This is a real match, but a short one: first to ' + S.target + ' points. Move your soldiers toward the nearest bells.' : 'Low tide. This is the time to run out and claim bells.',
     () => 'The sea rises after this turn. Claim a bell if you can, but watch for blue spots.',
     () => 'High tide comes next, and every bell you hold will score. Get everyone onto grass or chalk.',
     () => 'The sand is under water. Heal in your keep and buy soldiers with your salt.',

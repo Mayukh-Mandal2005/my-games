@@ -10,7 +10,7 @@ const Room = (() => {
 
   class Room {
     // state: opening, waiting (nobody has joined yet), on, away (the friend is gone), lost (we are looking for the room), dead (we gave up)
-    // want: { house, target, inviter } what this player chose. on: status(s), over(why), game(), act(a), set(S), walk(m), save()
+    // want: { house, target, inviter } what this player chose. on: status(s), over(why), game(), act(a), set(S), save()
     constructor({ net, code, want, tok, saved, on }) {
       Object.assign(this, { net, code: code || newCode(), fresh: !code, want, tok, on, port: null, host: false, friend: null, friendTok: null, state: 'opening', closed: false, hopping: false, timer: null, knocker: null });
       const d = saved && D.unpack(saved); this.duel = d ? this.seatAt(d) : null;
@@ -92,15 +92,12 @@ const Room = (() => {
 
     // ---------- Talking ----------
     say(m) { if (!this.port) return; if (this.host) { if (this.friend == null) return; this.port.send(this.friend, m); } else this.port.send(m); if (m.t !== 'ok' && m.t !== 'bye') this.expect(); }
-    // Small, frequent and replaceable: where the soldier is walking right now. (net.js keeps the names z and ~ for itself.)
-    walk(m) { if (!this.port || this.state !== 'on') return; if (this.host) this.port.cast(m); else this.port.fast(m); }
     hear(m) {
       this.quiet(); if (this.host && this.knocker) { this.port.send(this.knocker, { t: 'no', why: 'full' }); this.knocker = null; }
       if (m.t === 'bye') return this.host ? this.gone() : this.hop();
       if (m.t === 'no') return this.end(m.why);
       this.set('on');
       if (m.t === 'ping' || m.t === 'a' || m.t === 'u' || m.t === 's') this.say({ t: 'ok' });
-      if (m.t === 'w') { if (!this.duel.myTurn && Array.isArray(m.at) && m.at.length === 2 && m.at.every(Number.isFinite)) this.on.walk({ id: m.id, at: m.at }); return; }
       if (m.t === 'again') { if (this.host && m.g === this.duel.g && this.duel.S.winner != null) this.again(Number.isInteger(m.seed) && m.seed > 0 && m.seed < 2e9 ? m.seed : 0); return; }
       this.duel.hear(m);
     }

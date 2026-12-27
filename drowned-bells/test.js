@@ -72,8 +72,8 @@ function world() {
 }
 let people = 0;
 function person(net, code, { saved, tok = 't' + ++people, house = 'vey', target = 5, inviter = !code } = {}) {
-  const p = { games: 0, acts: [], states: [], walks: [], over: null, kept: null };
-  p.room = new Room({ net, code, tok, saved, want: { house, target, inviter }, on: { status: s => p.states.push(s), over: why => { p.over = why; }, game: () => p.games++, act: a => p.acts.push(a), set: () => p.acts.push('set'), walk: w => p.walks.push(w), save: () => { p.kept = copy(p.room.saved() || null); } } });
+  const p = { games: 0, acts: [], states: [], over: null, kept: null };
+  p.room = new Room({ net, code, tok, saved, want: { house, target, inviter }, on: { status: s => p.states.push(s), over: why => { p.over = why; }, game: () => p.games++, act: a => p.acts.push(a), set: () => p.acts.push('set'), save: () => { p.kept = copy(p.room.saved() || null); } } });
   p.tok = tok; p.open = p.room.open(); return p;
 }
 const until = async (fn, why) => { for (let i = 0; i < 400; i++) { if (fn()) return; await wait(5); } assert.fail('never happened: ' + why); };
@@ -83,11 +83,11 @@ const crash = p => { p.room.closed = true; clearTimeout(p.room.timer); p.room.po
 async function meet(more) { const net = world(), a = person(net); await until(() => a.room.state === 'waiting', 'the room opens'); const b = person(net, a.room.code, more); await until(() => a.room.state === 'on' && b.room.state === 'on', 'both are in'); return { net, a, b }; }
 
 (async () => {
-  { // joining, playing, walking, the end of a turn, a full room
+  { // joining, playing, the end of a turn, a full room
     const { net, a, b } = await meet({ house: 'vey', target: 12 }); agree(a, b, 'start'); assert.equal(a.games, 1); assert.equal(b.games, 1); assert.equal(a.room.duel.S.target, 5, 'the inviter sets the length');
     assert(HOUSES.includes(b.room.duel.S.P[1].house) && b.room.duel.S.P[1].house !== 'vey', 'two different houses');
-    play(a); a.room.walk({ t: 'w', id: 2, at: [1, 2] }); play(a); a.room.duel.mine({ k: 'end' }); await wait(20); agree(a, b, 'after a turn'); assert.equal(b.acts.length, 3); same(b.walks, [{ id: 2, at: [1, 2] }]); assert(b.room.duel.myTurn);
-    play(b); b.room.walk({ t: 'w', id: 5, at: ['oops', 2] }); await wait(20); agree(a, b, 'guest moves'); assert.equal(a.acts.length, 1); assert.equal(a.walks.length, 0);
+    play(a); play(a); a.room.duel.mine({ k: 'end' }); await wait(20); agree(a, b, 'after a turn'); assert.equal(b.acts.length, 3); assert(b.room.duel.myTurn);
+    play(b); await wait(20); agree(a, b, 'guest moves'); assert.equal(a.acts.length, 1);
     const c = person(net, a.room.code); await until(() => c.over, 'a third person is told'); assert.equal(c.over, 'full'); assert.equal(a.room.state, 'on'); agree(a, b, 'after the third');
     b.room.leave(); await until(() => a.room.state === 'away', 'a goodbye is noticed');
     const d = person(net, a.room.code); await until(() => a.room.state === 'on' && d.room.state === 'on', 'the empty place can be taken'); agree(a, d, 'newcomer'); assert(d.room.duel.myTurn);

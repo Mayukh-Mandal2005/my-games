@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>The Drowned Bells</title>
-<meta name="description" content="Walk your soldiers out to the old bells and get them home before the sea comes in. A strategy game for one or two. Free, no sign-up, plays in the browser.">
+<meta name="description" content="Send your soldiers out to the old bells and get them home before the sea comes in. A strategy game for one or two. Free, no sign-up, plays in the browser.">
 <meta property="og:site_name" content="Game Over Bhai">
 <meta property="og:title" content="The Drowned Bells">
-<meta property="og:description" content="Walk your soldiers out to the old bells and get them home before the sea comes in. A strategy game for one or two. Free, no sign-up, plays in the browser.">
+<meta property="og:description" content="Send your soldiers out to the old bells and get them home before the sea comes in. A strategy game for one or two. Free, no sign-up, plays in the browser.">
 <meta property="og:image" content="https://gameoverbhai.mandalbuilds.workers.dev/share/drowned-bells.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -83,13 +83,8 @@ body dialog.leaving{background:var(--sea);border-radius:10px}
 .nudge{animation:nudge .4s}@keyframes nudge{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 #hand{position:fixed;width:46px;height:54px;margin:-58px 0 0 -23px;pointer-events:none;z-index:6;animation:bob .7s ease-in-out infinite alternate}#hand.up{margin-top:6px}#hand.up svg{transform:scaleY(-1)}#hand svg{width:100%;height:100%;fill:#d13a26;stroke:#fff;stroke-width:3;stroke-linejoin:round}@keyframes bob{to{translate:0 -12px}}#hand.up{animation-name:bobup}@keyframes bobup{to{translate:0 12px}}
 .school #lords,.school #tide,.school #info,.school #bundo,.school #acts button{display:none}.school.s-lords #lords{display:flex}.school.s-tide #tide,.school.s-end #end,.school.s-muster #bmuster,.school.s-rites #brites{display:block}.school #coach{bottom:16px}
-/* on foot */
-#goal,#foot,.school #bcam{display:none}.third #goal{display:block;position:fixed;left:50%;transform:translateX(-50%);padding:8px 18px 10px;text-align:center;pointer-events:none;width:max-content;max-width:min(440px,calc(100vw - 16px))}#goal b{display:block;font:700 26px/1.1 "Grenze Gotisch",serif}#goal span{font-size:15px;line-height:1.25;color:var(--dim);display:block;margin-top:2px}
-.third #foot{display:block}.moves{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:8px;align-items:end}.moves button{min-height:56px;font-weight:700;line-height:1.15;background:rgba(10,44,49,.94)}.moves small{display:block;font-size:14px;font-weight:500}.moves #fstrike{background:#fff;color:#0a2c31}
-.still #foot{display:none!important}.third #info{width:300px;min-height:0}.third #info p+p{display:none}.third #brites,.third #bview{display:none}.third #toast{top:228px}.third #acts #end:not(.ready){background:rgba(10,44,49,.94)}.third #fauto{background:#f4f8f1;color:#0a2c31}.third #tray:not([hidden])~#goal{display:none}.third #end.ready{animation:pulse .8s ease-in-out infinite alternate}@keyframes pulse{to{box-shadow:0 0 0 6px rgba(255,255,255,.55)}}
-#stick{display:none;position:fixed;left:16px;bottom:76px;width:128px;height:128px;border-radius:50%;background:rgba(10,44,49,.5);border:2px solid rgba(255,255,255,.55);touch-action:none}#stick i{position:absolute;inset:36px;border-radius:50%;background:#fff;pointer-events:none}@media(pointer:coarse){#stick{display:block}}@media(pointer:coarse) and (min-width:621px) and (min-height:521px){#stick{width:160px;height:160px;bottom:124px}#stick i{inset:48px}.moves button{min-height:62px;font-size:18px}}
-@media(max-width:1100px){.moves{left:auto;right:10px;transform:none;bottom:76px}}
-details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;text-decoration:underline}
+/* Where the buying panel would reach the text in the corner, the text makes way. */
+@media(max-width:980px){#tray:not([hidden])~#bar #info{display:none}}
 /* sheets */
 .sheet{position:fixed;inset:0;background:rgba(6,28,32,.72);display:grid;place-items:center;padding:16px;overflow:auto}
 .sheet>div{background:var(--sea);border-radius:10px;width:min(760px,100%);padding:clamp(18px,4vw,34px);max-height:100%;overflow:auto}
@@ -110,14 +105,10 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 .code{display:flex;gap:6px}.code input{font:inherit;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--sea);background:var(--ink);border:0;border-radius:6px;min-height:44px;padding:6px 12px;flex:1;width:100%}.code input::placeholder{letter-spacing:0;text-transform:none;font-weight:500;color:#4c6a69}
 @media(max-width:900px){#top{grid-template-columns:minmax(0,1fr) auto}#tide{grid-row:2;grid-column:1/3;width:auto;justify-self:stretch}#slots{height:40px}#lords{flex-direction:row;flex-wrap:wrap}#toast{top:200px}}
 @media(max-width:900px) and (min-width:621px){#tide{width:372px;justify-self:center}}
-@media(max-width:620px){#top{padding:8px;gap:6px;grid-template-columns:minmax(0,1fr)}#top>*{grid-column:1;grid-row:auto}#lords{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);justify-self:stretch}.lord{padding:4px 8px 4px 0;column-gap:8px;grid-template-columns:8px minmax(0,1fr) auto}.lord i{margin:-4px 0}.w{display:none}#menu{pointer-events:none}#menu button{pointer-events:auto}#tray:not([hidden])~#bar #info,#game:not(.school) #coach:has(~#tray:not([hidden])){display:none}
+@media(max-width:620px){#top{padding:8px;gap:6px;grid-template-columns:minmax(0,1fr)}#top>*{grid-column:1;grid-row:auto}#lords{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);justify-self:stretch}.lord{padding:4px 8px 4px 0;column-gap:8px;grid-template-columns:8px minmax(0,1fr) auto}.lord i{margin:-4px 0}.w{display:none}#menu{pointer-events:none}#menu button{pointer-events:auto}#game:not(.school) #coach:has(~#tray:not([hidden])){display:none}
 #bar{flex-direction:column;align-items:stretch;gap:6px;padding:8px}#info{width:auto;min-height:74px;grid-template-columns:56px minmax(0,1fr);padding:8px 10px}#info img{width:56px;height:56px}#info h3{font-size:22px}#acts{margin:0}#acts button{flex:1;padding:6px 8px}#acts #end{flex:1.5;padding:6px 8px}
 #tray{left:8px;right:8px;bottom:68px;width:auto;padding:12px}.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.cards img{width:56px;height:56px}.rites{grid-template-columns:minmax(0,1fr)}
-#goal b{font-size:23px}.third #goal{top:auto;bottom:212px}.third #slots,.third #info{display:none}.third #tide{padding-bottom:8px}.third #toast{top:168px}.third .moves{flex-direction:column;align-items:stretch;width:min(176px,calc(100vw - 164px));gap:6px;bottom:68px}.moves button{min-height:44px!important}.moves small{display:none}.moves #fstrike small{display:block}.third #goal{bottom:auto;top:182px}.third #toast{top:262px}
 #coach,.school #coach{left:8px;right:8px;width:auto;bottom:148px;padding:8px 12px 10px 4px;grid-template-columns:68px minmax(0,1fr)}.school #coach{bottom:70px}#coach>img{width:68px;height:68px}#coach p{font-size:17px;margin-bottom:6px}.school.s-lords #lords{display:grid}
-/* on foot, the island gets the room: the tide in one line, the small buttons down the side */
-.third #tide{display:flex;align-items:baseline;gap:10px;padding:5px 10px}.third #tide h2{font-size:20px;white-space:nowrap}.third #tide p{flex:1}.third #tide #slots{display:none}.third #menu{position:absolute;right:8px;top:calc(100% - 2px);flex-direction:column;flex-wrap:nowrap}.third #menu button{width:42px;min-height:42px;background:rgba(10,44,49,.78)}.third #bundo:disabled{display:none}
-.third #goal{left:8px;transform:none;max-width:calc(100vw - 72px);text-align:left;padding:6px 12px 8px}
 .school #tray{bottom:auto;top:130px}.school #tray #tnote{display:none}#toast{top:214px;font-size:21px}
 #title{align-items:stretch;padding:20px 16px 16px}#title form{display:flex;flex-direction:column}#title .pane{margin-top:auto}#title .lead{margin:10px 0 24px;font-size:17px}#title h1{font-size:64px;margin-bottom:0}.sheet table{font-size:14px}.sheet .long{display:none}}
 /* A tablet held upright: the name in the sky, the buttons on the sea, the island between them. */
@@ -131,9 +122,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 #top{padding:6px;gap:6px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.lord{padding:2px 8px 2px 0;column-gap:6px}.lord i{margin:-2px 0}.lord .s{display:none}.lord .n{font-size:19px}
 #lords{flex-direction:column;flex-wrap:nowrap}#tide{grid-row:1;grid-column:2;justify-self:center;width:min(280px,38vw);padding:4px 8px}#menu{grid-row:1;grid-column:3}#tide h2{font-size:19px}#tide p span{font-size:12px}#slots{height:30px}
 #menu{width:144px}
-.third #slots,.third #info{display:none}.third #goal{left:6px;transform:none;top:70px!important;max-width:min(250px,34vw);padding:4px 10px 6px;text-align:left}.third #tide{display:flex;align-items:baseline;gap:8px;width:min(330px,44vw)}.third #tide p{flex:1}.third #tide h2{white-space:nowrap}.third #menu{width:auto}.third #menu button{width:40px;min-height:40px}.third #bhelp,.third #bundo:disabled{display:none}#goal b{font-size:19px}#goal span{font-size:13px}.third #toast{top:136px}#toast{top:96px;font-size:19px}
-#stick{width:104px;height:104px;bottom:10px;left:12px}#stick i{inset:30px}
-.moves,.third .moves{left:auto;right:8px;transform:none;bottom:62px;gap:6px}.moves button{min-height:44px!important}.moves small{display:none}
+#toast{top:96px;font-size:19px}
 #bar{padding:8px}#info{width:270px;min-height:0;grid-template-columns:52px minmax(0,1fr);padding:6px 10px}#info img{width:52px;height:52px}#info h3{font-size:20px}
 #coach,.school #coach{left:8px;bottom:8px;width:min(360px,48vw);max-height:calc(100% - 16px);overflow:auto;grid-template-columns:56px minmax(0,1fr);padding:8px 10px 8px 4px}#coach>img{width:56px;height:56px}#coach h3{font-size:21px}#coach p{font-size:15px;margin-bottom:6px}
 #tray{max-height:calc(100% - 76px);overflow:auto;padding:8px 12px}#tray header{margin-bottom:4px}#tray h2{font-size:22px}#tray .seg{margin-bottom:6px}.cards img{width:46px;height:46px}#tnote{margin-top:4px;font-size:13px}
@@ -149,7 +138,6 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
     <section id="tide" class="pane" aria-label="Tide clock"><h2 id="tname"></h2><p><span id="tnext"></span><span id="round"></span></p><div id="slots"></div></section>
     <div id="menu">
       <button id="bundo" aria-label="Undo" title="Undo (Z)"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 8"/></svg></button>
-      <button id="bcam" aria-label="Change view" title="Change view (V)"><svg viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
       <button id="bview" aria-label="Centre the map" title="Centre the map (C)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button id="bsound" aria-label="Sound" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M17 9a4 4 0 0 1 0 6M19.500 6.500a8 8 0 0 1 0 11"/></svg></button>
       <button id="bhelp" aria-label="How to play" title="How to play (H)"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18v.1"/></svg></button>
@@ -161,8 +149,6 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
   <div id="hand" hidden><svg viewBox="0 0 46 54"><path d="M15 4h16v22h12L23 50 3 26h12z"/></svg></div>
   <aside id="coach" class="pane" hidden></aside>
   <section id="tray" class="pane" hidden></section>
-  <div id="goal" class="pane" role="status"></div>
-  <div id="foot"><div id="stick" aria-hidden="true"><i></i></div><div class="moves"><button id="fstrike" title="Strike (F)" hidden></button><button id="fland" hidden>Land soldier</button><button id="fdone" title="Finish with this figure (Space)" hidden>Stay put<small>Next figure</small></button><button id="fauto" title="Do the suggested move (G)" hidden>Do it for me</button></div></div>
   <div id="bar">
     <section id="info" class="pane plain" aria-live="polite"></section>
     <div id="acts"><button id="bmuster">Buy<small>soldiers</small></button><button id="brites">Rites</button><button id="end">End turn</button></div>
@@ -171,7 +157,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 
 <div id="title"><form onsubmit="return false">
   <h1>The Drowned Bells</h1>
-  <p class="lead" id="lead">Walk your soldiers out to the old bells. Get them home before the sea comes in. Every bell with your flag on it scores at high tide.</p>
+  <p class="lead" id="lead">Send your soldiers out to the old bells. Get them home before the sea comes in. Every bell with your flag on it scores at high tide.</p>
   <div class="pane" id="home-pane">
     <div class="pair with-friends"><button class="go" id="duo" type="button">Create a room</button><button class="go" id="showJoin" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
     <div id="joinBox" class="code with-friends" hidden><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="Room code"><button id="join" type="button">Join</button></div>
@@ -195,11 +181,9 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
 
 <div id="help" class="sheet" role="dialog" aria-modal="true" aria-labelledby="hh" hidden><div>
   <h2 id="hh">How to play</h2>
-  <p>Six bells and one Great Bell lie on ground the sea covers. Walk a soldier onto a bell to claim it. Each time high tide arrives, your bells toll at the start of your next turn: 1 renown each, 2 for the Great Bell. The first house to 5 renown wins a short game. A full one goes to 12, or 9 when three houses play. Standing a soldier on a rival's keep until your next turn begins knocks that house out.</p>
+  <p>Six bells and one Great Bell lie on ground the sea covers. Move a soldier onto a bell to claim it. Each time high tide arrives, your bells toll at the start of your next turn: 1 renown each, 2 for the Great Bell. The first house to 5 renown wins a short game. A full one goes to 12, or 9 when three houses play. Standing a soldier on a rival's keep until your next turn begins knocks that house out.</p>
   <h3>With a friend</h3>
   <p>"Create a room" gives you a link to send. You take turns, each on your own phone, tablet or computer, and watch each other move. If one of you refreshes or loses the internet, open the link again and carry on.</p>
-  <h3>Walking and views</h3>
-  <p>You walk each soldier yourself, one after another. Move with W A S D, the arrow keys or the thumb stick, or tap where to go. Drag to look around. Lit ground is as far as they can go this turn, and the beam of light marks a good move. The eye button switches between third person, first person and a map view, where you can also use rites.</p>
   <h3>The tide</h3>
   <p>The clock at the top shows six rounds: low, low, rising, high, high, falling. Point at or tap any part of it to see the map at that moment. Sand floods as soon as the tide rises. Marsh floods only at high tide. Grass and chalk stay dry.</p>
   <p>Soldiers caught in water lose 5 health a round and can only wade one hex. Boats left on dry ground cannot move and take 2 extra damage.</p>
@@ -210,7 +194,7 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:700;min-height:44p
   <p>Your keep pays 4 salt a turn and each village 2. Spend it on soldiers, one per settlement each turn and eight in all, or on one rite a turn. Rites hold or hasten the tide, or raise and lower the ground for good. Every rite makes your next one cost 1 more.</p>
   <h3>Figures</h3><table><thead><tr><th>Name</th><th>Salt</th><th>Health</th><th>Move</th><th>Strike</th><th class="long">What it does</th></tr></thead><tbody id="utable"></tbody></table>
   <h3>Controls</h3>
-  <p>On foot: F strikes, G does the suggested move, Space finishes with a soldier, V changes the view. On the map: drag to move, scroll or pinch to zoom, right-drag or twist with two fingers to turn it. Keys: Tab next figure, E end turn, Z undo, C centre, H help, M sound, Esc cancel.</p>
+  <p>Drag to move, scroll or pinch to zoom, right-drag or twist with two fingers to turn it. Keys: Tab next figure, E end turn, Z undo, C centre, H help, M sound, Esc cancel.</p>
   <div class="row"><button class="go" id="hclose">Back to the game</button></div>
 </div></div>
 <div id="finish" class="sheet" role="dialog" aria-modal="true" hidden><div></div></div>

@@ -6,7 +6,7 @@
   const DRY = ['Never dry.', 'Dry only at low tide.', 'Floods only at high tide.', 'Always dry.', 'Always dry. Takes 1 off damage; climbing it costs 2 moves.'];
   const LEVELS = { calm: ['Calm', 'A careless rival'], choppy: ['Choppy', 'A steady rival'], storm: ['Storm', 'A rival that plans for your reply'] };
   let S = null, sel = null, busy = false, undo = [], tray = null, rite = null, musterAt = null, armed = null, endArmed = false, peek = null, school = null, gameNo = 0, hoverHex = null, R = null, room = null, inbox = [], pumping = false;
-  let opt = Object.assign({ house: 'vey', foe: '1', level: 'calm', len: 'short', view: 'third' }, store.get('opt'));
+  let opt = Object.assign({ house: 'vey', foe: '1', level: 'calm', len: 'short' }, store.get('opt'));
   const lordName = p => E.HOUSES[S.P[p].house].name, human = p => room ? p === room.duel.seat : !S.P[p].ai, mine = () => human(S.cur) && !busy && S.winner == null;
   const hotseat = () => !room && S.P.filter(p => !p.ai).length > 1;
   // With a friend on another device it is "you" and "your friend". The names of the houses would only confuse.
@@ -27,9 +27,9 @@
   // ---------- Starting and saving ----------
   function begin(state, ui) {
     if (!ui) school = null; $('game').className = ui ? ['school', ...ui.map(k => 's-' + k)].join(' ') : '';
-    gameNo++; S = state; undo = []; busy = false; inbox = []; pumping = false; sel = null; tray = null; rite = null; endArmed = false; peek = null; hero = null; done = new Set(); asking = false; shopped = 0; View.ride(null);
+    gameNo++; S = state; undo = []; busy = false; inbox = []; pumping = false; sel = null; tray = null; rite = null; endArmed = false; peek = null; asked = ''; buy = null;
     show('title', false); show('finish', false); show('help', false); show('game', true); View.setSpeed(1);
-    drawLords(); drawTide(); drawActs(); drawInfo(); measure(); View.load(S); View.setMode(school ? 'map' : opt.view); if (onFoot()) { const k = S.settle.find(s => s.owner === S.cur) || S.settle[0]; View.watch(k.h, 6); View.faceTo(S.bells[0].h); } View.attract(false); View.fit(true); refresh();
+    drawLords(); drawTide(); drawActs(); drawInfo(); measure(); View.load(S); View.attract(false); View.fit(true); refresh();
     if (school) return; hint(); if (room) { save(); aside(); if (S.winner != null) return finish(); toast(human(S.cur) ? 'Your turn' : 'Your friend goes first'); }
     if (!human(S.cur)) rivals(); else if (!room) toast(hotseat() ? lordName(S.cur) + ' to move' : 'Your turn');
   }
@@ -62,7 +62,7 @@
     if (n === gameNo) View.sync(S);
   }
   async function act(list) {
-    if (!mine()) return; endArmed = false; const n = gameNo; undo.push({ S: E.clone(S), at: room ? room.duel.past.length : 0 }); busy = true; if (hero) { View.letGo(); hero = null; } View.setGoal(null); View.clearMarks(); hideTip();
+    if (!mine()) return; endArmed = false; const n = gameNo; undo.push({ S: E.clone(S), at: room ? room.duel.past.length : 0 }); busy = true; View.clearMarks(); hideTip();
     for (const a of list) { await run(a); if (n !== gameNo) return; }
     busy = false; if (sel != null) { const u = E.byId(S, sel); if (!u || u.in != null || u.act || (u.mvd && !E.targets(S, u).length)) sel = null; }
     refresh(); save(); if (S.winner != null) finish(); else pump();
@@ -70,12 +70,12 @@
   async function endTurn() {
     if (busy && !human(S.cur)) { if (!room) View.setSpeed(6); return; } if (!mine()) return;
     if (!may('end')) return nudge(); const c = school ? 0 : caught(); if (c && !endArmed) { endArmed = true; drawActs(); return; }
-    endArmed = false; undo = []; sel = null; if (hero) dropHero(); done = new Set(); closeTray(); busy = true; View.clearMarks(); hideTip(); const n = gameNo; drawActs();
+    endArmed = false; undo = []; sel = null; closeTray(); busy = true; View.clearMarks(); hideTip(); const n = gameNo; drawActs();
     await run({ k: 'end' }); if (n !== gameNo) return; after(n);
   }
   function after(n) {
     if (S.winner != null) { busy = false; refresh(); return finish(); }
-    if (human(S.cur)) { busy = false; View.setSpeed(1); if (onFoot() && hotseat()) View.faceTo(S.bells[0].h); View.fit(false); refresh(); save(); Sound('turn'); if (hotseat()) toast(lordName(S.cur) + ' to move'); else if (room || !$('toast').classList.contains('on')) toast('Your turn'); hint(); aside(); } else rivals();
+    if (human(S.cur)) { busy = false; View.setSpeed(1); View.fit(false); refresh(); save(); Sound('turn'); if (hotseat()) toast(lordName(S.cur) + ' to move'); else if (room || !$('toast').classList.contains('on')) toast('Your turn'); hint(); aside(); } else rivals();
   }
   async function rivals() {
     if (room) return friendsTurn();
@@ -84,94 +84,16 @@
     for (const a of plan) { if (n !== gameNo || S.winner != null) break; await run(a); refresh(); await View.wait(170); }
     if (n !== gameNo) return; if (S.winner == null) await run({ k: 'end' }); if (n === gameNo) after(n);
   }
-  function back() { if (busy || school || !undo.length) return; const u = undo.pop(); S = u.S; if (room) room.duel.undo(u.at); if (hero) dropHero(); done = new Set(); sel = null; rite = null; endArmed = false; View.sync(S); View.setSea(E.stage(S), 1); refresh(); save(); }
+  function back() { if (busy || school || !undo.length) return; const u = undo.pop(); S = u.S; if (room) room.duel.undo(u.at); sel = null; rite = null; endArmed = false; View.sync(S); View.setSea(E.stage(S), 1); refresh(); save(); }
   function doomed(p) { const s = E.TIDE[E.nextPhase(S)]; return S.units.filter(u => u.in == null && (p == null || u.p === p) && E.UNITS[u.t].cls !== 'boat' && !E.safe(E.UNITS[u.t].cls, S.elev[u.h], s)); }
   const caught = () => doomed(S.cur).length;
 
-  // ---------- Playing on foot: you walk each figure yourself ----------
-  // The computer's own planner suggests a move for each figure, so there is always somewhere to go.
-  let hero = null, done = new Set(), asking = false, shopped = 0;
-  const onFoot = () => S && !school && opt.view !== 'map';
-  const WHY = ['The sand stays dry this turn and next.', 'The sea covers the sand after this turn.', 'High tide is next. Every bell with your flag scores.', 'High tide. Stay on grass or chalk.', 'High tide. Stay on grass or chalk.', 'The water is leaving. The sand is back next turn.'];
-  const mayAct = u => u.p === S.cur && !u.act && !done.has(u.id) && (E.reach(S, u).size > 0 || E.targets(S, u).length > 0);
-  function dropHero() { hero = null; View.ride(null); View.setGoal(null); }
-  function drive() {
-    const on = onFoot(); $('game').classList.toggle('third', !!on); if (!on) { if (hero) dropHero(); View.setGoal(null); return; }
-    if (!mine()) { if (hero) dropHero(); View.setGoal(null); drawFoot(); return; }
-    if (hero) { drawFoot(); return; } if (!asking) nextHero();
-  }
-  async function nextHero(want) {
-    const n = gameNo, live = S.units.filter(mayAct); hero = null;
-    if (!live.length) { View.ride(null); View.setGoal(null); const k = S.settle.find(s => s.owner === S.cur && s.type === 'keep'); if (k) View.watch(k.h, 7); if (shopped !== S.round && canShop()) { shopped = S.round; tray = 'muster'; } if (canShop()) suggest(); drawFoot(); drawTray(); drawMarks(); drawActs(); drawInfo(); return; }
-    asking = true; let plan = null; try { plan = await Promise.race([advise(), new Promise(r => setTimeout(r, 1100))]); } catch (e) {} asking = false;
-    if (n !== gameNo || !mine() || !onFoot()) return;
-    const at = (plan || []).find(a => a.u != null && live.some(u => u.id === a.u) && (want == null || a.u === want)), u = live.find(u => u.id === (want != null ? want : at ? at.u : live[0].id)) || live[0]; let tip = null;
-    if (at && at.u === u.id) { const i = plan.indexOf(at); tip = [at]; if (at.k === 'move' && plan[i + 1] && plan[i + 1].k === 'hit' && plan[i + 1].u === u.id) tip.push(plan[i + 1]); }
-    const r = E.reach(S, u), ok = new Set([u.h, ...r.keys(), ...(r.cost ? r.cost.keys() : [])]); hero = { id: u.id, r, ok, tip }; sel = u.id; tray = null;
-    View.ride(u.id, ok, onHex); const g = tipHex(); View.faceTo(g != null ? g : S.bells[0].h); drawFoot(); drawTray(); drawMarks(); drawInfo(); drawActs();
-  }
   // Which soldier the computer would buy now. It gets a "Good buy" label.
-  let buy = null;
-  async function suggest() { const n = gameNo, plan = await advise().catch(() => null); if (n !== gameNo || !mine()) return; buy = (plan || []).find(a => a.k === 'recruit') || null; if (tray === 'muster') { if (buy) musterAt = buy.s; drawTray(); } }
-  const canShop = () => S.settle.some(st => st.owner === S.cur && Object.keys(E.UNITS).some(t => E.canRecruit(S, st, t) != null));
-  const advise = () => ask(E.clone(S), 'choppy', 700);
-  function tipHex() { if (!hero || !hero.tip) return null; const a = hero.tip[0]; return a.k === 'move' ? a.h : a.k === 'hit' ? (E.byId(S, a.v) || {}).h : null; }
-  function foesFrom(h) { const u = E.byId(S, hero.id), was = u.in; if (was != null && h === u.h || h !== u.h && !hero.r.has(h)) return []; if (E.unitAt(S, h) && E.unitAt(S, h) !== u) return []; u.in = null; const l = E.targets(S, u, h, h !== u.h || u.mvd).map(v => ({ v, f: E.forecast(S, u, v, h) })); u.in = was; return l.sort((a, b) => b.f.kills - a.f.kills || (b.f.dealt - b.f.back) - (a.f.dealt - a.f.back)); }
-  function goalText() {
-    if (!hero) return [canShop() ? 'Buy soldiers, or end your turn' : 'Everyone has moved. End your turn', WHY[S.phase]]; const u = E.byId(S, hero.id), t = hero.tip, h = View.here(), next = E.TIDE[E.nextPhase(S)], cls = E.UNITS[u.t].cls;
-    if (cls !== 'boat' && h != null && !(u.in != null && h === u.h) && !E.safe(cls, S.elev[h], next) && (!t || t[0].h !== h)) return ['This spot floods next. Move to dry ground', 'Blue ground will be under water, and it costs 5 health.'];
-    if (!t) return [E.reach(S, u).size ? 'Stay here, or walk where you like' : 'Strike, or stay here', WHY[S.phase]];
-    if (t[0].k === 'hit') return ['Strike the ' + E.UNITS[E.byId(S, t[0].v).t].name, 'They are close enough already.']; const g = t[0].h, b = E.bellAt(S, g), st = E.settleAt(S, g), x = E.unitAt(S, g);
-    if (b && b.owner !== u.p && cls !== 'boat') return [b.great ? 'Walk to the Great Bell and claim it' : b.owner < 0 ? 'Walk to the bell and claim it' : 'Take that bell from ' + lordName(b.owner), WHY[S.phase]];
-    if (st && st.owner !== u.p && cls !== 'boat') return st.type === 'keep' ? ['Storm the enemy keep', 'Hold it until your next turn to knock them out.'] : ['Take the village', 'It pays you salt every turn, to buy soldiers.'];
-    if (x && x.id !== u.id) return ['Board the Cog', 'It can carry you across the water.']; if (t[1]) return ['Go and strike the ' + E.UNITS[E.byId(S, t[1].v).t].name, 'Walk to the light, then strike.'];
-    if (!E.safe(cls, S.elev[u.h], next) && cls !== 'boat') return ['Get back to dry ground', WHY[S.phase]]; return ['Walk to the light', 'A good spot for your next turn. ' + WHY[S.phase]];
-  }
-  function drawFoot() {
-    if (!onFoot()) return; $('game').classList.toggle('still', !hero || !!tray); const my = mine(), [a, b] = my ? goalText() : [S.winner != null ? 'Game over' : gone ? 'Waiting for your friend' : caller(S.cur) + ' is moving', room && S.winner == null ? WATCH[(S.round - 1) % WATCH.length] : '']; $('goal').innerHTML = `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`; if (hero && View.here() == null) return;
-    const h = hero && View.here(), g = tipHex(), l = hero ? foesFrom(h) : [], u = hero && E.byId(S, hero.id); View.setGoal(hero && g != null && g !== h ? { h: g } : null); if (hero) { View.marks('sel', [h]); View.marks('hit', l.map(x => x.v.h)); }
-    const c = hero && E.cargoOf(S, u); show('fstrike', !!l.length); if (l.length) $('fstrike').innerHTML = `Strike ${E.UNITS[l[0].v.t].name}<small>${l[0].f.kills ? 'Destroys it' : `Deals ${l[0].f.dealt}, takes ${l[0].f.back}`}</small>`;
-    show('fauto', !!hero && !!hero.tip); show('fdone', !!hero); $('fdone').firstChild.nodeValue = hero && h !== u.h ? 'Stop here' : 'Stay put'; show('fland', !!c && !c.mvd && !c.act && E.reach(S, c).size > 0); $('end').classList.toggle('ready', my && !hero && !asking); if (my && !hero && !asking) drawActs();
-  }
-  function onHex(h) {
-    if (!hero || !mine()) return; const u = E.byId(S, hero.id), cls = E.UNITS[u.t].cls; drawFoot();
-    if (h === u.h || !hero.r.has(h)) return; const b = E.bellAt(S, h), st = E.settleAt(S, h), x = E.unitAt(S, h);
-    if (x && x.t === 'cog' && cls !== 'boat' && hero.tip && hero.tip[0].h === h || cls !== 'boat' && !x && (b && b.owner !== u.p && E.safe(cls, S.elev[h], E.stage(S)) || st && st.owner !== u.p)) settle([]);
-  }
-  // Make the walk count, then strike if asked.
-  async function settle(extra) {
-    if (!hero || !mine()) return; const u = E.byId(S, hero.id), h = View.here(), list = [];
-    if (h !== u.h) { if (!hero.r.has(h)) return toast('Someone is standing here'); list.push({ k: 'move', u: u.id, h }); } list.push(...extra);
-    if (!list.length) { done.add(u.id); dropHero(); sel = null; return refresh(); }
-    const id = u.id; View.letGo(); hero = null; View.setGoal(null); if (!extra.length) done.delete(id); await act(list);
-  }
-  function route(to) { const g = E.grid(S.R), from = View.here(), prev = new Map([[from, null]]), q = [from]; while (q.length) { const i = q.shift(); if (i === to) break; for (const j of g.nb[i]) if (hero.ok.has(j) && !prev.has(j)) { const x = E.unitAt(S, j); if (x && x.t === 'cog' && j !== to && E.UNITS[E.byId(S, hero.id).t].cls !== 'boat') continue; prev.set(j, i); q.push(j); } } if (!prev.has(to)) return null; const p = [to]; while (prev.get(p[0]) != null) p.unshift(prev.get(p[0])); if (p.length > 1) p.shift(); return p; }
-  function doTip() {
-    if (!hero || !hero.tip || !mine() || View.walking()) return; const t = hero.tip; if (t[0].k === 'hit') { const p = route(E.byId(S, hero.id).h); if (p) View.walk(p, () => settle(t)); return; }
-    const p = route(t[0].h), id = hero.id; if (p) View.walk(p, () => { if (hero && hero.id === id) settle(t.slice(1)); });
-  }
-  function strikeNow(v) { const l = hero ? foesFrom(View.here()) : [], x = v == null ? l[0] : l.find(x => x.v.id === v); if (x) settle([{ k: 'hit', u: hero.id, v: x.v.id }]); }
-  function tapFoot(h) {
-    if (h == null || !mine()) return; if (rite) return tapHex(h); if (tray) { tray = null; drawTray(); drawActs(); if (hero) return; } const x = E.unitAt(S, h);
-    if (hero && x && x.p !== S.cur) { if (foesFrom(View.here()).some(f => f.v.id === x.id)) return strikeNow(x.id); const c = [...hero.r.keys()].find(j => foesFrom(j).some(f => f.v.id === x.id)); const p = c != null && route(c); if (p) View.walk(p, () => strikeNow(x.id)); else toast('Too far to strike this turn'); return; }
-    if (x && x.p === S.cur && (!hero || x.id !== hero.id) && !(hero && hero.r.has(h))) { done.delete(x.id); if (mayAct(x)) { dropHero(); nextHero(x.id); } else toast('They have finished for this turn'); return; }
-    if (hero && hero.ok.has(h)) { const p = route(h); if (p) View.walk(p, null); } else if (hero) toast('Too far for this turn');
-  }
-  const VIEWS = { third: 'Third person', first: 'First person', map: 'Map view' };
-  function setView(v, quiet) { opt.view = v; store.set('opt', opt); if (!S || school) return; if (hero) dropHero(); sel = null; View.setMode(v); measure(); refresh(); if (!quiet) toast(VIEWS[v]); }
-  $('bcam').onclick = () => setView({ third: 'first', first: 'map', map: 'third' }[opt.view]);
-  $('fstrike').onclick = () => strikeNow(); $('fauto').onclick = doTip; $('fdone').onclick = () => settle([]); $('fland').onclick = () => { const c = E.cargoOf(S, E.byId(S, hero.id)); dropHero(); done.delete(c.id); nextHero(c.id); };
-  // Keys and the thumb stick both steer
-  const held = {}, DIRS = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
-  const steer = () => { let x = 0, y = 0; for (const k in held) if (held[k]) { x += DIRS[k][0]; y += DIRS[k][1]; } View.steer(x, y); };
-  function footKey(e, k) { if (!onFoot()) return false; if (DIRS[k]) { held[k] = true; steer(); e.preventDefault(); return true; } if (k === ' ' || k === 'enter') { if (document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement.id !== 'fdone') return false; e.preventDefault(); if (hero && !e.repeat) settle([]); return true; } if (k === 'f') { strikeNow(); return true; } if (k === 'g') { doTip(); return true; } return false; }
-  addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (held[k]) { held[k] = false; steer(); } }); addEventListener('blur', () => { for (const k in held) held[k] = false; steer(); });
-  $('foot').addEventListener('click', () => { if (document.activeElement) document.activeElement.blur(); });
-  { const st = $('stick'), knob = st.firstElementChild; let id = null; const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const m = Math.max(1, Math.hypot(x, y)); x /= m; y /= m; knob.style.transform = `translate(${x * 36}px,${y * 36}px)`; View.steer(x, -y); };
-    st.addEventListener('pointerdown', e => { Sound.wake(); id = e.pointerId; st.setPointerCapture(id); mv(e); e.preventDefault(); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); }); const end = e => { if (e.pointerId === id) { id = null; knob.style.transform = ''; View.steer(0, 0); } }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end); }
+  let buy = null, asked = '', picked = false;
+  async function suggest(go) { const n = gameNo, plan = await ask(E.clone(S), 'choppy', 700).catch(() => null); if (n !== gameNo || !mine()) return; buy = (plan || []).find(a => a.k === 'recruit') || null; if (tray === 'muster' && buy) { if (go) musterAt = buy.s; drawTray(); } }
 
   // ---------- Drawing the panels ----------
-  function refresh() { if (!S) return; if (hero) sel = hero.id; drawLords(); drawTide(); drawActs(); drawTray(); drawMarks(); drawInfo(); check(); drive(); }
+  function refresh() { if (!S) return; drawLords(); drawTide(); drawActs(); drawTray(); drawMarks(); drawInfo(); check(); }
   function drawLords() {
     $('lords').innerHTML = S.P.map((p, i) => { const pend = S.bells.reduce((a, b) => a + (b.owner === i ? b.great ? 2 : 1 : 0), 0);
       return `<div class="lord pane ${i === S.cur ? 'on' : ''} ${p.alive ? '' : 'out'}"><i style="background:${View.TEAM[i]}"></i><b><span class="w">${room || hotseat() || p.ai ? '' : 'You, '}${room ? '' : 'House '}</span>${room ? `${human(i) ? 'You' : 'Friend'}${human(i) || !gone ? '' : ', away'}<span class="w">, ${E.HOUSES[p.house].name}</span>` : E.HOUSES[p.house].name.slice(6)}</b><span class="n">${p.renown}<small>/${S.target}</small></span><span class="s">${pend} <span class="w">on </span>next<span class="w"> toll</span>, ${p.salt} salt</span></div>`; }).join('');
@@ -190,14 +112,14 @@
   function drawActs() {
     const m = mine(), c = m ? caught() : 0, idle = m ? S.units.filter(u => u.p === S.cur && u.in == null && !u.mvd && !u.act).length : 0;
     $('bundo').disabled = !m || !undo.length; $('bmuster').disabled = $('brites').disabled = !m; $('bmuster').classList.toggle('on', tray === 'muster'); $('brites').classList.toggle('on', tray === 'rites' || !!rite);
-    $('end').innerHTML = S.winner != null ? 'Game over' : !human(S.cur) && room ? 'Friend’s turn' : !human(S.cur) ? 'Speed up<small>' + E.HOUSES[S.P[S.cur].house].name + ' is moving</small>' : endArmed ? `End anyway<small>${c} will be caught by the tide</small>` : 'End turn' + (idle && !(onFoot() && !hero && !asking) ? `<small>${idle} yet to move</small>` : '');
+    $('end').innerHTML = S.winner != null ? 'Game over' : !human(S.cur) && room ? 'Friend’s turn' : !human(S.cur) ? 'Speed up<small>' + E.HOUSES[S.P[S.cur].house].name + ' is moving</small>' : endArmed ? `End anyway<small>${c} will be caught by the tide</small>` : 'End turn' + (idle ? `<small>${idle} yet to move</small>` : '');
     $('end').disabled = S.winner != null || busy && human(S.cur) || room && !human(S.cur);
   }
   function drawTray() {
-    $('game').classList.toggle('still', !hero || !!tray);
     show('tray', !!tray); if (!tray) return; const P = S.P[S.cur], dis = !mine();
     if (tray === 'muster') {
       const own = S.settle.filter(s => s.owner === S.cur); if (!own.some(s => s.h === musterAt)) musterAt = (own.find(s => !s.used) || own[0] || {}).h; const st = own.find(s => s.h === musterAt);
+      const key = `${S.round}:${S.cur}:${P.salt}`; if (!dis && !school && asked !== key) { const go = !asked.startsWith(`${S.round}:${S.cur}:`) && !picked; asked = key; buy = null; suggest(go); }
       const good = t => !!buy && buy.t === t && buy.s === musterAt && !dis && E.canRecruit(S, st, t) != null;
       let vn = 0; $('tray').innerHTML = `<header><h2>Buy soldiers</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="seg">${own.map(s => `<button data-at="${s.h}" aria-pressed="${s.h === musterAt}">${s.type === 'keep' ? 'Keep' : 'Village ' + ++vn}${s.used ? ', used' : ''}</button>`).join('')}</div><div class="cards">${Object.keys(E.UNITS).map(t => `<button data-t="${t}" class="${good(t) ? 'best' : ''}" ${dis || !st || E.canRecruit(S, st, t) == null ? 'disabled' : ''} title="${E.UNITS[t].note}"><img src="${View.portrait(t, S.cur)}" alt="">${good(t) ? '<em>Good buy</em>' : ''}<b>${E.UNITS[t].name}</b><span>${ROLE[t]}</span><span>${E.costOf(S, S.cur, t)} salt</span></button>`).join('')}</div><p id="tnote">${st && st.used ? 'This settlement has already mustered this turn.' : E.armySize(S, S.cur) >= E.UNIT_CAP ? 'Your army is full at eight figures.' : `You have ${P.salt} salt. New figures can act next turn. A Cog needs water beside the settlement.`}</p>`;
     } else $('tray').innerHTML = `<header><h2>Rites of the sea</h2><button data-x aria-label="Close">${CLOSE}</button></header><div class="rites">${Object.entries(E.RITES).map(([r, d]) => `<button data-r="${r}" ${dis || !E.canRite(S, r) ? 'disabled' : ''}>${RICON[r]}<b>${d.name}</b><em>${E.riteCost(S, S.cur, r)}</em><span>${d.note}</span></button>`).join('')}</div><p id="tnote">${P.rited ? 'You have used your rite for this turn.' : `You have ${P.salt} salt. One rite a turn, and each one makes the next cost 1 more.`}</p>`;
@@ -236,7 +158,7 @@
     } else if (h != null) {
       const e = S.elev[h], b = E.bellAt(S, h), st = E.settleAt(S, h), who = o => o < 0 ? 'Unclaimed' : 'Held by ' + lordName(o);
       box.innerHTML = `<div><h3>${b ? b.great ? 'The Great Bell' : 'Drowned bell' : st ? st.type === 'keep' ? 'Keep' : 'Village' : GROUND[e]}</h3><p>${b ? `<strong>${who(b.owner)}.</strong> Tolls for ${b.great ? 2 : 1}. ` : st ? `<strong>${who(st.owner)}.</strong> Pays ${st.type === 'keep' ? E.KEEP_SALT : E.VILLAGE_SALT} salt a turn. ` : ''}${b || st ? `On ${GROUND[e].toLowerCase()}. ` : ''}${DRY[e]}</p></div>`;
-    } else box.innerHTML = rite ? `<div><h3>${E.RITES[rite].name}</h3><p>Pick a marked hex within two of your soldiers. Press Esc or Rites to cancel.</p></div>` : !human(S.cur) ? `<div><h3>${caller(S.cur)}</h3><p>${!room ? 'Watching their move.' : onFoot() ? `Drag to look around while you wait. First to ${S.target} points wins.` : WATCH[(S.round - 1) % WATCH.length]}</p></div>` : `<div><h3>${hotseat() ? lordName(S.cur) : 'Your turn'}</h3><p>Tap a ringed figure to move it. Hold bells when high tide comes. First to ${S.target} points wins.</p></div>`;
+    } else box.innerHTML = rite ? `<div><h3>${E.RITES[rite].name}</h3><p>Pick a marked hex within two of your soldiers. Press Esc or Rites to cancel.</p></div>` : !human(S.cur) ? `<div><h3>${caller(S.cur)}</h3><p>${!room ? 'Watching their move.' : WATCH[(S.round - 1) % WATCH.length]}</p></div>` : `<div><h3>${hotseat() ? lordName(S.cur) : 'Your turn'}</h3><p>Tap a ringed figure to move it. Hold bells when high tide comes. First to ${S.target} points wins.</p></div>`;
   }
   let toastT; function toast(s) { if (school && /move$|^Your turn$|no bells/.test(s)) return; const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1900); }
   const hideTip = () => show('tip', false);
@@ -257,12 +179,12 @@
       if (R.r.has(h)) { armed = null; return act([{ k: 'move', u: u.id, h }]); }
     }
     armed = null; hideTip(); hoverHex = h; endArmed = false; closeTray();
-    if (at && at.p === S.cur && at.id !== sel) { sel = at.id; Sound('pick'); } else { sel = null; const st = E.settleAt(S, h); if (st && st.owner === S.cur && !at) { tray = 'muster'; musterAt = h; } }
+    if (at && at.p === S.cur && at.id !== sel) { sel = at.id; Sound('pick'); } else { sel = null; const st = E.settleAt(S, h); if (st && st.owner === S.cur && !at) { tray = 'muster'; musterAt = h; picked = true; } }
     refresh();
   }
   function cancel() { if (school) return; sel = null; armed = null; endArmed = false; rite = null; hideTip(); closeTray(); if (S) refresh(); }
   function hover(h) {
-    if (!S || onFoot() && !rite || h === hoverHex && !rite) return; hoverHex = h; View.marks('hover', h != null ? [h] : []);
+    if (!S || h === hoverHex && !rite) return; hoverHex = h; View.marks('hover', h != null ? [h] : []);
     const at = h != null && mine() ? E.unitAt(S, h) : null; if (at && R && R.hits.has(at.id)) { armed = null; strikeTip(at.id); } else hideTip(); if (sel == null) drawInfo();
   }
   const pts = new Map(); let moved = 0, pinch = null; const stageEl = $('stage');
@@ -270,12 +192,12 @@
   stageEl.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!S) return; if (!p) { if (e.pointerType !== 'touch') hover(View.pick(e.clientX, e.clientY)); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); p.x = e.clientX; p.y = e.clientY;
-    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(a.y - b.y, a.x - b.x); if (pinch && onFoot()) View.dolly(pinch.d / d); else if (pinch) { View.zoom(pinch.d / d); let t = an - pinch.an; if (t > 3) t -= 6.283; if (t < -3) t += 6.283; View.turn(t); View.pan(dx / 2, dy / 2); } pinch = { d, an }; return; }
-    if (moved > 7) { hideTip(); if (onFoot()) View.orbit(dx, dy); else if (p.b === 2 || p.b === 1 || e.shiftKey) View.turn(-dx * .006, -dy * .004); else View.pan(dx, dy); }
+    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(a.y - b.y, a.x - b.x); if (pinch) { View.zoom(pinch.d / d); let t = an - pinch.an; if (t > 3) t -= 6.283; if (t < -3) t += 6.283; View.turn(t); View.pan(dx / 2, dy / 2); } pinch = { d, an }; return; }
+    if (moved > 7) { hideTip(); if (p.b === 2 || p.b === 1 || e.shiftKey) View.turn(-dx * .006, -dy * .004); else View.pan(dx, dy); }
   });
-  const up = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); pinch = null; if (!p || !S || e.type === 'pointercancel') return; if (moved <= 7) { if (p.b === 2) cancel(); else (onFoot() ? tapFoot : tapHex)(View.pick(e.clientX, e.clientY), e.pointerType === 'touch'); } };
+  const up = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); pinch = null; if (!p || !S || e.type === 'pointercancel') return; if (moved <= 7) { if (p.b === 2) cancel(); else tapHex(View.pick(e.clientX, e.clientY), e.pointerType === 'touch'); } };
   stageEl.addEventListener('pointerup', up); stageEl.addEventListener('pointercancel', up); stageEl.addEventListener('contextmenu', e => e.preventDefault());
-  stageEl.addEventListener('wheel', e => { e.preventDefault(); if (S) (onFoot() ? View.dolly : View.zoom)(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0022)); }, { passive: false });
+  stageEl.addEventListener('wheel', e => { e.preventDefault(); if (S) View.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0022)); }, { passive: false });
 
   // ---------- Peeking at another tide ----------
   function startPeek(p) { if (busy || peek === p) return; if (school && !(may('peek') && p === 3)) return; peek = p; View.setSea(E.TIDE[p]); drawTide(); check(); }
@@ -289,11 +211,11 @@
   // ---------- Buttons and keys ----------
   $('tray').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; if (school && !may('card', b)) return nudge(); if ('x' in b.dataset) { closeTray(); return refresh(); } if (b.dataset.at) { musterAt = +b.dataset.at; return drawTray(); }
-    if (b.dataset.t) buy = null, act([{ k: 'recruit', s: musterAt, t: b.dataset.t }]).then(() => { if (!onFoot() || !mine() || tray !== 'muster') return; if (!canShop()) closeTray(); else { const o = S.settle.find(s => s.owner === S.cur && Object.keys(E.UNITS).some(t => E.canRecruit(S, s, t) != null)); if (o) musterAt = o.h; drawTray(); } drawActs(); drawFoot(); });
+    if (b.dataset.t) act([{ k: 'recruit', s: musterAt, t: b.dataset.t }]);
     if (b.dataset.r) { const r = b.dataset.r; sel = null; tray = null; if (E.riteTargets(S, r)) { rite = r; hoverHex = null; refresh(); } else act([{ k: 'rite', r }]); }
   });
   $('info').addEventListener('click', e => { if (e.target.id === 'land') { const c = E.cargoOf(S, E.byId(S, sel)); sel = c.id; refresh(); } });
-  const flip = t => { if (!mine()) return; if (!may(t)) return nudge(); const was = tray === t || t === 'rites' && rite; sel = null; rite = null; hoverHex = null; hideTip(); tray = was ? null : t; refresh(); };
+  const flip = t => { if (!mine()) return; if (!may(t)) return nudge(); const was = tray === t || t === 'rites' && rite; picked = false; sel = null; rite = null; hoverHex = null; hideTip(); tray = was ? null : t; refresh(); };
   $('bmuster').onclick = () => flip('muster'); $('brites').onclick = () => flip('rites'); $('end').onclick = endTurn; $('bundo').onclick = back; $('bview').onclick = () => View.fit(false);
   const soundIcon = () => { $('bsound').querySelector('.wave').setAttribute('d', Sound.isOn() ? 'M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11' : 'M17 9.5l5 5M22 9.5l-5 5'); $('bsound').setAttribute('aria-label', Sound.isOn() ? 'Turn sound off' : 'Turn sound on'); };
   $('bsound').onclick = () => { Sound.toggle(); soundIcon(); }; soundIcon();
@@ -302,10 +224,9 @@
   $('bquit').onclick = () => { if (!busy) save(); title(); };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!$('help').hidden) { if (k === 'escape') help(false); return; } if (!S || !$('finish').hidden) return; if (school && k !== 'm' && k !== 'c') return;
-    if (footKey(e, k)) return; if (k === 'v' && !school) return $('bcam').click();
     if (k === 'escape') cancel(); else if (k === 'e') endTurn(); else if (k === 'z') back(); else if (k === 'c') View.fit(false); else if (k === 'h') help(true); else if (k === 'm') $('bsound').click();
     else if (k === 'arrowleft') View.pan(60, 0); else if (k === 'arrowright') View.pan(-60, 0); else if (k === 'arrowup') View.pan(0, 60); else if (k === 'arrowdown') View.pan(0, -60); else if (k === '+' || k === '=') View.zoom(.85); else if (k === '-') View.zoom(1.18);
-    else if (k === 'n' || k === 'tab' && !e.shiftKey && (document.activeElement === document.body || document.activeElement.id === 'end')) { if (!mine()) return; e.preventDefault(); const l = S.units.filter(u => u.p === S.cur && u.in == null && !u.act && !u.mvd); if (onFoot()) { const m = S.units.filter(mayAct); if (m.length) { const id = m[(m.findIndex(u => hero && u.id === hero.id) + 1) % m.length].id; dropHero(); nextHero(id); } return; } if (l.length) { const i = l.findIndex(u => u.id === sel); sel = l[(i + 1) % l.length].id; rite = null; tray = null; View.focus(E.byId(S, sel).h); refresh(); } }
+    else if (k === 'n' || k === 'tab' && !e.shiftKey && (document.activeElement === document.body || document.activeElement.id === 'end')) { if (!mine()) return; e.preventDefault(); const l = S.units.filter(u => u.p === S.cur && u.in == null && !u.act && !u.mvd); if (l.length) { const i = l.findIndex(u => u.id === sel); sel = l[(i + 1) % l.length].id; rite = null; tray = null; View.focus(E.byId(S, sel).h); refresh(); } }
   });
 
   // ---------- Hands-on lessons (the script is in school.js) ----------
@@ -347,7 +268,7 @@
     say(bubble(!last ? 'You did it on your own. Ready for the next one?' : basics ? 'You know enough to play. Try a short, easy match, or learn a few tricks first.' : 'Now you know my best tricks. Go and use them.', go + '<button data-c="again" class="quiet">Do it again</button>', 'Lesson done'));
   }
   function practice() { school = null; const st = E.newGame({ seed: 77, target: 5, players: [{ house: 'marrow' }, { house: 'vey', ai: 'calm' }] }); st.practice = 1; begin(st); }
-  function hint() { if (!onFoot() && S && S.practice && !school && S.winner == null && human(S.cur)) say(bubble(School.HINTS[S.phase](S), '<button data-c="hide">Got it</button>')); else if (!school) show('coach', false); measure(); if (S) View.fit(false); }
+  function hint() { if (S && S.practice && !school && S.winner == null && human(S.cur)) say(bubble(School.HINTS[S.phase](S), '<button data-c="hide">Got it</button>')); else if (!school) show('coach', false); measure(); if (S) View.fit(false); }
   $('coach').addEventListener('click', e => {
     const c = e.target.dataset.c; if (!c) return; Sound('pick');
     if (c === 'next') nextStep(); else if (c === 'more') startSchool(school.list, school.i + 1); else if (c === 'again') startSchool(school.list, school.i); else if (c === 'tricks') startSchool(School.TRICKS, 0); else if (c === 'practice') practice(); else if (c === 'leave') title(); else if (c === 'alone') alone(); else if (c === 'retry') room.hop(); else if (c === 'link') copyLink(e.target); else if (c === 'hide') { show('coach', false); measure(); View.fit(false); }
@@ -386,13 +307,12 @@
     const r = new Room({ net: ROOMS('drowned-bells', { ordered: true }), code, tok: token(), saved: was && was.d, want: { house: opt.house, target: opt.len === 'short' ? 5 : 12, inviter: !code || !!(was && was.inviter) }, on: {
       status: live(s => {
         if (s === 'waiting' || s === 'on') setHash(r.code); lobby(); if (!S) return; const before = gone; gone = s === 'on' ? false : s;
-        if (s === 'on' && before && before !== 'opening') toast(before === 'away' ? 'Your friend is back' : 'Connected again'); if (s === 'away') toast('Your friend is away'); drawLords(); drawFoot(); aside();
+        if (s === 'on' && before && before !== 'opening') toast(before === 'away' ? 'Your friend is back' : 'Connected again'); if (s === 'away') toast('Your friend is away'); drawLords(); aside();
       }),
       over: live(why => { room = null; keepRoom(null); setHash(''); title(); $('note').textContent = TROUBLE[why] || TROUBLE.offline; }),
       game: live(() => { gone = r.state === 'on' || r.here ? false : r.state; call('Your friend is here'); begin(E.clone(r.duel.S)); }),
       act: live(a => { inbox.push({ a }); if (a.k === 'end' && r.duel.myTurn) call('Your turn'); pump(); }),
       set: live(s => { inbox.push({ S: s }); pump(); }),
-      walk: live(w => { if (inbox.length && inbox[inbox.length - 1].w) inbox.pop(); inbox.push({ w }); pump(); }),
       save: live(() => keepRoom(r)),
     } });
     room = r; lobby(); r.open();
@@ -403,21 +323,18 @@
 
   // The friend's turn: show each thing they do, in order, as it arrives.
   function friendsTurn() {
-    busy = false; View.setSpeed(1); refresh(); hint(); aside(); const k = S.settle.find(s => s.type === 'keep' && s.owner === S.cur); if (onFoot() && k) { View.watch(k.h, 7); View.faceTo(S.bells[0].h); } pump();
+    busy = false; View.setSpeed(1); refresh(); hint(); aside(); pump();
   }
   async function pump() {
     if (pumping || !room || !S) return; pumping = true; const n = gameNo;
     while (inbox.length && !busy) {
-      const m = inbox.shift(); if (m.w) { if (!human(S.cur)) View.lead(m.w.id, m.w.at[0], m.w.at[1]); continue; }
-      if (m.S) { const cur = S.cur; S = m.S; undo = []; if (hero) dropHero(); done = new Set(); sel = null; rite = null; tray = null; View.sync(S); View.setSea(E.stage(S), 1); if (S.cur !== cur || S.winner != null) after(n); else refresh(); continue; }
+      const m = inbox.shift();
+      if (m.S) { const cur = S.cur; S = m.S; undo = []; sel = null; rite = null; tray = null; View.sync(S); View.setSea(E.stage(S), 1); if (S.cur !== cur || S.winner != null) after(n); else refresh(); continue; }
       busy = true; View.setSpeed(inbox.filter(x => x.a).length > 2 ? 4 : 1); drawActs(); await run(m.a, true); if (n !== gameNo) return;
       busy = false; if (m.a.k === 'end' || S.winner != null) after(n); else refresh();
     }
     pumping = false;
   }
-  // Let the friend see this soldier walk, not only arrive.
-  let sent = { id: 0, x: 0, z: 0 }; setInterval(() => { if (!room || !hero || !S || document.hidden) return; const p = View.pose(); if (!p || p.id === sent.id && Math.hypot(p.x - sent.x, p.z - sent.z) < .04) return; sent = p; room.walk({ t: 'w', id: p.id, at: [p.x, p.z] }); }, 130);
-
   // When the friend is gone or the line is down, and it is their move, say what is going on. A refresh takes a moment, so don't rush.
   function aside() {
     clearTimeout(asideT); if (!room || !S) return; const s = room.state;
@@ -439,7 +356,7 @@
   function lobby() {
     if ($('title').hidden) return; const h = hashCode(), s = room && room.state; show('home-pane', !room); show('invite', !!room);
     $('duo').textContent = h ? `Join room ${h}` : 'Create a room'; roomChoice.invited(h); $('start').textContent = h ? 'Play alone' : 'Play'; $('title').classList.toggle('invited', !!h && !room);
-    $('lead').textContent = h && !room ? 'Your friend wants to play you. Walk your soldiers onto the bells, then get them home before the sea comes in. Every bell with your flag on it scores at high tide.' : LEAD;
+    $('lead').textContent = h && !room ? 'Your friend wants to play you. Send your soldiers to the bells, then get them home before the sea comes in. Every bell with your flag on it scores at high tide.' : LEAD;
     if (!room) return; const w = s === 'waiting'; $('codeBig').textContent = w ? room.code : ''; for (const id of ['copy', 'share', 'qrShow', 'inviteText']) if ($(id)) $(id).hidden = !w || id === 'share' && !navigator.share;
     $('ihead').textContent = w ? 'Invite your friend' : 'One moment'; $('wait').textContent = w ? 'Waiting for your friend…' : 'Connecting…';
   }
@@ -460,7 +377,7 @@
   $('start').onclick = () => fresh(); $('learn').onclick = () => startSchool(School.LESSONS, 0); $('resume').onclick = () => { const s = store.get('save'); if (s) begin(s); };
   $('utable').innerHTML = Object.values(E.UNITS).map(u => `<tr><td>${u.name}</td><td>${u.cost}</td><td>${u.hp}</td><td>${u.mv}</td><td>${u.atk}${u.rng > 1 ? ', range ' + u.rng : ''}</td><td class="long">${u.note}</td></tr>`).join('');
 
-  function measure() { const th = $('top').offsetHeight; $('goal').style.top = Math.max(th - 2, 0) + 'px'; $('toast').style.top = onFoot() ? th + 92 + 'px' : ''; const n = innerWidth <= 620; View.setInsets($('top').offsetHeight || 0, (n && !onFoot() ? $('bar').offsetHeight : 60) + (n && !$('coach').hidden ? $('coach').offsetHeight : 0)); }
+  function measure() { const n = innerWidth <= 620; View.setInsets($('top').offsetHeight || 0, (n ? $('bar').offsetHeight : 60) + (n && !$('coach').hidden ? $('coach').offsetHeight : 0)); }
   addEventListener('resize', () => { if (S) { measure(); View.fit(true); refresh(); } else View.attract(true); });
   function boot(d) {
     try { View.init($('gl'), $('over')); } catch (e) { $('title').querySelector('.pane').innerHTML = '<p>This game draws its sea in 3D and needs WebGL, which this browser has turned off. Turn on hardware acceleration, or open the page in another browser.</p>'; return; }
@@ -469,5 +386,5 @@
   }
   // A new version of the page reloads it: hand the running game across.
   boot({});
-  window.__bells = { get S() { return S; }, get busy() { return busy; }, begin, tapHex, act, endTurn, setView, get hero() { return hero; }, get room() { return room; }, get inbox() { return inbox; }, doTip, settle, tapFoot, lesson: (i, tricks) => startSchool(tricks ? School.TRICKS : School.LESSONS, i) };
+  window.__bells = { get S() { return S; }, get busy() { return busy; }, begin, tapHex, act, endTurn, get room() { return room; }, get inbox() { return inbox; }, lesson: (i, tricks) => startSchool(tricks ? School.TRICKS : School.LESSONS, i) };
 }
