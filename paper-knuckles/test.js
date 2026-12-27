@@ -82,6 +82,11 @@ test('the computer tries harder after an easy win, and forgets it in a new match
   for (const f of g.sim.f) if (f.id !== me.id) g.sim.hurt(f, 1e6, f.x, f.y); until(g, () => g.phase === 'result', bots); assert.equal(g.sharp, 1);
   g.lobby(); g.ladder = true; PK.addBot(g); g.start(); assert.equal(g.sharp, 0);
 });
+test('a boss or a friend\u2019s fighter: one fight, against that drawing', () => {
+  require('./bosses.js'); const g = make(); g.rival = PK.bossRival(4); const me = g.add({ name: 'Me' }), bots = new PK.Bots(g); g.start(); until(g, () => g.phase === 'fight', bots);
+  const boss = g.sim.f.find(f => f.id !== me.id); assert.equal(g.sim.f.length, 2); assert.equal(g.sim.twist, 'glass'); assert.ok(boss.life > g.sim.f.find(f => f.id === me.id).life); until(g, () => g.phase === 'over', bots);
+  const d = PK.ready(PK.drawingNames[0], PK.INK, 2), back = PK.unpackFighter(PK.packFighter(d)); assert.equal(back.s.length, d.s.length); assert.equal(back.w, 2); assert.equal(PK.unpackFighter('!!'), null);
+});
 const N = +process.argv[2] || 12;
 test(N + ' full matches with computer players', () => {
   for (let i = 0; i < N; i++) {

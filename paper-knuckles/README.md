@@ -41,6 +41,7 @@ The host's browser decides who hit whom, so a technical host could cheat. That i
 | File | Job |
 | --- | --- |
 | `sim.js` | Drawings as creatures: finding the arms and legs, walking, weapons, damage, arenas. |
+| `bosses.js` | The computer bosses, and the fighter-in-a-link. |
 | `engine.js` | The rules: drawing time, fights, points, ink, computer players. |
 | `drawings.js` | Ready-made fighters, the dotted suggestions, and the name maker. |
 | `net.js` | Connecting players. The work is in `../shared/net.js`. |
@@ -49,3 +50,9 @@ The host's browser decides who hit whom, so a technical host could cheat. That i
 | `sound.js` | Sounds made in code. |
 | `config.js` | Settings: player limit. |
 | `test.js` | Checks the rules and plays whole matches: `node test.js` |
+
+## Fighting alone
+
+- **A twist in every fight:** moon jump, thin paper, rubber day, full power or paper rain (`PK.TWISTS` in `sim.js`).
+- **Computer bosses:** five drawn fighters, each with a trick, unlocked one by one. How far you got is kept in the browser. They are in `bosses.js`.
+- **Send my fighter:** the end screen makes a link that holds your drawing and name. Whoever opens it fights a computer playing your fighter. Nothing is stored on a server.
