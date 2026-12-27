@@ -12,6 +12,7 @@ A multiplayer party game for 2 to 8 friends. Whatever you sketch comes alive as 
 - **Out early?** Drop paper balls on the others until the next fight.
 - **Fits every screen:** held upright, a phone shows the fight between the players' life bars and the controls; on its side, the controls lie over the corners and turn see-through when somebody is behind them.
 - **Computer players** fill empty seats. Alone, you start against one, and one more joins in each fight.
+- **The computer keeps up with you:** alone, winning a fight with more than half your life left makes it quicker in the next one.
 
 ## Put it online
 
