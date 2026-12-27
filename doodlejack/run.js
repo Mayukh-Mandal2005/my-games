@@ -14,7 +14,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       this.start();
     }
     start() {
-      Object.assign(this, { score: 0, skipped: 0, phase: 'ready', end: this.now() + 6000, span: 6000, gallery: [], log: [], word: null, prank: null, quick: null, dirty: true });
+      Object.assign(this, { score: 0, skipped: 0, nudged: false, phase: 'ready', end: this.now() + 6000, span: 6000, gallery: [], log: [], word: null, prank: null, quick: null, dirty: true });
       this.did++;
     }
     say(m) { this.send(ME, { t: 'chat', by: EYE, ...m }); }
@@ -41,6 +41,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       // Now and then something goes wrong on purpose, and never the same thing twice in a row.
       this.trouble = n > 2 && Math.random() < 0.4 ? any(Object.keys(DJ.PRANKS).filter(k => k !== this.lastPrank)) : null;
       this.did++; this.change();
+      if (!n) this.say({ k: 'say', text: 'draw it, and i’ll shout what i see' });
     }
     tick() {
       const t = this.now();
@@ -59,7 +60,9 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       this.flush();
     }
     look(t) {
-      this.looked = t; const n = this.log.length, wait = t - this.since; if (!n || wait < 1200) return;
+      this.looked = t; const n = this.log.length, wait = t - this.since;
+      if (!n && wait > 6000 && !this.nudged) { this.nudged = true; this.say({ k: 'say', text: 'go on, any scribble. i’m watching' }); }
+      if (!n || wait < 1200) return;
       const all = DJ.compile(this.log), lines = all.slice(all.map(o => o.k).lastIndexOf('x') + 1).filter(o => o.k === 'b' && o.c !== 1).map(o => o.p);
       const far = lines.reduce((s, p) => s + p.reduce((m, v, i) => i < 2 ? m : m + Math.abs(v - p[i - 2]), 0), 0); if (far < 700) return;
       const eye = DJ.look(lines); if (!eye) return;
