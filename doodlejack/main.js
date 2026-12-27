@@ -32,6 +32,7 @@
   };
   const token = () => joinTok ||= keep.get('tok', sessionStorage) || (t => (keep.set('tok', t, sessionStorage), t))(Math.random().toString(36).slice(2) + Date.now().toString(36));
   const myName = () => NAME($('name').value);
+  const otherFace = () => { let av; do av = DJ.botFace(); while (String(av) === String(face)); return av; };
   const castName = () => DJ.CAST[(face[5] | 0) - 1]?.name || '';
 
   function runHost(p, from) {
@@ -76,7 +77,7 @@
     busy(true); $('note').textContent = 'Waking the computer up…';
     try { DJ.openEye(await (await fetch('eye.bin')).arrayBuffer()); } catch { busy(false); $('note').textContent = 'That did not load. Check your internet and try again.'; return; }
     busy(false); $('note').textContent = ''; DJ.sound.unlock(); keep.set('name', $('name').value.trim()); view = null; arch.clear(); $('chat').replaceChildren(); solo = true; code = null; conns = new Map(); me = 'p1';
-    game = new DJ.Run({ name: myName(), av: face, eyeAv: DJ.botFace(), best: keep.get('best') || 0, used: new Set(keep.get('ran') || []), send: (id, m) => { const c = clone(m); queueMicrotask(() => onMessage(c)); } });
+    game = new DJ.Run({ name: myName(), av: face, eyeAv: otherFace(), best: keep.get('best') || 0, used: new Set(keep.get('ran') || []), send: (id, m) => { const c = clone(m); queueMicrotask(() => onMessage(c)); } });
     game.onword = used => keep.set('ran', [...used]); stopLoop = every(100, () => game.tick()); game.flush();
   }
   // Someone else holds this room now (or the relay dropped us): come back as a player.
@@ -264,7 +265,7 @@
     $('round').textContent = s.run ? `Best ${Math.max(s.run.best, s.run.score)}` : s.du ? 'Draw-off' : fk ? 'Faker round' : `Round ${s.round}\u00a0of\u00a0${s.cfg.rounds}`;
 
     // The one button that goes with the pen sits at the top corner of the board, where nothing else moves.
-    if (s.run && mine) $('round').replaceChildren(el('button', { type: 'button', className: 'mid handIn', title: 'Costs 3 seconds', onclick: () => toHost({ t: 'skip' }) }, 'Skip'));
+    if (s.run && mine) $('round').replaceChildren(el('button', { type: 'button', className: 'mid handIn', title: 'Costs 3 seconds', onclick: () => toHost({ t: 'skip' }) }, 'Skip −3s'));
     else if (s.ph === 'duel' && !handed && s.du.tw !== 'line') $('round').replaceChildren(el('button', { type: 'button', className: 'mid handIn', onclick: () => { handIn(); $('round').textContent = 'Draw-off'; } }, 'Done'));
 
     const w = $('word'); w.replaceChildren();
@@ -274,7 +275,7 @@
       m.append(el('span', { className: 'long' }, s.mask.split(/[^\p{L}\p{N}_]+/u).filter(Boolean).map(t => t.length).join(' ')));
       w.append(m);
     } else if (s.hid) w.append('Hidden word');
-    const sub = s.ph === 'draw' ? (mine ? s.run ? 'Get the computer to say it' : 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : s.du && s.ph !== 'reveal' ? DJ.TWISTS[s.du.tw].name : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : s.ph === 'vote' && fk.inIt ? 'Who was faking?' : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
+    const sub = s.ph === 'draw' ? (mine ? s.run ? s.run.score ? `${s.run.score} so far. Make it say this` : 'Get the computer to say it' : 'Draw this' : s.word ? `You got it, ${player(me)?.delta || 0} points` : '') : s.du && s.ph !== 'reveal' ? DJ.TWISTS[s.du.tw].name : fk?.faker && s.ph !== 'reveal' ? `You are the faker. Clue: ${fk.cat}` : s.ph === 'vote' && fk.inIt ? 'Who was faking?' : fk && s.ph !== 'reveal' ? (fk.inIt ? 'Someone doesn’t know this word' : fk.cat) : '';
     const done = s.ph === 'reveal' && !s.du; $('bar').classList.toggle('done', done); if (done) w.append(el('small', {}, outcome(s))); else if (sub) w.append(el('small', {}, sub)); else if (s.ph === 'draw') w.append(el('small', { id: 'worth' }));
     worth();
 
@@ -282,7 +283,7 @@
     c.className = [canDraw() && 'mine', s.ph === 'duel' && !handed && s.du.tw === 'blind' && 'ghost', s.ph === 'draw' && mine && ['flip', 'ghost', 'quake'].includes(pk) && pk].filter(Boolean).join(' ');
     if (fresh || old.turn !== s.turn || s.ph === 'reveal') cover(mine, art); else if (s.ph === 'judge') hangWall();
     deck(mine, art); pack(); if (fresh) $('chat').scrollTop = 1e6;
-    app.classList.toggle('drawing', canDraw()); $('game').classList.toggle('crowded', s.ph === 'vote' && s.fk.order.length > 5); $('game').style.setProperty('--row', s.ph === 'vote' ? 116 + 50 * Math.ceil((s.fk.order.length - 1) / 4) + 'px' : '166px'); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
+    app.classList.toggle('drawing', canDraw()); $('game').classList.toggle('run', !!s.run); $('game').classList.toggle('crowded', s.ph === 'vote' && s.fk.order.length > 5); $('game').style.setProperty('--row', s.ph === 'vote' ? 116 + 50 * Math.ceil((s.fk.order.length - 1) / 4) + 'px' : '166px'); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
   }
 
   // Something to read while somebody else picks a word. It teaches the parts of the game that nothing else explains.
