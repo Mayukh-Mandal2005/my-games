@@ -184,7 +184,10 @@
   let lastN = '';
   setInterval(() => {
     if (!view || shown !== 'stage') return; const left = endAt - performance.now() - (view.ph === 'play' ? view.grace : 0), n = Math.max(0, Math.ceil(left / 1000));
-    if (view.ph + n === lastN) return; lastN = view.ph + n; const soon = view.ph === 'intro' && n > 0; $('clock').textContent = view.ph === 'play' || soon ? n : ''; $('clock').classList.toggle('soon', soon); if (view.ph === 'intro' && n <= 3 && n > 0) EGG.sound.play('tick');
+    if (view.ph === 'intro') { // the hand and the coloured slice move in quarter-second ticks
+      const gone = Math.max(0, Math.min(view.span, view.span - left)); $('clock').style.setProperty('--gone', `${Math.floor(gone / 250) * 250 / view.span * 360}deg`);
+    }
+    if (view.ph + n === lastN) return; lastN = view.ph + n; const soon = view.ph === 'intro' && n > 0; $('clock').textContent = view.ph === 'play' || soon ? n : ''; $('clock').classList.toggle('soon', soon); $('clock').classList.toggle('last', soon && n <= 3); if (view.ph === 'intro' && n <= 3 && n > 0) EGG.sound.play('tick');
   }, 60);
 
   // ---------------- the carton: lobby, results and the end ----------------
