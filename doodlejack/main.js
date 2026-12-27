@@ -216,11 +216,12 @@
   }
   // Built again only when something in it changed, so an open menu never closes under your finger.
   function options(c, boss, people) {
-    const box = $('opts'), key = JSON.stringify([c, boss, people < 3]); if (box.dataset.key === key) return; box.dataset.key = key;
+    const box = $('opts'), key = JSON.stringify([c, boss, people < 3]); // the line about rounds depends on `c` alone if (box.dataset.key === key) return; box.dataset.key = key;
     const send = (k, v) => toHost({ t: 'cfg', c: { ...view.cfg, [k]: v } }), at = document.activeElement?.dataset?.k;
     const pick = (title, k, text) => { const e = el('select', { disabled: !boss, onchange: () => send(k, +e.value) }, ...DJ.CHOICES[k].map(v => el('option', { value: v, selected: c[k] === v }, text(v)))); e.dataset.k = k; return el('label', { className: 'pick' }, el('span', {}, title), e); };
     const flip = (title, k, note) => { const e = el('input', { type: 'checkbox', checked: c[k], disabled: !boss, onchange: () => send(k, e.checked) }); e.dataset.k = k; e.setAttribute('role', 'switch'); return el('label', { className: 'flip' }, el('span', {}, el('b', {}, title), el('small', {}, note)), e); };
     box.replaceChildren(
+      el('p', { className: 'howlong' }, `${c.rounds} round${c.rounds > 1 ? 's' : ''}. In each, everyone draws once${c.faker || c.duel ? ', plus the extra turns switched on below' : ''}.`),
       el('div', { className: 'picks' }, pick('Rounds', 'rounds', v => v), pick('Drawing time', 'secs', v => v < 120 ? `${v} seconds` : `${v / 60} minutes`), pick('Words to choose from', 'pick', v => v), pick('Letters shown', 'hints', v => ['None', 'A few', 'Some', 'Most'][v])),
       flip('Pranks', 'pranks', 'Guess right to earn ink, then spend it on wrecking the drawing.'),
       flip('Faker round', 'faker', people < 3 ? 'Needs three players. Add a computer player to try it.' : 'Everyone adds one line. One of you doesn’t know the word.'),
@@ -262,11 +263,11 @@
       li.dataset.id = p.id; return li;
     }));
     if (!solo && code) $('players').append(el('li', { className: 'more' }, el('button', { type: 'button', onclick: copyRoom }, el('b', {}, 'Copy the link'), el('small', {}, `Room ${code}`))));
-    $('round').textContent = s.run ? `Best ${Math.max(s.run.best, s.run.score)}` : s.du ? 'Draw-off' : fk ? 'Faker round' : `Round ${s.round}\u00a0of\u00a0${s.cfg.rounds}`;
+    $('round').replaceChildren(...s.run ? [`Best ${Math.max(s.run.best, s.run.score)}`] : [`Round ${s.round}\u00a0of\u00a0${s.cfg.rounds}`, el('small', {}, `Turn ${s.turnNo}\u00a0of\u00a0${s.turns}`)]);
 
     // The one button that goes with the pen sits at the top corner of the board, where nothing else moves.
     if (s.run && mine) $('round').replaceChildren(el('button', { type: 'button', className: 'mid handIn', title: 'Costs 3 seconds', onclick: () => toHost({ t: 'skip' }) }, 'Skip −3s'));
-    else if (s.ph === 'duel' && !handed && s.du.tw !== 'line') $('round').replaceChildren(el('button', { type: 'button', className: 'mid handIn', onclick: () => { handIn(); $('round').textContent = 'Draw-off'; } }, 'Done'));
+    else if (s.ph === 'duel' && !handed && s.du.tw !== 'line') $('round').replaceChildren(el('button', { type: 'button', className: 'mid handIn', onclick: () => { handIn(); $('round').textContent = 'Handed in'; } }, 'Done'));
 
     const w = $('word'); w.replaceChildren();
     if (s.word) w.append(s.word); else if (s.mask) {
@@ -314,6 +315,7 @@
     else if (s.ph === 'judge') { o.className = 'wall'; hangWall(); }
     else if (s.ph === 'reveal' && s.du) { o.className = 'wall'; hangWall(); }
     else if (s.ph === 'choose') {
+      o.append(el('p', { className: 'where' }, `Round ${s.round} of ${s.cfg.rounds}, turn ${s.turnNo} of ${s.turns}`));
       if (mine) o.append(h('Your turn. Pick a word to draw'), el('div', { className: 'cards' }, ...s.choices.map((t, i) => el('button', { type: 'button', onclick: () => toHost({ t: 'pick', i }) }, t, s.levels?.[i] ? el('small', {}, LEVELS[s.levels[i]]) : null))));
       else o.append(pic(art), h(`${art.name} is choosing a word`), el('p', { className: 'hintline' }, learn(s)));
     } else if (s.ph === 'brief') {

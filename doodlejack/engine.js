@@ -13,8 +13,8 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     quake:  { cost: 2, ms: 8000, name: 'Earthquake', did: 'started an earthquake' },
     ghost:  { cost: 3, ms: 7000, name: 'Invisible ink', did: 'made the ink invisible' },
   };
-  DJ.DEFAULTS = { rounds: 2, secs: 80, pick: 3, hints: 2, hide: false, desi: false, pranks: true, faker: true, duel: true };
-  DJ.CHOICES = { rounds: [1, 2, 3, 4, 5, 6, 8, 10], secs: [30, 50, 80, 120, 180], pick: [2, 3, 4, 5], hints: [0, 1, 2, 3] };
+  DJ.DEFAULTS = { rounds: 2, secs: 60, pick: 3, hints: 2, hide: false, desi: false, pranks: true, faker: false, duel: false };
+  DJ.CHOICES = { rounds: [1, 2, 3, 4, 5, 6, 8, 10], secs: [30, 50, 60, 80, 120, 180], pick: [2, 3, 4, 5], hints: [0, 1, 2, 3] };
   const LETTERS = [0, 0.2, 0.4, 0.65]; // the share of a word's letters that may appear, for each setting of `hints`
   // Only these settings exist, whatever a message or a saved room says.
   const cleanCfg = c => Object.fromEntries(Object.entries(DJ.DEFAULTS).map(([k, usual]) => {
@@ -29,7 +29,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     fast:  { secs: 12, name: 'Twelve seconds', how: 'That is all you get.' },
     fat:   { secs: 30, name: 'Fat pen', how: 'The biggest pen in the box, and nothing else.' },
   };
-  const T = { ready: 7000, gather: 3000, judge: 25000, choose: 14000, brief: 7000, stroke: 16000, vote: 30000, steal: 14000, reveal: 7500 }, RUSH = 10000;
+  const T = { ready: 7000, gather: 3000, judge: 25000, choose: 10000, brief: 7000, stroke: 16000, vote: 30000, steal: 14000, reveal: 4000, show: 7500 }, RUSH = 6000; // `show`: after a draw-off or faker round there is more to look at
   // What a right guess is worth: it falls as the clock runs down, and harder words pay more.
   // `left` is the share of the time that remains, from 1 to 0.
   DJ.TIMES = [1, 1, 1.5, 2];
@@ -137,7 +137,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       const mine = this.turn === id;
       const s = {
         v: this.v, ph, me: id, host: this.host, cfg: this.cfg,
-        left: Math.max(0, this.end - this.now()), span: this.span, round: this.round, queue: this.queue,
+        left: Math.max(0, this.end - this.now()), span: this.span, round: this.round, queue: this.queue, turns: this.turns, turnNo: this.turns - this.queue.length,
         did: this.did, n: this.log.length, turn: this.turn,
         players: this.players.map(p => ({
           id: p.id, name: p.name, av: p.av, slot: p.slot, bot: p.bot, on: p.on, score: p.score, ink: p.ink, got: p.got, delta: p.delta,
@@ -178,7 +178,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       this.players = view.players.map(p => ({ ...p, score: p.score + (view.ph === 'draw' ? p.delta : 0), tok: null, on: p.bot || p.id === myId, offAt: this.now(), got: false, delta: 0, pranked: 0, fastest: Infinity }));
       this.get(myId).tok = tok;
       this.nextId = 1 + Math.max(0, ...view.players.map(p => +p.id.slice(1)));
-      this.cfg = cleanCfg({ ...DJ.DEFAULTS, ...view.cfg }); this.host = myId; this.round = view.round; this.queue = view.queue || [];
+      this.cfg = cleanCfg({ ...DJ.DEFAULTS, ...view.cfg }); this.host = myId; this.round = view.round; this.queue = view.queue || []; this.turns = view.turns;
       this.did = view.did + 1; this.v = view.v + 1;
       if (view.ph === 'lobby' || view.ph === 'over') this.phase = 'lobby';
       else { this.phase = 'pause'; this.time(6000); }   // give the others a moment to reconnect
@@ -233,6 +233,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
           // The draw-off comes at a different moment each round, but never first.
           if (this.cfg.duel) this.queue.splice(2 + Math.floor(this.rnd() * (this.queue.length - 1)), 0, 'duel');
           if (this.cfg.faker) this.queue.push('faker');
+          this.turns = this.queue.length; // so everyone can see how far the round has got
         }
         const id = this.queue.shift();
         if (id === 'faker') { if (this.active().length >= 3) return this.startFaker(); continue; }
@@ -241,7 +242,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
         if (!p?.on) { if (this.active().length < 2) return this.lobby(); continue; }
         this.fresh(); this.turn = id; this.phase = 'choose';
         this.choices = this.offer(p.bot);
-        this.time(p.bot ? 2500 : T.choose);
+        this.time(p.bot ? 1200 : T.choose);
         return this.change();
       }
     }
@@ -318,7 +319,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     }
     reveal(why, by, got) {
       for (const p of this.players) { p.score += p.delta; if (!this.fake) p.ink = Math.min(9, p.ink + 1); }
-      this.pranksHere = 0; this.prank = null; this.why = why; this.phase = 'reveal'; this.time(T.reveal);
+      this.pranksHere = 0; this.prank = null; this.why = why; this.phase = 'reveal'; this.time(this.fake || this.duel ? T.show : T.reveal);
       this.last = { did: this.did, word: this.word.word, by, byId: this.turn, fake: !!this.fake, got, log: this.log, react: this.cheers };
       if (!this.duel) this.say(null, { k: 'word', text: `The word was “${this.word.word}”` });
       if (this.log.length) this.gallery.push(this.get(this.turn)?.bot && !this.fake ? { ...this.last, react: this.last.react, log: DJ.whole(this.log) } : this.last);

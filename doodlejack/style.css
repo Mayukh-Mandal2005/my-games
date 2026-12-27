@@ -95,7 +95,8 @@ html[data-at=game] body { --mat: #343b3a; --deep: #262c2b; background: var(--mat
 #players small { font-size: 13px; white-space: nowrap; } #players .plus { font: 800 17px var(--type); color: var(--leaf); } #players li.turn .plus { color: var(--tape); } .busy { width: 24px; height: 24px; color: var(--tape); }
 #players li:has(.plus) small { display: none; } #players .plus { grid-column: 3 / 5; line-height: 1.1; margin-top: -8px; } /* under the name, so a long name keeps its line */
 #stage { width: 100%; --board: max(min(100%, 420px), calc((var(--vh) - 166px) * 4 / 3)); } #bar, #board { width: min(100%, var(--board)); margin: 0 auto; }
-#bar { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; gap: 8px; min-height: 50px; background: var(--deep); padding: 2px 12px; border-radius: 8px 8px 0 0; }
+#bar { display: grid; grid-template-columns: 92px 1fr 92px; align-items: center; gap: 8px; min-height: 50px; background: var(--deep); padding: 2px 12px; border-radius: 8px 8px 0 0; }
+#round small { display: block; font-weight: 500; opacity: .8; white-space: nowrap; } #over .where { font-weight: 700; } .howlong { margin: 0 0 10px; }
 #clock { font: 800 34px/1 var(--type); color: var(--tape); font-variant-numeric: tabular-nums; } #clock.low { color: #ff8a75; } #round { text-align: right; font-size: 14px; font-weight: 600; line-height: 1.2; }
 #word { text-align: center; font: 800 25px/1.1 var(--type); }
 #word small { display: block; font: 500 14px/1.35 Figtree, sans-serif; color: #d2e2dd; }

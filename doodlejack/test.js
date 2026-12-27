@@ -63,11 +63,11 @@ test('alone with computer players: one of them draws first, and the clock jumps 
   const g = make(), me = g.add({ name: 'Me' }), bots = new DJ.Bots(g); for (let k = 0; k < 3; k++) DJ.addBot(g);
   g.start(); assert(g.get(g.turn).bot); assert.equal(g.queue[0], me.id, 'then it is your turn');
   until(g, () => g.phase === 'draw', bots); run(g, 3000, bots); const did = g.did;
-  g.handle(me.id, { t: 'say', text: g.word.word }); assert(g.phase === 'reveal' || g.end - clock <= 10000);
-  run(g, 7000, bots); const steps = g.log.length; run(g, 2500, bots); assert(g.did !== did || g.log.length === steps, 'the drawing is finished in time');
+  g.handle(me.id, { t: 'say', text: g.word.word }); assert(g.phase === 'reveal' || g.end - clock <= 6000);
+  run(g, 4000, bots); const steps = g.log.length; run(g, 1500, bots); assert(g.did !== did || g.log.length === steps, 'the drawing is finished in time');
   until(g, () => g.phase === 'draw' && g.turn === me.id, bots); assert(!g.rush);
   const h = make(), a = h.add({ name: 'A' }), b = h.add({ name: 'B' }); h.add({ name: 'C' }); h.start(); h.pick(0);
-  assert.equal(h.turn, a.id); h.handle(b.id, { t: 'say', text: h.word.word }); assert(h.end - clock > 70000, 'people are never hurried');
+  assert.equal(h.turn, a.id); h.handle(b.id, { t: 'say', text: h.word.word }); assert(h.end - clock > 50000, 'people are never hurried');
 });
 // A computer artist draws `word` while two people guess wrong every `every` ms. `each` runs on every tick.
 const watchArtist = (word, every, each = () => {}) => {
@@ -158,7 +158,7 @@ test('the host can change the settings, but not the words', () => {
   const v = last(b.id), h = make(); h.adopt({ ...v, cfg: { ...c, custom } }, b.id, 't'); assert.deepEqual(h.cfg, c, 'an old saved room brings no words either');
 });
 test('a hidden word shows no length and no letters, and the letters setting is kept', () => {
-  const play = c => { const g = make(), [a, b] = ['A', 'B'].map(name => g.add({ name })); g.handle(a.id, { t: 'cfg', c: { ...g.cfg, ...c } }); g.start(); g.choices = [{ word: 'strawberry', cat: 'Food and drink', lv: 1 }]; g.pick(0); g.flush(); run(g, 78000); return { a: last(a.id), b: last(b.id) }; };
+  const play = c => { const g = make(), [a, b] = ['A', 'B'].map(name => g.add({ name })); g.handle(a.id, { t: 'cfg', c: { ...g.cfg, ...c } }); g.start(); g.choices = [{ word: 'strawberry', cat: 'Food and drink', lv: 1 }]; g.pick(0); g.flush(); run(g, 58000); return { a: last(a.id), b: last(b.id) }; };
   const h = play({ hide: true }); assert(h.b.hid && !h.b.mask && !h.b.word); assert.equal(h.a.word, 'strawberry');
   const shown = n => play({ hints: n }).b.mask.replace(/_/g, '').length; assert.deepEqual([0, 1, 2, 3].map(shown), [0, 2, 4, 6]);
 });
@@ -204,7 +204,6 @@ test('200 full games with computer players', () => {
   }
   console.log('     turns ended by', Object.keys(ends).join(', '));
 });
-console.log(n + ' tests passed');
 test('computer players understand chat: greetings, questions, guesses in a sentence, and requests to redraw', () => {
   const g = make(), me = g.add({ name: 'Priya' }); DJ.addBot(g); const bots = new DJ.Bots(g), bot = g.players[1];
   const said = () => box[me.id].filter(m => m.t === 'chat' && m.by === bot.id).map(m => m.text);
@@ -221,3 +220,9 @@ test('computer players do not draw a word the same way twice', () => {
   assert.notDeepEqual(bots.vary(way, 'cat'), bots.vary(way, 'cat'));
   for (const s of bots.vary(way, 'cat')) s.p.forEach((v, i) => assert(v >= 0 && v <= (i % 2 ? DJ.H : DJ.W)));
 });
+test('a round is one turn each, and everyone is told which turn it is', () => {
+  const g = make(), ps = ['A', 'B', 'C', 'D', 'E'].map(name => g.add({ name })); g.start(); g.flush();
+  for (let turn = 1; turn <= 5; turn++) { const s = last(ps[0].id); assert.deepEqual([s.round, s.turnNo, s.turns], [1, turn, 5]); g.pick(0); g.endDraw('time'); g.next(); g.flush(); }
+  assert.deepEqual([last(ps[0].id).round, last(ps[0].id).turnNo], [2, 1]);
+});
+console.log(n + ' tests passed');
