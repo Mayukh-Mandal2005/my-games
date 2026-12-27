@@ -198,7 +198,9 @@
     if (!view) return; const s = view, m = mine(), ph = s.ph, res = s.res, boss = s.host === me, before = ph === 'result' && !cracked;
     // Until the crack is shown, everyone still looks the way they did during the game.
     const lives = p => p.lives + (before && res.hit.includes(p.id) ? 1 : 0), up = p => p.alive || (before && res.out.includes(p.id));
-    const inCarton = p => ph === 'lobby' || up(p), aim = ph === 'result' && !m.alive && !before && !s.thrown[me], hits = id => Object.values(s.thrown).filter(x => x === id).length;
+    const inCarton = p => ph === 'lobby' || up(p);
+    // Alone with the computer and knocked out: the match ends here (engine.js).
+    const done = !m.alive && ph !== 'lobby' && s.players.filter(p => !p.bot).length === 1, aim = ph === 'result' && !done && !m.alive && !before && !s.thrown[me], hits = id => Object.values(s.thrown).filter(x => x === id).length;
     cups($('eggs'), s.players.filter(inCarton), p => {
       const note = ph === 'lobby' ? (p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : p.wins ? '' : 'Ready') : res && p.id in res.v ? EGG.show(s.k, res.v[p.id]) : ph === 'hatch' && p.id === s.hatched ? 'Back in!' : !p.on ? 'Lost connection' : '';
       const svg = EGG.face(p.av, { cracks: ph === 'lobby' ? 0 : Math.max(0, Math.min(2, s.full - lives(p))), crown: ph === 'over' ? p.id === s.winner : ph === 'lobby' && p.wins > 0 });
@@ -222,15 +224,15 @@
         return li;
       }));
     }
-    const live = s.players.filter(p => p.on && !p.bot).length === 1 && boss; $('solobar').hidden = !(live && (show && !before || ph === 'hatch')); $('fresh').hidden = m.alive; $('skip').textContent = m.alive ? 'Next round' : 'Play on';
+    const live = s.players.filter(p => p.on && !p.bot).length === 1 && boss; $('solobar').hidden = !(live && (show && !before || ph === 'hatch')); $('fresh').hidden = m.alive; $('fresh').textContent = done ? 'Play again' : 'New game'; $('fresh').classList.toggle('pale', !done); $('skip').hidden = done; $('skip').textContent = m.alive ? 'Next round' : 'Play on';
     const fried = ph === 'lobby' ? [] : s.players.filter(p => !up(p)).sort((a, b) => b.pan - a.pan);
-    $('pan').hidden = !fried.length; $('fried').replaceChildren(...fried.map(p => el('li', { className: (p.id === me ? 'me ' : '') + (res?.out.includes(p.id) ? 'new' : '') }, el('div', { pic: EGG.fried(p.av) }), el('b', {}, p.name), el('small', {}, s.usedHatch || ph === 'over' ? '' : `beat ${p.pan}`))));
+    $('pan').hidden = !fried.length; $('fried').replaceChildren(...fried.map(p => el('li', { className: (p.id === me ? 'me ' : '') + (res?.out.includes(p.id) ? 'new' : '') }, el('div', { pic: EGG.fried(p.av) }), el('b', {}, p.name), el('small', {}, done || s.usedHatch || ph === 'over' ? '' : `beat ${p.pan}`))));
     const myPlace = res && me in res.v ? 1 + s.players.filter(p => up(p) && p.id in res.v && res.v[p.id] < res.v[me]).length : 0;
-    $('panTitle').textContent = !fried.length || ph === 'over' ? '' : s.usedHatch ? 'Out' : 'Out for now. The one who beats the most players comes back in';
-    $('panNote').textContent = ph !== 'result' || before ? '' : m.alive ? (!res.hit.length ? '' : res.hit.includes(me) ? 'Do better than one of them next time.' : myPlace ? `You came ${place(myPlace)}. Safe!` : '') : s.thrown[me] ? `Yolk on the way to ${player(s.thrown[me])?.name}` : 'You still play. Pick somebody to blind with yolk next round'; $('panNote').classList.toggle('loud', aim);
+    $('panTitle').textContent = !fried.length || ph === 'over' ? '' : done || s.usedHatch ? 'Out' : 'Out for now. The one who beats the most players comes back in';
+    $('panNote').textContent = ph !== 'result' || before || done ? '' : m.alive ? (!res.hit.length ? '' : res.hit.includes(me) ? 'Do better than one of them next time.' : myPlace ? `You came ${place(myPlace)}. Safe!` : '') : s.thrown[me] ? `Yolk on the way to ${player(s.thrown[me])?.name}` : 'You still play. Pick somebody to blind with yolk next round'; $('panNote').classList.toggle('loud', aim);
     const n = s.players.length, left = s.players.filter(p => p.alive).length, hit = res?.hit || [], out = res?.out || [];
     const verb = (ids, one, many) => ids.length > 1 || ids[0] === me ? many : one;
-    $('head').textContent = ph === 'lobby' ? (n < 2 ? 'Fill the carton' : `${n} eggs in the carton`) : ph === 'hatch' ? `${nameOf(s.hatched)} hatched back in!` : ph === 'pause' ? 'The host left. Carrying on in a moment' : ph === 'over' ? (s.winner === me ? 'You are the last egg standing!' : `${nameOf(s.winner)} is the last egg standing!`)
+    $('head').textContent = ph === 'lobby' ? (n < 2 ? 'Fill the carton' : `${n} eggs in the carton`) : ph === 'hatch' ? `${nameOf(s.hatched)} hatched back in!` : ph === 'pause' ? 'The host left. Carrying on in a moment' : ph === 'over' ? (!s.winner ? `You are out! You came ${place(left + 1)}` : s.winner === me ? 'You are the last egg standing!' : `${nameOf(s.winner)} is the last egg standing!`)
       : before ? 'And the rotten egg is…' : !hit.length ? 'All the same. Nobody loses a life!' : out.length ? `${list(out)} ${verb(out, 'is', 'are')} out! ${left} left` : `${list(hit)} ${verb(hit, 'was', 'were')} worst`;
     $('side').hidden = !['lobby', 'over'].includes(ph); $('invite').hidden = ph !== 'lobby' || solo; $('setup').hidden = ph !== 'lobby'; $('ending').hidden = ph !== 'over';
     if (ph === 'lobby') {

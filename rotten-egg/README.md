@@ -5,7 +5,7 @@ A last one standing party game for 2 to 12 friends. Everyone plays the same mini
 - **Twelve mini-games:** crack an egg, flip it on time, stop a clock you cannot see, count chicks, find the odd egg, tap numbers in order, balance on a spoon, catch falling eggs, cut a shape in half, draw a circle, sneak past a fox, follow the cup.
 - **No rules to read:** before each mini-game a hand shows what to do and one line says what is at stake. Results are a list from best to worst, with the worst one in red. A new room starts with the three simplest games.
 - **Knocked out is not over:** fried eggs keep playing. They throw yolk on a survivor's screen each round, and the one that beats the most survivors hatches back in once per match (with four or more players).
-- **Computer players** fill empty places, or play a whole match with you. Alone with them, you can skip the waiting and start again when you are out.
+- **Computer players** fill empty places, or play a whole match with you. Alone with them, you can skip the waiting, and the match ends the moment you are out, so you can start again at once.
 
 ## Put it online
 
