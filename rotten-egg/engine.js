@@ -3,6 +3,7 @@
 var EGG = globalThis.EGG || (globalThis.EGG = {});
 {
   const GRACE = 3000;       // extra wait for results from slow connections
+  const AWAY = 12000;       // how long somebody may be gone before the match goes on without them
   const NONE = 3e6;         // the result of somebody who sent nothing
   const T = { first: 5600, again: 3800, result: 7500, last: 4500, hatch: 4200, pause: 6000 };
 
@@ -12,12 +13,14 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       Object.assign(this, { send, now, rnd, max });
       this.players = []; this.host = null; this.cfg = { lives: 0 }; this.nextId = 1; this.v = 1; this.dirty = false; this.sentAt = 0;
       this.phase = 'lobby'; this.end = this.span = this.round = this.quiet = 0; this.k = null; this.seed = 0;
-      this.scores = {}; this.splats = {}; this.thrown = {}; this.res = null; this.hist = []; this.bag = []; this.seen = new Set(); this.hatched = null; this.usedHatch = false; this.winner = null; this.full = 1;
+      this.scores = {}; this.splats = {}; this.thrown = {}; this.res = null; this.hist = []; this.bag = []; this.seen = new Set(); this.ready = new Set(); this.hatched = null; this.usedHatch = false; this.winner = null; this.full = 1;
     }
 
     // ---- people ----
     get(id) { return this.players.find(p => p.id === id); }
     active() { return this.players.filter(p => p.on); }
+    // Somebody who refreshed the page is back in a moment, so they still count for a little while.
+    around() { return this.players.filter(p => p.on || this.now() - p.offAt < AWAY); }
     alive() { return this.players.filter(p => p.alive); }
     running() { return !['lobby', 'over'].includes(this.phase); }
     add({ name, av, bot = false, tok = null }) {
@@ -51,7 +54,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     view(id) {
       return {
         v: this.v, ph: this.phase, me: id, host: this.host, cfg: this.cfg, left: Math.max(0, this.end - this.now()), span: this.span, round: this.round, full: this.full, k: this.k, seed: this.seed, grace: GRACE,
-        players: this.players.map(p => ({ id: p.id, name: p.name, av: p.av, slot: p.slot, bot: p.bot, on: p.on, wins: p.wins, lives: p.lives, pan: p.pan, alive: p.alive, done: p.id in this.scores })),
+        players: this.players.map(p => ({ id: p.id, name: p.name, av: p.av, slot: p.slot, bot: p.bot, on: p.on, wins: p.wins, lives: p.lives, pan: p.pan, alive: p.alive, done: p.id in this.scores, ready: this.ready.has(p.id) })),
         splats: this.splats, thrown: this.thrown, res: this.phase === 'result' ? this.res : null, hatched: this.hatched, usedHatch: this.usedHatch, winner: this.winner, hist: this.hist,
       };
     }
@@ -67,7 +70,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     // ---- the flow of a match ----
     // The only person playing is out, so nothing is left but computers playing each other.
     soloOut() { const humans = this.players.filter(p => !p.bot); return humans.length === 1 && !humans[0].alive; }
-    time(ms) { this.span = ms; this.end = this.now() + ms; }
+    time(ms) { this.ready.clear(); this.span = ms; this.end = this.now() + ms; }
     lobby() { this.phase = 'lobby'; this.end = 0; this.players = this.players.filter(p => p.on || p.offAt === this.now()); for (const p of this.players) p.alive = true; this.scores = {}; this.change(); }
     start() {
       this.players = this.players.filter(p => p.on); const n = this.players.length; if (n < 2) return;
@@ -76,9 +79,9 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       Object.assign(this, { full: lives, round: 0, quiet: 0, hist: [], splats: {}, thrown: {}, usedHatch: n < 4, winner: null, hatched: null, big: n }); this.next();
     }
     next() {
-      if (this.active().length < 2) return this.lobby(); if (this.alive().length < 2) return this.finish();
+      if (this.around().length < 2) return this.lobby(); if (this.alive().length < 2) return this.finish();
       if (!this.bag.length) { this.bag = Object.keys(EGG.GAMES); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
-      if (!this.seen.size) for (const k of ['fox', 'drop', 'mash']) this.bag.push(...this.bag.splice(this.bag.indexOf(k), 1)); // a new room starts with the games that need no explaining
+      if (!this.round) for (const k of ['fox', 'drop', 'mash']) if (!this.seen.has(k) && this.bag.includes(k)) this.bag.push(...this.bag.splice(this.bag.indexOf(k), 1)); // a new room starts with the games that need no explaining
       this.k = this.bag.pop(); this.round++; this.seed = Math.floor(this.rnd() * 1e9); this.scores = {}; this.hatched = null; this.res = null;
       this.phase = 'intro'; this.time(this.seen.has(this.k) ? T.again : T.first); this.seen.add(this.k); this.change();
     }
@@ -96,7 +99,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       const out = hit.filter(p => !p.alive).map(p => p.id), res = {}; for (const p of this.players) if (p.alive || hit.includes(p) || p.id in this.scores) res[p.id] = s(p);
       const win = hit.length ? up.find(p => s(p) === best).id : null;
       this.res = { v: res, hit: hit.map(p => p.id), out, win }; this.hist.push({ k: this.k, win: this.get(win)?.name || '', out: out.map(id => this.get(id).name) });
-      this.splats = {}; this.thrown = {}; this.phase = 'result'; this.time(this.soloOut() ? T.last : T.result); this.change();
+      this.splats = {}; this.thrown = {}; this.phase = 'result'; this.time(this.soloOut() || this.alive().length < 2 ? T.last : T.result); this.change();
     }
     after() {
       if (this.soloOut() && this.alive().length > 1) { this.phase = 'over'; this.end = 0; return this.change(); } // over, with no winner
@@ -110,14 +113,17 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     finish() { const w = this.alive()[0]; if (w) { w.wins++; this.winner = w.id; } this.phase = 'over'; this.end = 0; this.change(); }
 
     settle() { // moves on when nobody is left to wait for
-      if (this.running() && this.active().length < 2) return this.lobby();
+      if (this.running() && this.around().length < 2) return this.lobby();
+      // Everybody has pressed the button: no reason to wait for the clock.
+      if (['intro', 'result', 'hatch'].includes(this.phase) && this.ready.size && this.active().every(p => p.bot || this.ready.has(p.id))) this.end = this.now();
       if (this.phase !== 'play') return; const wait = this.active().filter(p => !(p.id in this.scores));
       if (!wait.length) this.judge(); else if (!wait.some(p => p.alive)) this.end = Math.min(this.end, this.now() + 2500);
     }
     tick() {
       const t = this.now();
-      if (this.running() && !['play', 'pause'].includes(this.phase)) for (const p of this.alive()) if (!p.on && t - p.offAt > 12000 && this.alive().length > 1) { p.alive = false; p.pan = 0; this.change(); }
+      if (this.running() && !['play', 'pause'].includes(this.phase)) for (const p of this.alive()) if (!p.on && t - p.offAt > AWAY && this.alive().length > 1) { p.alive = false; p.pan = 0; this.change(); }
       if (this.end && t >= this.end) ({ intro: () => this.play(), play: () => this.judge(), result: () => this.after(), hatch: () => this.next(), pause: () => this.next() })[this.phase]?.();
+      if (this.running() && this.around().length < 2) this.lobby();
       this.flush();
     }
 
@@ -133,8 +139,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
         case 'ping': if (m.v !== this.v && !this.dirty) this.send(id, { t: 'v', s: this.view(id) }); this.send(id, { t: 'pong' }); break;
         case 'cfg': if (boss && !this.running() && [0, 1, 2, 3].includes(m.lives)) { this.cfg = { lives: m.lives }; this.change(); } break;
         case 'start': if (boss && !this.running()) this.start(); break;
-        // Alone with the computer: no need to wait, or to watch a match you are out of.
-        case 'next': if (boss && ['result', 'hatch'].includes(this.phase) && this.active().filter(q => !q.bot).length === 1) this.end = this.now(); break;
+        case 'ready': if (m.at !== this.phase + this.round || this.ready.has(id)) break; this.ready.add(id); this.change(); this.settle(); break; // a late press from the screen before does not count
         case 'fresh': if (boss && this.active().filter(q => !q.bot).length === 1) this.start(); break;
         case 'lobby': if (boss && this.phase === 'over') this.lobby(); break;
         case 'bot': if (boss && this.phase === 'lobby') EGG.addBot(this); break;

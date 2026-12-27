@@ -102,10 +102,18 @@
   const newCode = () => Array.from({ length: 5 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random() * 20)]).join('');
   const busy = on => { for (const b of $('enter').querySelectorAll('button')) b.disabled = on; };
 
+  // Alone: the first match is gentle, the second a little less so, and from the third on it is a fair fight.
+  let ownLives = false; // the player picked a number of lives: keep it
+  function settleIn() {
+    const n = keep.get('matches') || 0, [from, to] = [[0, .35], [.1, .6], [.15, .85]][Math.min(n, 2)];
+    if (!ownLives) game.cfg = { lives: n ? 0 : 3 }; for (const p of game.players) if (p.bot) p.skill = from + Math.random() * (to - from);
+  }
+  const again = m => { if (solo && game) settleIn(); toHost(m); };
+
   async function open(kind, want) {
     EGG.sound.unlock(); keep.set('name', $('name').value.trim()); $('note').textContent = ''; view = null; me = saved?.me || null; started = '';
-    solo = kind === 'solo'; code = want || newCode();
-    if (solo) { code = null; runHost(null); for (let i = 0; i < 4; i++) EGG.addBot(game); game.start(); game.flush(); return; }
+    solo = kind === 'solo'; ownLives = false; code = want || newCode();
+    if (solo) { code = null; runHost(null); game.seen = new Set(keep.get('seen')); for (let i = 0; i < 4; i++) EGG.addBot(game); settleIn(); game.start(); game.flush(); return; }
     busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();
@@ -136,14 +144,16 @@
     if (m.t === 'v') onView(m.s); else if (m.t === 'bye') hop(); else if (m.t === 'no') quit(WHY[m.why]);
   }
   const player = id => view?.players.find(p => p.id === id), nameOf = id => id === me ? 'You' : player(id)?.name || 'Somebody', mine = () => player(me);
-  const list = ids => { const n = ids.map(nameOf); return n.length < 2 ? n[0] || '' : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
+  const list = ids => { const n = [...ids].sort((a, b) => (b === me) - (a === me)).map(nameOf); return n.length < 2 ? n[0] || '' : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
   let shown = 'home', cracked = false, crackT = 0, myResult = null;
 
   function onView(s) {
     const old = view || {}; view = s; me = s.me; if (code) keep.set('save', { code, me, view: s, at: Date.now() }, sessionStorage); endAt = performance.now() + s.left; const key = s.ph + s.round, fresh = key !== started;
     if (fresh) {
       started = key; clearTimeout(crackT);
-      if (s.ph === 'intro') { myResult = null; EGG.stage.run({ k: s.k, seed: 4242, idle: true, intro: true, me: picture(mine()) }); }
+      if (s.ph === 'intro') { myResult = null; $('champ').replaceChildren();
+        keep.set('seen', [...new Set([...keep.get('seen') || [], s.k])]); if (solo && s.round === 2) keep.set('matches', (keep.get('matches') || 0) + 1); // remembered between visits, so nobody is taught twice
+        EGG.stage.run({ k: s.k, seed: 4242, idle: true, intro: true, me: picture(mine()) }); }
       if (s.ph === 'play') {
         const r = s.round; if (mine().done) EGG.stage.run({ k: s.k, seed: 4242, idle: true, me: picture(mine()) });
         else {
@@ -152,7 +162,7 @@
         }
       }
       if (s.ph === 'result') { // everybody's result first, then the crack
-        const late = s.left < s.span - 2500; cracked = late || !s.res.hit.length; if (!cracked) { EGG.sound.play('drum'); crackT = setTimeout(() => { cracked = true; EGG.sound.play('crack'); if (view?.ph === 'result') carton(); }, 1900); }
+        const late = s.left < s.span - 2500; cracked = late || !s.res.hit.length; if (!cracked) { EGG.sound.play('drum'); crackT = setTimeout(() => { cracked = true; EGG.sound.play('crack'); if (view?.ph === 'result') carton(); if (s.res.win === me) setTimeout(() => EGG.sound.play('good'), 300); }, 1900); }
       }
       if (s.ph === 'hatch') EGG.sound.play('hatch'); if (s.ph === 'over') EGG.sound.play('win');
     }
@@ -172,12 +182,17 @@
   const picture = p => p.alive ? EGG.face(p.av, { cracks: Math.max(0, Math.min(2, view.full - p.lives)) }) : EGG.fried(p.av);
   function hud() {
     if (!view?.k || shown !== 'stage') return; const s = view, g = EGG.GAMES[s.k], intro = s.ph === 'intro', m = mine();
-    app.classList.toggle('intro', intro); $('gname').textContent = g.name; $('how').textContent = g.how;
+    app.classList.toggle('intro', intro); $('gname').textContent = g.name; $('how').textContent = g.how; $('keys').textContent = !g.tap && !['spoon', 'drop'].includes(s.k) ? '' : !g.tap ? 'Move the mouse, or use the arrow keys' : g.hold ? 'Hold the mouse button, or Space' : 'Click, or press Space'; readyButton($('begin'), 'Start now');
     $('row').replaceChildren(...s.players.filter(p => p.on || p.alive).sort((a, b) => b.alive - a.alive || a.slot - b.slot).map(p => el('li', { className: [p.done && 'done', p.id === me && 'me', !p.alive && 'pan'].filter(Boolean).join(' '), title: p.name, pic: picture(p) })));
-    const wait = s.players.filter(p => p.on && p.alive && !p.done && p.id !== me).length;
+    const slow = s.players.filter(p => p.on && p.alive && !p.done && p.id !== me), wait = slow.length;
     // What is at stake, every single round.
     $('stake').replaceChildren(...!intro ? [] : m.alive ? [`Worst of ${s.players.filter(p => p.alive).length} loses a life. You have `, lifeDots(m.lives, s.full)] : [s.usedHatch ? 'You are out, but play on and annoy them.' : 'You are out for now. Beat the others to come back in.']);
-    $('mine').textContent = intro ? '' : myResult !== null || m.done ? (myResult !== null ? EGG.show(s.k, myResult) : 'Your result is in') + (wait ? `. Waiting for ${wait} more` : '') : '';
+    $('mine').textContent = intro ? '' : myResult !== null || m.done ? (myResult !== null ? EGG.show(s.k, myResult) : 'Your result is in') + (wait ? `. Waiting for ${wait > 1 ? wait + ' more' : slow[0].name}` : '') : '';
+  }
+  // The same button on the card before a game and under the results: the next thing starts once every person has pressed it.
+  function readyButton(b, word) {
+    const left = view.players.filter(p => p.on && !p.bot && !p.ready), done = mine().ready;
+    b.disabled = done; b.textContent = !done ? word : left.length === 1 ? `Waiting for ${left[0].name}` : left.length ? `Waiting for ${left.length}` : 'Here we go';
   }
   const lifeDots = (n, of) => el('span', { className: 'lives', role: 'img', 'aria-label': `${n} of ${of} lives` }, ...Array.from({ length: of }, (_, i) => el('i', { className: i < n ? '' : 'lost' })));
   const place = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
@@ -203,7 +218,7 @@
     const lives = p => p.lives + (before && res.hit.includes(p.id) ? 1 : 0), up = p => p.alive || (before && res.out.includes(p.id));
     const inCarton = p => ph === 'lobby' || up(p);
     // Alone with the computer and knocked out: the match ends here (engine.js).
-    const done = !m.alive && ph !== 'lobby' && s.players.filter(p => !p.bot).length === 1, aim = ph === 'result' && !done && !m.alive && !before && !s.thrown[me], hits = id => Object.values(s.thrown).filter(x => x === id).length;
+    const done = !m.alive && ph !== 'lobby' && s.players.filter(p => !p.bot).length === 1, aim = ph === 'result' && !done && s.players.filter(p => p.alive).length > 1 && !m.alive && !before && !s.thrown[me], hits = id => Object.values(s.thrown).filter(x => x === id).length;
     cups($('eggs'), s.players.filter(inCarton), p => {
       const note = ph === 'lobby' ? (p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : p.wins ? '' : 'Ready') : res && p.id in res.v ? EGG.show(s.k, res.v[p.id]) : ph === 'hatch' && p.id === s.hatched ? 'Back in!' : !p.on ? 'Lost connection' : '';
       const svg = EGG.face(p.av, { cracks: ph === 'lobby' ? 0 : Math.max(0, Math.min(2, s.full - lives(p))), crown: ph === 'over' ? p.id === s.winner : ph === 'lobby' && p.wins > 0 });
@@ -214,7 +229,11 @@
       return c;
     });
     // Results read from best to worst, and the worst one is always at the bottom.
-    const show = ph === 'result'; $('eggBox').hidden = show; $('rank').hidden = !show;
+    const show = ph === 'result'; $('eggBox').hidden = show || ph === 'over'; $('rank').hidden = !show;
+    // The end: one big egg. The winner under a shower of shell, or you in the pan if you were alone and are out.
+    app.classList.toggle('over', ph === 'over'); $('champ').hidden = ph !== 'over';
+    if (ph !== 'over') $('champ').replaceChildren();
+    else if (!$('champ').firstChild) { const w = player(s.winner); $('champ').append(el('div', { className: w ? 'crowned' : '', pic: w ? EGG.face(w.av, { crown: true }) : EGG.fried(m.av) }), ...!w ? [] : Array.from({ length: 26 }, (_, i) => el('i', { style: `left:${(i * 37 + 5) % 100}%;animation-delay:${(i * 0.19 % 2.4).toFixed(2)}s;background:${['#fffaf2', '#ffb300', '#e2402f', '#ff9db5', '#8b6be0'][i % 5]}` }))); }
     if (show) {
       const list = s.players.filter(up).filter(p => p.id in res.v).sort((a, b) => res.v[a.id] - res.v[b.id] || res.hit.includes(a.id) - res.hit.includes(b.id));
       $('rank').replaceChildren(...list.map(p => {
@@ -227,28 +246,30 @@
         return li;
       }));
     }
-    const live = s.players.filter(p => p.on && !p.bot).length === 1 && boss; $('solobar').hidden = !(live && (show && !before || ph === 'hatch')); $('fresh').hidden = m.alive; $('fresh').textContent = done ? 'Play again' : 'New game'; $('fresh').classList.toggle('pale', !done); $('skip').hidden = done; $('skip').textContent = m.alive ? 'Next round' : 'Play on';
+    const live = s.players.filter(p => p.on && !p.bot).length === 1 && boss; $('solobar').hidden = !(show || ph === 'hatch'); $('solobar').classList.toggle('later', before); $('fresh').hidden = m.alive || !live; $('fresh').textContent = done ? 'Play again' : 'New game'; $('fresh').classList.toggle('pale', !done); $('skip').hidden = done; readyButton($('skip'), s.players.filter(p => p.alive).length < 2 ? 'And the winner is…' : m.alive ? 'Next round' : 'Play on');
     const fried = ph === 'lobby' ? [] : s.players.filter(p => !up(p)).sort((a, b) => b.pan - a.pan);
-    $('pan').hidden = !fried.length; $('fried').replaceChildren(...fried.map(p => el('li', { className: (p.id === me ? 'me ' : '') + (res?.out.includes(p.id) ? 'new' : '') }, el('div', { pic: EGG.fried(p.av) }), el('b', {}, p.name), el('small', {}, done || s.usedHatch || ph === 'over' ? '' : `beat ${p.pan}`))));
+    $('pan').hidden = !fried.length || ph === 'over' && !s.winner; $('fried').replaceChildren(...fried.map(p => el('li', { className: (p.id === me ? 'me ' : '') + (res?.out.includes(p.id) ? 'new' : '') }, el('div', { pic: EGG.fried(p.av) }), el('b', {}, p.name), el('small', {}, done || s.usedHatch || ph === 'over' ? '' : `beat ${p.pan}`))));
     const myPlace = res && me in res.v ? 1 + s.players.filter(p => up(p) && p.id in res.v && res.v[p.id] < res.v[me]).length : 0;
-    $('panTitle').textContent = !fried.length || ph === 'over' ? '' : done || s.usedHatch ? 'Out' : 'Out for now. The one who beats the most players comes back in';
-    $('panNote').textContent = ph !== 'result' || before || done ? '' : m.alive ? (!res.hit.length ? '' : res.hit.includes(me) ? 'Do better than one of them next time.' : myPlace ? `You came ${place(myPlace)}. Safe!` : '') : s.thrown[me] ? `Yolk on the way to ${player(s.thrown[me])?.name}` : 'You still play. Pick somebody to blind with yolk next round'; $('panNote').classList.toggle('loud', aim);
+    // How close it was: between you and the worst one, or between you and the last safe one if the worst was you.
+    const rivals = !res || before || !(me in res.v) ? [] : s.players.filter(p => p.id !== me && p.id in res.v && (p.alive || res.hit.includes(p.id)) && res.hit.includes(p.id) !== res.hit.includes(me)).map(p => res.v[p.id]), gap = rivals.length ? EGG.gap(s.k, res.v[me], Math.max(...rivals)) : '';
+    $('panTitle').textContent = !fried.length || ph === 'over' ? '' : done || s.usedHatch ? 'Out' : 'Out for now. The best one comes back in';
+    $('panNote').textContent = ph !== 'result' || before || done || !m.alive && s.players.filter(p => p.alive).length < 2 ? '' : m.alive ? (!res.hit.length ? '' : res.hit.includes(me) ? (gap ? `You missed safety by ${gap}.` : 'Beat just one of them next time.') : myPlace === 1 ? 'You won the round!' : myPlace ? `You came ${place(myPlace)}. Safe${gap ? ` by ${gap}` : ''}!` : '') : s.thrown[me] ? `Yolk on the way to ${player(s.thrown[me])?.name}` : 'You still play. Pick somebody to blind with yolk next round'; $('panNote').classList.toggle('loud', aim);
     const n = s.players.length, left = s.players.filter(p => p.alive).length, hit = res?.hit || [], out = res?.out || [];
     const verb = (ids, one, many) => ids.length > 1 || ids[0] === me ? many : one;
     $('head').textContent = ph === 'lobby' ? (n < 2 ? 'Fill the carton' : `${n} eggs in the carton`) : ph === 'hatch' ? `${nameOf(s.hatched)} hatched back in!` : ph === 'pause' ? 'The host left. Carrying on in a moment' : ph === 'over' ? (!s.winner ? `You are out! You came ${place(left + 1)}` : s.winner === me ? 'You are the last egg standing!' : `${nameOf(s.winner)} is the last egg standing!`)
-      : before ? 'And the rotten egg is…' : !hit.length ? 'All the same. Nobody loses a life!' : out.length ? `${list(out)} ${verb(out, 'is', 'are')} out! ${left} left` : `${list(hit)} ${verb(hit, 'was', 'were')} worst`;
+      : before ? 'And the rotten egg is…' : !hit.length ? 'All the same. Nobody loses a life!' : out.length ? `${list(out)} ${verb(out, 'is', 'are')} out!${left > 1 ? ` ${left} left` : ''}` : `${list(hit)} ${verb(hit, 'was', 'were')} worst`;
     $('side').hidden = !['lobby', 'over'].includes(ph); $('invite').hidden = ph !== 'lobby' || solo; $('setup').hidden = ph !== 'lobby'; $('ending').hidden = ph !== 'over';
     if (ph === 'lobby') {
       $('codeBig').textContent = code || ''; $('share').hidden = !navigator.share;
       $('lives').disabled = !boss; for (const b of $('lives').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.value === s.cfg.lives);
       $('addBot').hidden = !boss || n >= EGG.config.maxPlayers; $('start').hidden = !boss; $('start').disabled = n < 2; $('startNote').textContent = !boss ? 'The host starts the game.' : n < 2 ? 'Add a computer player or invite somebody.' : '';
     }
-    if (ph === 'over') { $('hist').replaceChildren(...s.hist.map(h => el('li', {}, el('b', {}, EGG.GAMES[h.k].name), el('span', {}, h.win ? `${h.win} won` : 'Dead heat', h.out.length ? el('em', {}, `${h.out.join(', ')} fried`) : null)))); $('again').hidden = $('toLobby').hidden = !boss; $('overNote').hidden = boss; }
+    if (ph === 'over') { $('hist').replaceChildren(...s.hist.map(h => el('li', {}, el('b', {}, EGG.GAMES[h.k].name), el('span', {}, h.win ? `${h.win} won` : 'Dead heat', h.out.length ? el('em', {}, `${h.out.join(', ')} fried`) : null)))); $('again').hidden = $('toLobby').hidden = !boss; $('overNote').hidden = boss; $('toLobby').textContent = solo ? 'Change players' : 'Back to the room'; }
   }
   const link = () => (EGG.config.shareBase || location.href.split('#')[0]) + '#' + code;
-  for (const b of $('lives').querySelectorAll('button')) b.onclick = () => toHost({ t: 'cfg', lives: +b.value });
-  $('skip').onclick = () => toHost({ t: 'next' }); $('fresh').onclick = () => toHost({ t: 'fresh' });
-  $('start').onclick = $('again').onclick = () => toHost({ t: 'start' }); $('toLobby').onclick = () => toHost({ t: 'lobby' }); $('addBot').onclick = () => toHost({ t: 'bot' });
+  for (const b of $('lives').querySelectorAll('button')) b.onclick = () => { ownLives = true; toHost({ t: 'cfg', lives: +b.value }); };
+  $('skip').onclick = $('begin').onclick = () => toHost({ t: 'ready', at: view.ph + view.round }); $('fresh').onclick = () => again({ t: 'fresh' });
+  $('start').onclick = $('again').onclick = () => again({ t: 'start' }); $('toLobby').onclick = () => toHost({ t: 'lobby' }); $('addBot').onclick = () => toHost({ t: 'bot' });
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link()); $('copy').textContent = 'Link copied'; } catch { $('inviteText').textContent = link(); $('copy').textContent = 'Copy it from above'; } setTimeout(() => { $('copy').textContent = 'Copy the link'; }, 2500); };
   $('share').onclick = () => navigator.share({ title: 'Rotten Egg', text: 'Last one in is a rotten egg', url: link() }).catch(() => {});
 
