@@ -1,6 +1,6 @@
 // Plays whole games without a browser: node test.js
 const assert = require('assert');
-for (const f of ['words', 'sketches', 'doodles', 'eye', 'talk', 'engine', 'bots', 'run', 'ink', '../shared/net']) require('./' + f + '.js');
+for (const f of ['words', 'sketches', 'doodles', 'eye', 'talk', 'clean', 'engine', 'bots', 'run', 'ink', '../shared/net']) require('./' + f + '.js');
 const DJ = globalThis.DJ, file = require('fs').readFileSync(__dirname + '/eye.bin');
 DJ.openEye(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 let clock = 0; const box = {};
@@ -224,5 +224,25 @@ test('a round is one turn each, and everyone is told which turn it is', () => {
   const g = make(), ps = ['A', 'B', 'C', 'D', 'E'].map(name => g.add({ name })); g.start(); g.flush();
   for (let turn = 1; turn <= 5; turn++) { const s = last(ps[0].id); assert.deepEqual([s.round, s.turnNo, s.turns], [1, turn, 5]); g.pick(0); g.endDraw('time'); g.next(); g.flush(); }
   assert.deepEqual([last(ps[0].id).round, last(ps[0].id).turnNo], [2, 1]);
+});
+test('public rooms start by themselves, nobody is in charge, and computer players make up the numbers', () => {
+  const g = make(), bots = new DJ.Bots(g); g.public = true; g.max = 8; const a = g.add({ name: 'A' });
+  run(g, 2500, bots); assert.equal(g.phase, 'choose'); assert.equal(g.players.filter(p => p.bot).length, 2);
+  const b = g.add({ name: 'B' }); assert.equal(g.turns, 4, 'somebody who arrives gets a turn in this round'); assert(g.queue.includes(b.id));
+  const cfg = JSON.stringify(g.cfg); g.handle(a.id, { t: 'cfg', c: { ...g.cfg, secs: 180 } }); assert.equal(JSON.stringify(g.cfg), cfg, 'the first one in cannot change the settings');
+  g.handle(a.id, { t: 'kick', who: b.id }); assert(g.get(b.id).on, 'or throw anybody out alone');
+  const c = g.add({ name: 'C' }); let gone = null; g.onkick = q => { gone = q.id; };
+  g.handle(b.id, { t: 'kick', who: a.id }); assert.equal(gone, null); g.handle(c.id, { t: 'kick', who: a.id }); assert.equal(gone, a.id, 'two others can remove even the first one in');
+});
+test('public rooms: an artist who never draws does not hold everyone up, and chat cannot be flooded', () => {
+  const g = make(), [a, b, c] = ['A', 'B', 'C'].map(name => g.add({ name })); g.public = true; run(g, 2500); g.pick(0); run(g, 26000); assert.equal(g.phase, 'reveal'); assert.equal(g.why, 'idle');
+  const before = box[b.id].filter(m => m.t === 'chat' && m.k === 'say').length; for (let i = 0; i < 20; i++) g.handle(a.id, { t: 'say', text: 'spam ' + i });
+  assert.equal(box[b.id].filter(m => m.t === 'chat' && m.k === 'say').length - before, 6);
+});
+test('public rooms take swearing, links and numbers out of chat and names', () => {
+  for (const bad of ['fuck you', 'f u c k', 'sh1t', 'chutiya hai', 'bhosdike', 'see www.evil.com', 'call 98765 43210', 'add me @someone', 'mail me a@b.com', 'fuuuuck']) assert(DJ.clean(bad).includes('***'), bad);
+  for (const fine of ['a class act', 'grape', 'cockroach', 'peacock', 'assassin', 'it is 100 points', 'bahut badhiya', 'a b c']) assert.equal(DJ.clean(fine), fine);
+  for (const w of [...DJ.words, ...DJ.desi]) assert.equal(DJ.clean(w.word), w.word, 'a word of the game is filtered: ' + w.word);
+  const g = make(); g.public = true; assert.equal(g.add({ name: 'fucker' }).name, 'Mystery Mango');
 });
 console.log(n + ' tests passed');

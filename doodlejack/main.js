@@ -32,28 +32,34 @@
   };
   const token = () => joinTok ||= keep.get('tok', sessionStorage) || (t => (keep.set('tok', t, sessionStorage), t))(Math.random().toString(36).slice(2) + Date.now().toString(36));
   const myName = () => NAME($('name').value);
+  // Lets a public room keep out somebody who was voted out, even from a new tab. Sent only to public rooms.
+  const device = () => keep.get('dev') || (d => (keep.set('dev', d), d))(Math.random().toString(36).slice(2) + Date.now().toString(36));
+  const OPEN_SEATS = 8, avoid = new Set(); // public rooms this player has been voted out of or has left over someone
+  const thrownOut = () => { avoid.add(code); quit(WHY.voted); };
   const otherFace = () => { let av; do av = DJ.botFace(); while (String(av) === String(face)); return av; };
   const castName = () => DJ.CAST[(face[5] | 0) - 1]?.name || '';
 
   function runHost(p, from) {
-    port = p; conns = new Map(); const seen = new Map(), banned = new Set();
+    port = p; conns = new Map(); const seen = new Map(), banned = new Set(), open = DJ.isPublic(code);
     game = new DJ.Game({ max: DJ.config.maxPlayers, send: (id, m) => { if (id === me) { const c = clone(m); queueMicrotask(() => onMessage(c)); } else { const c = conns.get(id); if (c !== undefined) p?.send(c, m); } } });
-    bots = new DJ.Bots(game);
+    game.public = open; bots = new DJ.Bots(game);
     // Words this browser has already hosted come up again only when the rest run out.
     game.used = new Set(keep.get('used') || []); game.onword = used => keep.set('used', [...used].slice(-700));
     if (from) game.adopt(from, me, token()); else me = game.add({ name: myName(), av: face, tok: token() }).id;
     const who = c => { for (const [id, x] of conns || []) if (x === c) return id; };
-    game.onkick = q => { if (q.tok) banned.add(q.tok); const c = conns.get(q.id); if (c !== undefined) p?.send(c, { t: 'no', why: 'removed' }); conns.delete(q.id); };
+    game.onkick = q => { if (q.id === me) return queueMicrotask(thrownOut); if (q.tok) banned.add(q.tok); if (q.dev) banned.add(q.dev); const c = conns.get(q.id); if (c !== undefined) p?.send(c, { t: 'no', why: 'removed' }); conns.delete(q.id); };
     if (p) {
       p.onmsg = (c, m) => {
         if (!game) return; // we have left; the connection is just closing
         seen.set(c, Date.now());
         if (m.t === 'hello') {
           if (who(c)) return;
-          if (banned.has(m.tok)) return p.send(c, { t: 'no', why: 'removed' });
+          if (banned.has(m.tok) || banned.has(m.dev)) return p.send(c, { t: 'no', why: 'removed' });
+          if (open && !game.players.some(q => q.tok === m.tok) && game.active().filter(q => !q.bot).length >= OPEN_SEATS) return p.send(c, { t: 'no', why: 'full' });
           let q = game.players.find(q => q.tok && q.tok === m.tok) || game.players.find(q => q.id === m.id && !q.tok && !q.bot && !q.on);
           if (q) q.tok = m.tok; else q = game.add({ name: m.name, av: m.av, tok: m.tok });
           if (!q) return p.send(c, { t: 'no', why: 'full' });
+          q.dev = String(m.dev || '').slice(0, 40);
           conns.set(q.id, c); p.send(c, { t: 'welcome', id: q.id }); if (!q.on) game.back(q.id);
           game.flush(); p.send(c, { t: 'v', s: game.view(q.id) }); game.ops(q.id, 0); return;
         }
@@ -85,7 +91,7 @@
   function stopHost() { stopLoop?.(); stopLoop = null; game = bots = conns = null; }
 
   async function connect() {
-    const p = await DJ.net().join(code); port = p; missed = 0;
+    const p = await DJ.net(code).join(code); port = p; missed = 0;
     await new Promise((ok, no) => {
       const t = setTimeout(() => { p.close(); no(Object.assign(new Error(), { code: 'offline' })); }, 9000);
       p.onmsg = m => {
@@ -93,7 +99,7 @@
         if (m.t === 'welcome') { clearTimeout(t); me = m.id; p.onmsg = onMessage; ok(); }
       };
       p.onclose = () => { clearTimeout(t); no(Object.assign(new Error(), { code: 'offline' })); };
-      p.send({ t: 'hello', name: myName(), av: face, tok: token(), id: me });
+      p.send({ t: 'hello', name: myName(), av: face, tok: token(), id: me, dev: DJ.isPublic(code) ? device() : '' });
     });
     p.onclose = () => { if (port === p) hop(); };
   }
@@ -107,9 +113,9 @@
     await wait(500); // let the old room finish closing
     while (Date.now() - t0 < 80000 && code === room) {
       try { await connect(); return done(); } catch (e) {
-        if (['full', 'removed'].includes(e.code)) { done(); return quit(WHY[e.code]); }
+        if (['full', 'removed'].includes(e.code)) { done(); if (e.code === 'removed') avoid.add(room); return quit(WHY[e.code]); }
         if (e.code === 'noroom' && last && Date.now() - t0 > rank * 4000) {
-          try { const p = await DJ.net().host(room); if (code !== room) { p.close(); return done(); } runHost(p, last); return done(); } catch { /* somebody was quicker: join them */ }
+          try { const p = await DJ.net(room).host(room); if (code !== room) { p.close(); return done(); } runHost(p, last); return done(); } catch { /* somebody was quicker: join them */ }
         }
       }
       await wait(1000);
@@ -118,6 +124,7 @@
   }
   const WHY = {
     noroom: 'That room is not open. Check the code, or create your own room.', full: 'That room is full.', removed: 'The host removed you from that room.',
+    voted: 'The others voted you out of that room.', busy: 'Every public room is full right now. Try again in a minute, or create your own.',
     offline: 'Could not connect. Check your internet. If it works, we are very busy right now, so try again later.', blocked: 'Your network blocked the connection. Try mobile data or another Wi-Fi.',
   };
   const newCode = () => Array.from({ length: 5 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random() * 20)]).join('');
@@ -130,16 +137,34 @@
     busy(true); $('note').textContent = kind === 'join' ? 'Joining…' : 'Opening your room…';
     try {
       if (kind === 'join') await connect();
-      else for (let i = 0; ; i++) try { runHost(await DJ.net().host(code)); break; } catch (e) { if (e.code !== 'taken' || i > 3) throw e; if (want) { await connect(); break; } code = newCode(); }
+      else for (let i = 0; ; i++) try { runHost(await DJ.net(code).host(code)); break; } catch (e) { if (e.code !== 'taken' || i > 3) throw e; if (want) { await connect(); break; } code = newCode(); }
       $('note').textContent = ''; keep.set('room', code, sessionStorage); setHash(code);
       navigator.wakeLock?.request('screen').catch(() => {});
     } catch (e) { port?.close(); port = null; code = null; $('note').textContent = WHY[e.code] || WHY.offline; if (e.code === 'noroom') { $('code').value = want; showJoin(true); } }
     busy(false);
   }
+  // Play: join a public room that has people and a free seat, or else open one. No friends needed.
+  async function playAnyone() {
+    DJ.sound.unlock(); keep.set('name', $('name').value.trim()); view = null; me = null; arch.clear(); $('chat').replaceChildren(); solo = false;
+    busy(true); $('note').textContent = 'Finding people…';
+    const rooms = DJ.PUBLIC.filter(c => !avoid.has(c)); let in_ = false, last = 'busy';
+    const enter = async c => { code = c; me = null; try { await connect(); in_ = true; } catch (e) { port?.close(); port = null; if (e.code === 'offline' || e.code === 'blocked') throw e; } };
+    try {
+      for (const c of rooms) { await enter(c); if (in_) break; }
+      for (const c of rooms) {
+        if (in_) break;
+        code = c;
+        try { const p = await DJ.net(c).host(c); runHost(p); in_ = true; } catch (e) { if (e.code !== 'taken') throw e; await enter(c); }
+      }
+    } catch (e) { last = e.code; }
+    if (in_) { $('note').textContent = ''; keep.set('room', code, sessionStorage); setHash(code); navigator.wakeLock?.request('screen').catch(() => {}); }
+    else { code = null; $('note').textContent = WHY[last] || WHY.offline; }
+    busy(false);
+  }
   const setHash = h => { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* not allowed here */ } };
   function quit(why = '') {
     if (game) for (const [, c] of conns) port?.send(c, { t: 'bye' }); else port?.send({ t: 'bye' });
-    const p = port; port = null; code = null; stopHost(); setTimeout(() => p?.close(), 150);
+    const p = port; port = null; code = null; muted.clear(); cv.classList.remove('reported'); stopHost(); setTimeout(() => p?.close(), 150);
     view = null; me = null; solo = false; keep.set('room', null, sessionStorage); keep.set('view', null, sessionStorage); setHash(''); label(); $('note').textContent = why; screen('home');
   }
   addEventListener('pagehide', () => { if (game && conns) for (const [, c] of conns) port?.send(c, { t: 'bye' }); else port?.send({ t: 'bye' }); });
@@ -165,12 +190,13 @@
       case 'wall': if (view?.did === m.d) { wall = m; hangWall(); } break;
       case 'hit': flash(`Yes! ${m.word}. ${m.secs} more seconds`, 'good'); DJ.sound.play('mine'); break;
       case 'bye': hop(); break;
-      case 'no': quit(WHY[m.why]); break;
+      case 'no': if (m.why === 'removed' && DJ.isPublic(code)) { avoid.add(code); quit(WHY.voted); } else quit(WHY[m.why]); break;
     }
   }
   const player = id => view?.players.find(p => p.id === id), nameOf = id => id === me ? 'You' : player(id)?.name || 'Someone';
   let old = {};
   function onView(s) {
+    if (DJ.isPublic(code)) for (const p of s.players) p.name = DJ.clean(p.name);
     old = shown === 'home' ? {} : view || {}; view = s; me = s.me; if (!solo) keep.set('view', s, sessionStorage);
     const t = performance.now(); endAt = t + s.left; prankEnd = s.prank ? t + s.prank.left : 0; coolEnd = s.cool ? t + s.cool : 0;
     if (s.did !== did) { did = s.did; ink.set([]); pen = null; buffer = []; sent = null; handed = false; wall = null; }
@@ -196,15 +222,15 @@
   let shown = 'home';
   function screen(s) {
     if (shown !== s) { shown = s; app.dataset.screen = document.documentElement.dataset.at = s; scrollTo(0, 0); if (s === 'home') startDemo(); else stopDemo(); }
-    $('where').textContent = s === 'home' || s === 'lobby' ? '' : view?.run ? 'Beat the clock' : solo ? 'Practice game' : `Room ${code}`; $('where').disabled = solo; $('where').title = solo ? '' : 'Copy the link to this room';
+    $('where').textContent = s === 'home' || s === 'lobby' ? '' : view?.run ? 'Beat the clock' : solo ? 'Practice game' : DJ.isPublic(code) ? 'Public room' : `Room ${code}`; $('where').disabled = solo; $('where').title = solo ? '' : 'Copy the link to this room';
     if (s !== 'game') $('bubbles').replaceChildren();
   }
 
   // ---------------- lobby ----------------
   const link = () => (DJ.config.shareBase || location.href.split('#')[0]) + '#' + code;
   function lobby() {
-    const s = view, boss = s.host === me, people = s.players;
-    document.querySelector('.invite').hidden = solo; $('codeBig').textContent = code || '';
+    const s = view, open = DJ.isPublic(code), boss = s.host === me && !open, people = s.players;
+    document.querySelector('.invite').hidden = solo; $('opts').hidden = open; $('codeBig').textContent = code || '';
     $('share').hidden = !navigator.share;
     $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
     $('crowd').replaceChildren(...people.map(p => el('li', {}, pic(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''),
@@ -212,7 +238,7 @@
     $('addBot').hidden = !boss || people.length >= DJ.config.maxPlayers;
     options(s.cfg, boss, people.length);
     $('start').hidden = !boss; $('start').disabled = people.length < 2; $('start').textContent = people.length < 2 ? 'Waiting for one more player' : 'Start the game';
-    $('startNote').textContent = !boss ? 'The host starts the game.' : people.length < 2 ? 'You need at least one more player.' : ''; $('startNote').hidden = !$('startNote').textContent;
+    $('startNote').textContent = open ? 'The game starts by itself in a moment.' : !boss ? 'The host starts the game.' : people.length < 2 ? 'You need at least one more player.' : ''; $('startNote').hidden = !$('startNote').textContent;
   }
   // Built again only when something in it changed, so an open menu never closes under your finger.
   function options(c, boss, people) {
@@ -258,11 +284,11 @@
     $('players').replaceChildren(...list.map(p => {
       const li = el('li', { className: [p.id === me && 'me', p.got && 'got', p.id === s.turn && 'turn', !p.on && 'off'].filter(Boolean).join(' ') },
         el('button', { type: 'button', onclick: () => person(p.id), 'aria-label': `${p.name}, ${p.score} points` }, el('span', { className: 'rank' }, '#' + rank(p)), pic(p),
-          el('div', {}, el('b', {}, p.name, p.id === me ? el('em', {}, ' (you)') : null), el('small', {}, s.run ? p.bot ? 'Guessing' : `${p.score} word${p.score === 1 ? '' : 's'}` : p.score, s.run ? '' : el('span', { className: 'unit' }, ` points${['vote', 'judge'].includes(s.ph) && p.voted ? ', voted' : s.ph === 'duel' && p.in ? ', done' : ''}`))),
+          el('div', {}, el('b', {}, p.name, p.id === me ? el('em', {}, ' (you)') : null), el('small', {}, s.run ? p.bot ? 'Guessing' : `${p.score} word${p.score === 1 ? '' : 's'}` : p.score, s.run ? '' : el('span', { className: 'unit' }, DJ.isPublic(code) && p.bot ? ', computer' : ` points${['vote', 'judge'].includes(s.ph) && p.voted ? ', voted' : s.ph === 'duel' && p.in ? ', done' : ''}`))),
           p.delta ? el('span', { className: 'plus' }, '+' + p.delta) : p.id === s.turn ? el('span', { className: 'busy', pic: DJ.icons.pen }) : null));
       li.dataset.id = p.id; return li;
     }));
-    if (!solo && code) $('players').append(el('li', { className: 'more' }, el('button', { type: 'button', onclick: copyRoom }, el('b', {}, 'Copy the link'), el('small', {}, `Room ${code}`))));
+    if (!solo && code && !DJ.isPublic(code)) $('players').append(el('li', { className: 'more' }, el('button', { type: 'button', onclick: copyRoom }, el('b', {}, 'Copy the link'), el('small', {}, `Room ${code}`))));
     $('round').replaceChildren(...s.run ? [`Best ${Math.max(s.run.best, s.run.score)}`] : [`Round ${s.round}\u00a0of\u00a0${s.cfg.rounds}`, el('small', {}, `Turn ${s.turnNo}\u00a0of\u00a0${s.turns}`)]);
 
     // The one button that goes with the pen sits at the top corner of the board, where nothing else moves.
@@ -283,6 +309,7 @@
     const c = $('ink'), pk = s.prank?.k;
     c.className = [canDraw() && 'mine', s.ph === 'duel' && !handed && s.du.tw === 'blind' && 'ghost', s.ph === 'draw' && mine && ['flip', 'ghost', 'quake'].includes(pk) && pk].filter(Boolean).join(' ');
     if (fresh || old.turn !== s.turn || s.ph === 'reveal') cover(mine, art); else if (s.ph === 'judge') hangWall();
+    hide(); $('flag').hidden = !DJ.isPublic(code) || mine || !['draw', 'choose'].includes(s.ph) || !!player(s.turn)?.bot;
     deck(mine, art); pack(); if (fresh) $('chat').scrollTop = 1e6;
     app.classList.toggle('drawing', canDraw()); $('game').classList.toggle('run', !!s.run); $('game').classList.toggle('crowded', s.ph === 'vote' && s.fk.order.length > 5); $('game').style.setProperty('--row', s.ph === 'vote' ? 116 + 50 * Math.ceil((s.fk.order.length - 1) / 4) + 'px' : '166px'); $('say').hidden = !!s.run; $('msg').placeholder = s.ph === 'draw' && !mine && !s.word ? 'Type your guess' : 'Say something';
   }
@@ -297,7 +324,7 @@
   // The end of a turn. The drawing stays in full view, so the bar above it turns yellow and says how it went. The points are next to the names.
   function outcome(s) {
     const got = s.players.filter(p => p.got).length, r = s.rev, mine = player(me)?.delta;
-    const how = s.fk ? { escaped: `${nameOf(r.faker)} faked it and got away`, stole: 'The faker was caught, but knew the word', caught: 'The faker was caught' }[r.why] : r.why === 'all' ? 'Everyone got it' : r.why === 'left' ? 'The artist left' : got ? `${got} of ${s.players.filter(p => p.on && p.id !== s.turn).length} got it` : 'Nobody got it';
+    const how = s.fk ? { escaped: `${nameOf(r.faker)} faked it and got away`, stole: 'The faker was caught, but knew the word', caught: 'The faker was caught' }[r.why] : r.why === 'all' ? 'Everyone got it' : r.why === 'left' ? 'The artist left' : r.why === 'idle' ? 'The artist never started' : got ? `${got} of ${s.players.filter(p => p.on && p.id !== s.turn).length} got it` : 'Nobody got it';
     return how + (mine ? `, +${mine} for you` : '');
   }
   const LEVELS = ['', 'Easy', 'Medium, 1.5× points', 'Hard, 2× points'];
@@ -414,14 +441,23 @@
   // Tap a player: mute them, or ask for them to go.
   const muted = new Set(); let about = null;
   function person(id) {
-    const p = player(id); if (!p) return; about = id; const boss = view.host === me, self = id === me;
-    $('cardFace').innerHTML = DJ.face(p.av); $('cardName').textContent = p.name; $('cardNote').textContent = self ? 'That’s you.' : id === view.host ? 'Runs this room.' : p.bot ? 'A computer player.' : '';
-    $('cardMute').hidden = self || p.bot; $('cardMute').textContent = muted.has(id) ? 'Hear them again' : 'Mute'; 
-    $('cardOut').hidden = self || id === view.host || !boss && (p.bot || view.players.filter(q => q.on && !q.bot).length < 3); $('cardOut').textContent = boss ? 'Remove from the room' : 'Vote to remove';
+    const p = player(id); if (!p) return; about = id; const open = DJ.isPublic(code), boss = view.host === me && !open, self = id === me;
+    $('cardFace').innerHTML = DJ.face(p.av); $('cardName').textContent = p.name; $('cardNote').textContent = self ? 'That’s you.' : id === view.host && !open ? 'Runs this room.' : p.bot ? 'A computer player.' : '';
+    $('cardMute').hidden = self || p.bot; $('cardMute').textContent = muted.has(id) ? 'Hear them again' : 'Mute';
+    $('cardGo').hidden = !open || self || p.bot;
+    $('cardOut').hidden = self || id === view.host && !open || !boss && (p.bot || !open && view.players.filter(q => q.on && !q.bot).length < 3); $('cardOut').textContent = boss ? 'Remove from the room' : open ? 'Report' : 'Vote to remove';
+    if (open && !self && !p.bot) $('cardNote').textContent = 'Reporting hides them for you. Two reports or more, from at least half the room, remove them.';
     $('card').showModal();
   }
   $('cardMute').onclick = () => { if (!muted.delete(about)) muted.add(about); $('card').close(); };
-  $('cardOut').onclick = () => { toHost({ t: 'kick', who: about }); $('card').close(); };
+  $('cardOut').onclick = () => {
+    if (DJ.isPublic(code)) { muted.add(about); hide(); flash('Reported. You won’t see or hear them.'); }
+    toHost({ t: 'kick', who: about }); $('card').close();
+  };
+  // In a public room, leave this one and find another.
+  $('cardGo').onclick = () => { $('card').close(); avoid.add(code); quit(); playAnyone(); };
+  // A reported player's drawing is not shown.
+  const hide = () => cv.classList.toggle('reported', !!view && muted.has(view.turn));
   $('cardShut').onclick = () => $('card').close();
   let flashT; function flash(t, kind = '') { $('flash').textContent = t; $('flash').dataset.kind = kind; $('flash').classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => $('flash').classList.remove('on'), 2600); }
 
@@ -490,6 +526,7 @@
   // ---------------- chat ----------------
   function chat(m) {
     if (muted.has(m.by) && ['say', 'secret'].includes(m.k)) return;
+    if (DJ.isPublic(code) && m.text) m.text = DJ.clean(m.text);
     if (m.by !== me && ['say', 'secret', 'ok'].includes(m.k)) bubble(m.by, m.k === 'ok' ? 'Got it!' : m.text, m.k);
     const li = el('li', { className: m.k === 'prank' ? 'prank-line' : m.k });
     if (['sys', 'close', 'turn', 'word'].includes(m.k)) li.textContent = m.text; else li.append(el('b', {}, nameOf(m.by)), m.k === 'ok' || m.k === 'prank' ? ' ' + m.text : ': ' + m.text);
@@ -502,6 +539,7 @@
   // ---------------- the end: podium, awards, gallery ----------------
   // The end of a run alone: how many, whether it is a record, and what it won.
   function finishRun() {
+    $('nextNote').hidden = true;
     const s = view, n = s.run.score, old = keep.get('best') || 0, best = Math.max(old, n), won = DJ.CAST.filter(c => c.need && c.need > old && c.need <= n), next = DJ.CAST.find(c => c.need > best); keep.set('best', best);
     $('winner').textContent = `${n} word${n === 1 ? '' : 's'}`; $('rest').replaceChildren();
     const show = c => el('button', { type: 'button', className: 'prize', onclick: e => { face = [...c.av]; drawFace(); game.players[0].av = face; e.currentTarget.replaceChildren(pic(c), el('b', {}, `You are the ${c.name.toLowerCase()} now`)); } }, pic(c), el('b', {}, `You won the ${c.name.toLowerCase()}`), 'Tap to play as them');
@@ -512,7 +550,8 @@
   }
   function finish() {
     if (view.run) return finishRun(); $('allGif').hidden = false;
-    const s = view, top = [...s.players].sort((a, b) => b.score - a.score), boss = s.host === me;
+    const s = view, top = [...s.players].sort((a, b) => b.score - a.score), boss = s.host === me && !DJ.isPublic(code);
+    $('nextNote').hidden = !DJ.isPublic(code);
     $('podium').replaceChildren(...[1, 0, 2].filter(i => top[i]).map(i => el('div', { className: 'p' + (i + 1) }, pic(top[i]), top[i].name, el('div', { className: 'step' }, String(top[i].score)))));
     $('rest').replaceChildren(...top.slice(3).map((p, i) => el('li', {}, `${i + 4}.`, pic(p), `${p.name}, ${p.score}`)));
     $('awards').hidden = !s.awards.length; $('awards').replaceChildren(...s.awards.map(a => el('div', {}, el('b', {}, a.name), `${a.who}, ${a.what}`)));
@@ -584,7 +623,7 @@
   }
   function stopDemo() { stopReplay?.(); demoT?.forEach(clearTimeout); demoT = null; }
   const hashCode = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z]{5}$/) || [''])[0];
-  function label() { const h = hashCode(); $('go').textContent = h ? `Join room ${h}` : 'Create a room'; $('go').parentElement.classList.toggle('linked', !!h); $('showJoin').textContent = h ? 'Join a different room' : 'Join a room'; showJoin(false); $('code').value = ''; $('code').placeholder = h ? 'Another room code' : 'Room code'; const b = keep.get('best'); $('runBest').textContent = b ? `Your best: ${b}` : 'The computer guesses'; }
+  function label() { const h = hashCode(); $('go').textContent = h ? `Join room ${h}` : 'Create a room'; $('go').parentElement.classList.toggle('linked', !!h); $('showJoin').textContent = h ? 'Join a different room' : 'Join a room'; showJoin(false); $('play').hidden = !!h; $('code').value = ''; $('code').placeholder = h ? 'Another room code' : 'Room code'; const b = keep.get('best'); $('runBest').textContent = b ? `Your best: ${b}` : 'The computer guesses'; }
   // The code box only appears for somebody who says they want to join.
   const showJoin = on => { $('joinBox').hidden = !on; $('showJoin').setAttribute('aria-expanded', on); };
   $('showJoin').onclick = () => { showJoin($('joinBox').hidden); $('note').textContent = ''; if (!$('joinBox').hidden) $('code').focus(); };
@@ -609,6 +648,7 @@
   // A link to a room that has closed opens it again, so old invites keep working.
   async function joinLink(h) { await open('join', h); if (!code && $('note').textContent === WHY.noroom) { $('code').value = ''; await open('host', h); } }
   $('join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z]{5}$/.test(c)) open('join', c); else { $('note').textContent = 'A room code has five letters.'; $('code').focus(); } };
+  $('play').onclick = playAnyone; $('flag').onclick = () => person(view.turn);
   $('solo').onclick = () => open('solo'); $('run').onclick = runAlone;
   $('leave').onclick = () => quit(); $('logo').onclick = () => { if (shown !== 'home' && (shown !== 'game')) quit(); };
   const muteText = () => { $('mute').textContent = DJ.sound.off ? 'Sound off' : 'Sound on'; press($('mute'), DJ.sound.off); };
