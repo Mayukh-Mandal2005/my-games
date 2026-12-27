@@ -17,6 +17,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     jump: () => note(300, 0, .16, 'triangle', .2, 1100),
     bell: () => { note(1320, 0, .5, 'sine', .16); note(1980, 0, .3, 'sine', .07); },
     good: () => [523, 659, 784].forEach((f, i) => note(f, i * .06, .14)),
+    best: () => [659, 784, 988, 1319].forEach((f, i) => note(f, .12 + i * .07, .16, 'square', .07)),
     bad: () => note(190, 0, .22, 'sawtooth', .1, 90),
     chop: () => note(900, 0, .07, 'square', .08, 200),
     fox: () => note(90, 0, .35, 'sawtooth', .13, 70),

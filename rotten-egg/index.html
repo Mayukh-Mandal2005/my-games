@@ -32,12 +32,13 @@
       <p class="lead">Everyone plays the same ten-second game. The worst egg cracks. Last one standing wins.</p>
       <form id="enter">
         <div class="you">
-          <button id="face" type="button" aria-label="Change your egg"></button>
+          <div><button id="face" type="button" aria-label="Change your egg"></button><span id="faceWord" aria-hidden="true">Change</span></div>
           <label>Your name<input id="name" maxlength="12" autocomplete="off" placeholder="Type a name"></label>
         </div>
         <div class="pair with-friends"><button id="go" class="big" type="submit">Create a room</button><button id="showJoin" class="big pale" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
         <div id="joinBox" class="or with-friends" hidden><label for="code" class="hide">Room code</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button id="join" class="mid" type="button">Join</button></div>
         <button id="solo" class="big pale" type="button">Play the computer</button>
+        <button id="showBests" class="fb-link" type="button" hidden>My best results</button>
         <p id="note" role="status"></p>
         <button type="button" class="fb-open fb-link">Send feedback</button>
       </form>
@@ -58,6 +59,7 @@
       <p id="panNote"></p>
       <ol id="rank"></ol>
       <div id="champ" hidden></div>
+      <div id="goal"></div>
       <div class="box" id="eggBox"><ul id="eggs" class="carton"></ul></div>
       <p id="panTitle"></p>
       <div id="pan"><ul id="fried"></ul></div>
@@ -85,6 +87,9 @@
       </div>
     </section>
   </main>
+  <dialog id="lookBox" class="sheet" aria-labelledby="lookTitle"><h2 id="lookTitle">Dress your egg</h2><div id="lookTop"><div id="lookNow"></div><div><p id="lookCount"></p><button id="lookRandom" class="mid" type="button">Surprise me</button></div></div><div id="looks"></div><button id="lookDone" class="big" type="button">Done</button></dialog>
+  <dialog id="hatchBox" class="sheet" aria-labelledby="hatchHead"><h2 id="hatchHead" aria-live="polite"></h2><p id="hatchNote"></p><button id="hatchEgg" type="button" aria-label="Crack the egg"></button><div class="row"><button id="hatchWear" class="big" type="button">Wear it</button><button id="hatchLater" class="big line" type="button">Later</button></div></dialog>
+  <dialog id="bestBox" class="sheet" aria-labelledby="bestTitle"><h2 id="bestTitle">My best results</h2><ul id="bestList"></ul><button id="closeBests" class="big" type="button">Close</button></dialog>
   <div id="lost" role="alert"><div><h2>Reconnecting</h2><p id="lostText"></p></div></div>
 </div>
 <script src="../shared/nickname.js"></script>
@@ -97,6 +102,7 @@
 <script src="net.js"></script>
 <script src="sound.js"></script>
 <script src="faces.js"></script>
+<script src="closet.js"></script>
 <script src="stage.js"></script>
 <script src="../shared/rooms-ui.js"></script>
 <script src="main.js"></script>

@@ -1,4 +1,4 @@
-// The twelve mini-games. Each one runs on the player's own device and measures its own
+// The fourteen mini-games. Each one runs on the player's own device and measures its own
 // time, so a slow connection never costs anybody the round. Results are one number, lower is better.
 //   secs: time limit   show(v): the result in words   bot(r, s): [result, ms until sent] for a computer player
 //   make(S): starts a game and returns { draw(t, dt), down(x, y, t), move(x, y), up(t), late() }
@@ -345,12 +345,80 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
         };
       },
     },
+
+    // The last two are locked at first: `after` is how many matches somebody in the room must have played.
+    toss: {
+      name: 'Into the nest', how: 'Pull back and let go, three times', after: 5, bg: '#4fb3e8', fg: INK, secs: 16, hold: true, show: v => `${3 - Math.floor(v / 1000)} of 3 in`,
+      bot: (r, s) => { let h = 0; for (let i = 0; i < 3; i++) h += r() < .12 + s * .6; return [(3 - h) * 1000 + r() * 850, 7500 + r() * 4500]; },
+      make(S) {
+        const nests = [0, 1, 2].map(i => [560 + S.rnd() * 250, 800 - S.rnd() * (120 + i * 130)]), from = [170, 790], G = .0021, FULL = 280;
+        let i = 0, hits = 0, sum = 0, grab = null, pull = [0, 0], fly = null, note = '', noteAt = -9999;
+        const speed = p => [-p[0] / FULL * 1.95, -p[1] / FULL * 1.95], aim = (x, y) => { const d = Math.hypot(x, y) || 1, k = Math.min(d, FULL) / d; return [x * k, y * k]; };
+        const land = (t, off, hit) => { if (hit) hits++; sum += Math.min(300, off); note = hit ? 'In!' : off < 130 ? 'So close!' : 'Missed'; noteAt = t; S.play(hit ? 'good' : 'crack'); fly = null; if (++i === 3) S.done((3 - hits) * 1000 + sum); };
+        const step = (h, t) => {
+          const [nx, ny] = nests[i], y = fly.y; fly.vy += G * h; fly.x += fly.vx * h; fly.y += fly.vy * h; fly.r += h / 160; fly.off = Math.min(fly.off, Math.hypot(fly.x - nx, fly.y - ny));
+          if (fly.vy > 0 && y <= ny && fly.y > ny && Math.abs(fly.x - nx) < 82) return land(t, Math.abs(fly.x - nx) / 2, true);
+          if (fly.y > 930 || fly.x > 1300 || fly.x < -400) land(t, fly.off, false);
+        };
+        return {
+          draw(t, dt) {
+            const c = S.c; if (S.idle) { t = S.now() - S.t0; const T = t % 2600; if (T < 1200) { fly = null; const f = clamp(T / 900, 0, 1); pull = [-190 * f, 150 * f]; grab = [0, 0]; } else if (grab) { grab = null; const [a, b] = [1.12, -1.3]; fly = { x: from[0], y: from[1], vx: a, vy: b, r: 0, off: 999, at: T }; } if (fly) { const u = T - 1200; fly.x = from[0] + 1.12 * u * .42; fly.y = Math.min(700, from[1] - 1.36 * u * .72 + .0021 * u * u * .26); } }
+            else if (fly) for (let left = Math.min(dt, 60); left > 0 && fly; left -= 4) step(Math.min(4, left), t);
+            c.fillStyle = '#8fcf4f'; c.fillRect(-2000, 880, 5000, 900);
+            const [nx, ny] = S.idle ? [660, 700] : nests[Math.min(i, 2)];
+            box(c, nx - 14, ny + 20, 28, 900 - ny, 8, '#7a2b1e'); oval(c, nx, ny + 24, 104, 40, '#7a4a1e'); oval(c, nx, ny + 8, 92, 24, '#4a2a10');
+            for (let k = 0; k < 7; k++) line(c, [[nx - 100 + k * 30, ny + 14 + (k % 2) * 12], [nx - 76 + k * 30, ny + 40 - (k % 3) * 9]], 6, '#c98a3a');
+            line(c, [[from[0] - 34, from[1] + 5], [from[0], from[1] + 60], [from[0], 890]], 24, '#7a2b1e'); line(c, [[from[0] + 34, from[1] + 5], [from[0], from[1] + 60]], 24, '#7a2b1e');
+            if (!fly && i < 3) {
+              const x = from[0] + (grab ? pull[0] * .55 : 0), y = from[1] + (grab ? pull[1] * .55 : 0); line(c, [[from[0] - 34, from[1]], [x, y + 8], [from[0] + 34, from[1]]], 9, RED);
+              if (grab) { const [vx, vy] = speed(pull); for (let k = 1; k < 8; k++) { const h = k * 55; dot(c, from[0] + vx * h, from[1] + vy * h + G * h * h / 2, 10 - k, SHELL); } }
+              S.me(c, x, y, 110);
+            }
+            if (fly) { c.save(); c.translate(fly.x, fly.y); c.rotate(fly.r); S.me(c, 0, 0, 100); c.restore(); }
+            for (let k = 0; k < 3; k++) dot(c, 390 + k * 60, 960, 17, k < i ? INK : 'rgba(59,18,48,.25)');
+            if (t - noteAt < 1000) text(c, note, 450, 250, 92);
+          },
+          down(x, y) { if (!fly && i < 3) { grab = [x, y]; pull = [0, 0]; } }, move(x, y) { if (grab) pull = aim(x - grab[0], y - grab[1]); },
+          up() { if (!grab) return; grab = null; if (Math.hypot(...pull) < 45) return S.toast('Pull further back'); const [vx, vy] = speed(pull); fly = { x: from[0], y: from[1], vx, vy, r: 0, off: 999 }; S.play('jump'); },
+          late: () => (3 - hits) * 1000 + sum + (3 - i) * 300, demo: T => { const C = T % 2600, f = clamp(C / 900, 0, 1); return { x: 200 - 110 * f, y: 800 + 90 * f, down: C < 1200 }; },
+        };
+      },
+    },
+
+    pans: {
+      name: 'Out of the pan', how: 'Slide your egg away from the shadows', after: 15, bg: '#f2c14e', fg: INK, secs: 15, hold: true, show: v => v <= -15000 ? 'Never hit' : secs(-v),
+      bot: (r, s) => { const v = Math.min(15000 + r() * 90, 3500 + s * 7500 + r() * 5000); return [-v, Math.min(v, 14900)]; },
+      make(S) {
+        let x = 450, y = 600, hand = null, next = 700, n = 0, near = 0, dead = 0; const list = [];
+        const put = (t, a, b) => { const k = clamp(t / 14000, 0, 1); list.push({ x: clamp(a, 90, 810), y: clamp(b, 270, 900), r: 132 + 48 * k, at: t, wait: 1000 - 450 * k }); };
+        return {
+          draw(t) {
+            const c = S.c; if (S.idle) { t = S.now() - S.t0; const T = t % 2400, f = clamp((T - 500) / 500, 0, 1); x = 330 + 270 * f; y = 600; if (!list.length || T < list.T) { list.length = 0; list.push({ x: 330, y: 600, r: 150, at: t - T, wait: 1300 }); } list.T = T; }
+            else if (!S.over) {
+              while (t > next) { const k = clamp(t / 14000, 0, 1); if (n++ % 2) put(next, 90 + S.rnd() * 720, 270 + S.rnd() * 630); else put(next, x + (S.rnd() - .5) * 90, y + (S.rnd() - .5) * 90); next += 700 - 490 * k; }
+              for (const p of list) if (!p.hit && t > p.at + p.wait) { p.hit = 1; const d = Math.hypot(p.x - x, p.y - y); if (d < p.r + 14) { dead = t; S.play('crack'); S.done(-t); break; } S.play('chop'); if (d < p.r + 75) { near++; S.toast('Close!'); } }
+            }
+            for (let k = 0; k < 6; k++) for (let j = 0; j < 6; j++) if ((k + j) % 2) box(c, k * 150, 200 + j * 135, 150, 135, 0, 'rgba(255,255,255,.16)');
+            for (const p of list) { const f = (t - p.at) / p.wait; if (f < 0 || f > 1.45) continue;
+              if (f < 1) { dot(c, p.x, p.y, p.r, 'rgba(59,18,48,.16)'); dot(c, p.x, p.y, p.r * f, 'rgba(59,18,48,.45)'); }
+              else { c.globalAlpha = clamp((1.45 - f) / .25, 0, 1); c.save(); c.translate(p.x, p.y); c.rotate(p.x / 140); box(c, p.r - 8, -20, 170, 40, 18, '#7a2b1e'); dot(c, 0, 0, p.r, INK); dot(c, 0, 0, p.r * .8, '#5c2a4c'); c.restore(); c.globalAlpha = 1; } }
+            if (dead) { oval(c, x, y, 96, 74, SHELL); dot(c, x, y, 36, YOLK); } else { oval(c, x, y + 46, 40, 12, 'rgba(59,18,48,.25)'); S.me(c, x, y, 118); }
+          },
+          down(a, b) { hand = [a, b]; }, move(a, b) { if (hand && !dead) { x = clamp(x + (a - hand[0]) * 1.25, 50, 850); y = clamp(y + (b - hand[1]) * 1.25, 240, 930); } hand = [a, b]; },
+          late: () => -15000 - near * 10, demo: T => { const f = clamp((T % 2400 - 500) / 500, 0, 1); return { x: 330 + 270 * f, y: 660, down: true }; },
+        };
+      },
+    },
   };
+
+  EGG.unlocked = matches => Object.keys(G).filter(k => (G[k].after || 0) <= matches);
+  // A result worth remembering: a finished run or a right answer.
+  EGG.counts = (k, v) => k === 'cups' ? v < 5000 : k === 'count' ? v < 1e5 : k === 'drop' ? v <= -1000 : k === 'toss' ? v < 3000 : v < 1e6;
 
   // How close two results were, in words, or '' where the difference says nothing.
   EGG.gap = (k, a, b) => {
     const d = Math.abs(a - b); if (a >= 1e6 || b >= 1e6) return '';
-    if (['mash', 'boil', 'odd', 'order', 'fox', 'spoon'].includes(k)) return d < 10 ? 'a hair' : secs(d);
+    if (['mash', 'boil', 'odd', 'order', 'fox', 'spoon', 'pans'].includes(k)) return d < 10 ? 'a hair' : secs(d);
     if (k === 'drop') { const n = Math.abs(Math.floor(-a / 1000) - Math.floor(-b / 1000)); return n ? `${n} ${n > 1 ? 'eggs' : 'egg'}` : 'a hair'; }
     if (k === 'halves' || k === 'round') return `${(d / (k === 'round' ? 1000 : 2000)).toFixed(1)}%`;
     return '';
