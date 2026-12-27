@@ -49,8 +49,21 @@ test('cutting and circles are measured correctly', () => {
   assert(EGG.roundness(ring(200, 200)).pct > 99); const o = EGG.roundness(ring(220, 180)).pct; assert(o > 60 && o < 85, o); assert(EGG.roundness(ring(200, 200, 3)).why); assert(EGG.roundness(ring(40, 40)).why); assert(EGG.roundness([[1, 1]]).why);
 });
 test('every game explains itself and its results in words', () => { assert.equal(Object.keys(EGG.GAMES).length, 12); const r = EGG.luck(3); for (const [k, g] of Object.entries(EGG.GAMES)) { assert(g.how.length < 45); for (let i = 0; i < 500; i++) { const [v, ms] = g.bot(r, r()); assert(Number.isFinite(v) && ms <= g.secs * 1000 + 100, k + ms); assert(!/NaN|undefined/.test(EGG.show(k, v))); } } });
+test('alone with the computer, being knocked out ends the game', () => {
+  const g = make(), [me] = people(g, 1); for (let i = 0; i < 4; i++) EGG.addBot(g); g.start(); const [, ...bots] = g.players;
+  const lose = () => round(g, [[me, 100], ...bots.map((b, i) => [b, i])]);
+  lose(); assert(me.alive); until(g, () => g.phase === 'intro'); lose(); assert(!me.alive); assert(g.alive().length > 1);
+  run(g, 4700); assert.equal(g.phase, 'over'); assert.equal(g.winner, null); assert(g.players.every(p => !p.wins));
+  g.handle(me.id, { t: 'start' }); assert.equal(g.phase, 'intro'); assert(me.alive && me.lives === 2);
+});
+test('with friends the match carries on, even if one of them has dropped out', () => {
+  const g = make(), [a, b] = people(g, 2); EGG.addBot(g); EGG.addBot(g); g.start(); const rest = g.players.slice(2);
+  const lose = () => round(g, [[a, 100], [b, 1], ...rest.map((p, i) => [p, i + 2])]);
+  lose(); until(g, () => g.phase === 'intro'); lose(); assert(!a.alive); g.leave(b.id);
+  until(g, () => g.phase !== 'result'); assert.notEqual(g.phase, 'over');
+});
 test('300 full matches with computer players', () => {
-  let longest = 0, total = 0; for (let i = 0; i < 300; i++) { const g = make(i), bots = new EGG.Bots(g); g.add({ name: 'Me' }); for (let k = 0; k < 1 + i % 11; k++) EGG.addBot(g); g.start(); const t = clock; until(g, () => g.phase === 'over', bots); assert(g.winner); longest = Math.max(longest, clock - t); total += clock - t; }
+  let longest = 0, total = 0; for (let i = 0; i < 300; i++) { const g = make(i), bots = new EGG.Bots(g); g.add({ name: 'Me' }); for (let k = 0; k < 1 + i % 11; k++) EGG.addBot(g); g.start(); const t = clock; until(g, () => g.phase === 'over', bots); assert(g.winner || !g.players[0].alive); longest = Math.max(longest, clock - t); total += clock - t; }
   console.log(`     average ${(total / 3e5).toFixed(0)} s, longest ${(longest / 1000).toFixed(0)} s`);
 });
 console.log(n + ' tests passed');

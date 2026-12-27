@@ -4,7 +4,7 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
 {
   const GRACE = 3000;       // extra wait for results from slow connections
   const NONE = 3e6;         // the result of somebody who sent nothing
-  const T = { first: 5600, again: 3800, result: 7500, hatch: 4200, pause: 6000 };
+  const T = { first: 5600, again: 3800, result: 7500, last: 4500, hatch: 4200, pause: 6000 };
 
   EGG.Game = class {
     // send(playerId, message) delivers to one player.
@@ -65,6 +65,8 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
     }
 
     // ---- the flow of a match ----
+    // The only person playing is out, so nothing is left but computers playing each other.
+    soloOut() { const humans = this.players.filter(p => !p.bot); return humans.length === 1 && !humans[0].alive; }
     time(ms) { this.span = ms; this.end = this.now() + ms; }
     lobby() { this.phase = 'lobby'; this.end = 0; this.players = this.players.filter(p => p.on || p.offAt === this.now()); for (const p of this.players) p.alive = true; this.scores = {}; this.change(); }
     start() {
@@ -94,9 +96,10 @@ var EGG = globalThis.EGG || (globalThis.EGG = {});
       const out = hit.filter(p => !p.alive).map(p => p.id), res = {}; for (const p of this.players) if (p.alive || hit.includes(p) || p.id in this.scores) res[p.id] = s(p);
       const win = hit.length ? up.find(p => s(p) === best).id : null;
       this.res = { v: res, hit: hit.map(p => p.id), out, win }; this.hist.push({ k: this.k, win: this.get(win)?.name || '', out: out.map(id => this.get(id).name) });
-      this.splats = {}; this.thrown = {}; this.phase = 'result'; this.time(T.result); this.change();
+      this.splats = {}; this.thrown = {}; this.phase = 'result'; this.time(this.soloOut() ? T.last : T.result); this.change();
     }
     after() {
+      if (this.soloOut() && this.alive().length > 1) { this.phase = 'over'; this.end = 0; return this.change(); } // over, with no winner
       const n = this.alive().length, pan = this.active().filter(p => !p.alive);
       if (!this.usedHatch && n > 1 && n <= (this.big > 5 ? 3 : 2) && pan.length > 1) { // once a match, the best fried egg comes back
         const p = pan.reduce((a, b) => b.pan > a.pan ? b : a); this.usedHatch = true; p.alive = true; p.lives = 1; this.hatched = p.id; delete this.splats[p.id];
