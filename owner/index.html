@@ -8,136 +8,82 @@
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../home/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../home/style.css">
-<style>
-  [hidden] { display: none !important; }
-  .own { max-width: 46rem; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom)); line-height: 1.5; }
-  .own h1 { margin: 28px 0 12px; font-size: 32px; }
-  .own h2 { margin: 36px 0 10px; font-size: 22px; }
-  .own input[type=password] { box-sizing: border-box; width: 100%; min-height: 48px; margin: 8px 0; padding: 8px 12px; border: 2px solid var(--soft); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 16px; }
-  .own button { min-height: 44px; padding: 6px 16px; border: 2px solid var(--soft); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-  .own button[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: Canvas; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .scroll { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { padding: 8px 6px; border-bottom: 1px solid rgba(128,128,128,.3); text-align: right; white-space: nowrap; }
-  th:first-child, td:first-child { text-align: left; }
-  #days td:last-child { width: 60%; text-align: left; }
-  #days i { display: inline-block; height: 12px; margin-right: 8px; border-radius: 6px; background: #5a6cff; }
-  #notes { padding: 0; list-style: none; }
-  #notes li { padding: 12px 0; border-bottom: 1px solid rgba(128,128,128,.3); }
-  #notes p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #notes .who { font-weight: 600; }
-  #notes .who a { margin-left: 10px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
-  #notes small { color: var(--soft); margin-right: 12px; }
-  @media (max-width: 480px) { table { font-size: 14px; } th, td { padding: 8px 3px; white-space: normal; } th { vertical-align: bottom; font-size: 13px; } #days td { white-space: nowrap; } }
-  .own label { display: flex; gap: 10px; align-items: center; margin-top: 16px; min-height: 44px; }
-  .own label input { width: 22px; height: 22px; flex: none; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="page">
-  <main class="own">
+<main class="own">
+  <header>
     <a class="brand" href="../"><img src="../home/mark.svg" width="32" height="32" alt="">Game Over Bhai</a>
-    <h1>Owner’s page</h1>
-    <p id="status" role="status"></p>
+    <h1>Who’s playing</h1>
+  </header>
+  <p id="status" role="status"></p>
 
-    <form id="signin" hidden>
-      <label for="key" style="display:block">Your owner key</label>
-      <input id="key" type="password" autocomplete="current-password" required>
-      <button type="submit">Open</button>
-    </form>
+  <form id="signin" class="panel" hidden>
+    <label for="key">Your owner key</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <button type="submit" class="main">Open</button>
+    <p>No key at hand? <a href="#sample">Look at it with made-up numbers</a></p>
+  </form>
 
-    <div id="board" hidden>
-      <div class="row" id="ranges" role="group" aria-label="Period">
-        <button type="button" data-r="today">Today</button>
-        <button type="button" data-r="week">7 days</button>
-        <button type="button" data-r="month">30 days</button>
-        <button type="button" id="again">Refresh</button>
+  <div id="board" hidden>
+    <p id="sampleNote" class="panel note" hidden><b>These numbers are made up,</b> to show what the page looks like. <a href="#">Open the real ones</a></p>
+
+    <div class="filters">
+      <div id="ranges" role="group" aria-label="Period">
+        <button type="button" data-r="1">Today</button><button type="button" data-r="7">7 days</button><button type="button" data-r="30">30 days</button><button type="button" data-r="90">90 days</button>
       </div>
-
-      <h2>Games</h2>
-      <p id="home"></p>
-      <div class="scroll"><table><thead><tr><th>Game</th><th>Opened</th><th>Played</th><th>Rooms</th><th>Joined</th></tr></thead><tbody id="games"></tbody></table></div>
-      <p><small>Opened: the page loaded. Played: a minute on screen after a tap or key. Joined: friends who came into a room. These count visits, not different people.</small></p>
-
-      <h2>Last 14 days</h2>
-      <table><tbody id="days"></tbody></table>
-
-      <h2>Feedback</h2>
-      <ul id="notes"></ul>
-
-      <label><input type="checkbox" id="mine"> Don’t count plays from this device</label>
-      <p><button type="button" id="out">Forget my key on this device</button></p>
+      <select id="game" aria-label="Game"></select>
+      <button type="button" id="again">Refresh</button>
     </div>
-  </main>
-</div>
-<script>
-{
-  const $ = id => document.getElementById(id), KEY = 'peak.ownerKey';
-  const store = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch {} return null; };
-  let key = store(KEY) ?? '', data = null, range = 'week';
-  const el = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
-  const name = g => g.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
-  const ask = (path, method = 'GET') => fetch(`/api/owner${path}`, { method, headers: { Authorization: `Bearer ${key}` } });
-  const signIn = why => { $('board').hidden = true; $('signin').hidden = false; $('status').textContent = why; };
 
-  async function load() {
-    if (!key) return signIn('');
-    $('status').textContent = 'Loading…';
-    let r, body;
-    try { r = await ask(''); body = await r.json().catch(() => null); } catch { return signIn('Could not reach the site. Check the key has only ordinary letters, numbers and symbols, and that you are online.'); }
-    if (r.status === 401) { store(KEY, null); key = ''; return signIn('That key is not right.'); }
-    if (r.status === 503) return signIn(body?.error === 'short' ? 'The OWNER_KEY in Cloudflare is too short. Use at least 12 characters.' : 'Not set up yet. In Cloudflare, add a secret called OWNER_KEY to the gameoverbhai Worker.');
-    if (!r.ok || !body) return signIn('Something went wrong. Please try again.');
-    data = body; store(KEY, key);
-    if (store('peak.mine') === null) store('peak.mine', '1');   // the owner's own visits would flatter the numbers
-    $('mine').checked = store('peak.mine') === '1';
-    $('status').textContent = ''; $('signin').hidden = true; $('board').hidden = false; $('key').value = '';
-    draw();
-  }
+    <div id="tiles" role="group" aria-label="Choose a number to see in the charts"></div>
+    <p id="under" class="small"></p>
 
-  function draw() {
-    for (const b of $('ranges').querySelectorAll('[data-r]')) b.setAttribute('aria-pressed', b.dataset.r === range);
-    const from = data[range], total = new Map(), byDay = new Map();
-    for (const c of data.counts) {
-      if (c.what === 'open' && c.game !== 'home') byDay.set(c.day, (byDay.get(c.day) ?? 0) + c.n);
-      if (c.day < from) continue;
-      const g = total.get(c.game) ?? { open: 0, play: 0, room: 0, join: 0 }; g[c.what] += c.n; total.set(c.game, g);
-    }
-    $('home').textContent = `Home page visits: ${total.get('home')?.open ?? 0}`;
-    const rows = [...total].filter(([g]) => g !== 'home').sort((a, b) => b[1].play - a[1].play || b[1].open - a[1].open);
-    $('games').replaceChildren(...rows.map(([g, n]) => { const tr = el('tr'); tr.append(el('td', name(g)), ...['open', 'play', 'room', 'join'].map(w => el('td', n[w]))); return tr; }));
-    if (!rows.length) { const tr = el('tr'), td = el('td', 'Nothing counted in this period yet.'); td.colSpan = 5; tr.append(td); $('games').append(tr); }
+    <div class="two">
+      <section class="panel"><h2 id="trendTitle"></h2><div id="trend"></div></section>
+      <section class="panel"><h2 id="rankTitle"></h2><div id="rank"></div></section>
+    </div>
 
-    const days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(data.today) - i * 86400000).toISOString().slice(0, 10)), most = Math.max(1, ...days.map(d => byDay.get(d) ?? 0));
-    $('days').replaceChildren(...days.map(d => {
-      const tr = el('tr'), td = el('td'), bar = el('i'), n = byDay.get(d) ?? 0;
-      bar.style.width = `${(n / most) * 55}%`; td.append(bar, `${n} opened`);
-      tr.append(el('td', new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })), td); return tr;
-    }));
+    <section class="panel" id="peopleCard">
+      <h2>Who played what</h2>
+      <p id="peopleNote" class="small"></p>
+      <div id="people"></div>
+      <button type="button" id="morePeople" hidden></button>
+    </section>
 
-    $('notes').replaceChildren(...data.notes.map(n => {
-      const li = el('li'), bin = el('button', 'Delete');
-      bin.type = 'button';
-      bin.onclick = async () => { if (!confirm('Delete this message?')) return; if ((await ask(`/note/${n.id}`, 'DELETE')).ok) { data.notes = data.notes.filter(x => x.id !== n.id); draw(); } };
-      if (n.name || n.email) {
-        const who = el('p', n.name || ''); who.className = 'who';
-        if (n.email) { const mail = el('a', n.email); mail.href = `mailto:${encodeURIComponent(n.email).replace('%40', '@')}`; who.append(mail); }
-        li.append(who);
-      }
-      li.append(el('p', n.words), el('small', `${n.game === 'home' ? 'Home page' : name(n.game)}, ${n.device}, ${new Date(n.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`), bin);
-      return li;
-    }));
-    if (!data.notes.length) $('notes').append(el('li', 'No messages yet.'));
-  }
+    <div class="two">
+      <section class="panel" id="latestCard">
+        <h2>Latest games</h2>
+        <div id="one" hidden><b></b><button type="button" id="everyone">Show everyone</button><button type="button" id="forget">Delete this name</button></div>
+        <ul id="latest"></ul>
+        <button type="button" id="moreLatest" hidden>Show more</button>
+      </section>
+      <div class="stack">
+        <section class="panel"><h2>When they play</h2><p id="whenNote" class="small"></p><div id="when"></div></section>
+        <section class="panel"><h2>Alone or in a room</h2><div id="together"></div></section>
+        <section class="panel"><h2>Phone or computer</h2><div id="device"></div></section>
+      </div>
+    </div>
 
-  $('signin').onsubmit = e => { e.preventDefault(); key = $('key').value.trim(); load(); };
-  $('ranges').onclick = e => { const r = e.target.dataset.r; if (r) { range = r; draw(); } };
-  $('again').onclick = load;
-  $('mine').onchange = () => store('peak.mine', $('mine').checked ? '1' : '0');
-  $('out').onclick = () => { store(KEY, null); key = ''; data = null; signIn('Key forgotten on this device.'); };
-  load();
-}
-</script>
+    <section class="panel">
+      <h2>All the numbers</h2>
+      <div class="scroll"><table><thead><tr><th>Game</th><th>Opened</th><th>Stayed a minute</th><th>Rooms</th><th>Friends joined</th></tr></thead><tbody id="numbers"></tbody></table></div>
+      <p class="small">Opened: the page loaded. Stayed a minute: a minute on screen after a tap or a key. Friends joined: people who came into someone’s room. These count visits, not different people.</p>
+    </section>
+
+    <section class="panel"><h2>Feedback</h2><ul id="notes"></ul></section>
+
+    <section class="panel">
+      <h2>This device</h2>
+      <label class="tick"><input type="checkbox" id="mine"> Don’t count what I play on this device</label>
+      <button type="button" id="out">Forget my key on this device</button>
+    </section>
+  </div>
+</main>
+<div id="tip" hidden></div>
+<script src="../shared/nickname.js"></script>
+<script src="sample.js"></script>
+<script src="charts.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

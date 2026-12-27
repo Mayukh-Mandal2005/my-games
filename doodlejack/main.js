@@ -31,7 +31,7 @@
     } catch { const t = setInterval(fn, ms); return () => clearInterval(t); }
   };
   const token = () => joinTok ||= keep.get('tok', sessionStorage) || (t => (keep.set('tok', t, sessionStorage), t))(Math.random().toString(36).slice(2) + Date.now().toString(36));
-  const myName = () => $('name').value.trim() || castName().slice(0, 14) || 'Player';
+  const myName = () => NAME($('name').value);
   const castName = () => DJ.CAST[(face[5] | 0) - 1]?.name || '';
 
   function runHost(p, from) {

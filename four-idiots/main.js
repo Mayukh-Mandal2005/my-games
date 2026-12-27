@@ -66,7 +66,7 @@
     } catch { const t = setInterval(fn, ms); return () => clearInterval(t); }
   };
   const token = () => joinTok ||= keep.get('tok', 'sessionStorage') || (t => (keep.set('tok', t, 'sessionStorage'), t))(Math.random().toString(36).slice(2) + Date.now().toString(36));
-  const myName = () => $('name').value.trim();
+  const myName = () => NAME($('name').value);
 
   // The host's clock. Called every frame, and by the timer when the tab is hidden.
   function runWorld() {

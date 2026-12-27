@@ -55,7 +55,7 @@ function pack(page) {
     if (link.endsWith('.min.js')) return tag;   // big, and never changes under the same name
     const code = module ? withImports(local(link)) : read(link);
     if (/<\/script|<!--/i.test(code)) throw new Error(`${link} contains text that would end its script early`);
-    if (!/(^|\/)(count|feedback|qr|qrcode)\.js$/.test(link)) rules.update(code.replaceAll('\r\n', '\n'));
+    if (!/(^|\/)(count|nickname|feedback|qr|qrcode)\.js$/.test(link)) rules.update(code.replaceAll('\r\n', '\n'));
     return `<script${module ?? ''} data-src="${link}">\n${code}\n//# sourceURL=${local(link)}\n</script>`;
   });
   const left = html.match(/<script[^>]* src="(?![^"]*\.min\.js")[^>]*>|<link[^>]*stylesheet[^>]*>/);

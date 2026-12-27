@@ -31,7 +31,7 @@
     }
   }
 
-  const room = new NR.Room({ profile: () => ({ name: $('name').value.trim(), k }), info: onInfo, fx, lost: yes => $('lost').classList.toggle('on', yes), left: why => { NR.controls.release(); setHash(''); invited(''); $('note').textContent = why; screen('home'); startDemo(); } });
+  const room = new NR.Room({ profile: () => ({ name: NAME($('name').value), k }), info: onInfo, fx, lost: yes => $('lost').classList.toggle('on', yes), left: why => { NR.controls.release(); setHash(''); invited(''); $('note').textContent = why; screen('home'); startDemo(); } });
 
   NR.room = room; // so you can look inside a running game from the browser's console
 
