@@ -67,6 +67,9 @@ svg { display: block; width: 100%; height: 100%; }
 /* Lobby */
 #lobby { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px 30px; align-content: start; }
 .invite { grid-row: 1; } .setup { grid-column: 2; grid-row: 1 / 3; align-self: start; display: grid; gap: 14px; }
+.open #codeBig { display: none; } .open .crowd { grid-column: 2; grid-row: 1; }
+/* A robot badge on every computer player in a room of strangers. */
+.pic.cpu { position: relative; } .pic.cpu::after { content: ''; position: absolute; right: -4px; bottom: -2px; width: max(15px, 42%); aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='6' fill='%23ffc93c' stroke='%2314211f' stroke-width='2'/%3E%3Cpath d='M12 4v4' stroke='%2314211f' stroke-width='2'/%3E%3Crect x='5' y='8' width='14' height='10' rx='2.500' fill='%2314211f'/%3E%3Ccircle cx='9.500' cy='13' r='1.700' fill='%23fff'/%3E%3Ccircle cx='14.500' cy='13' r='1.700' fill='%23fff'/%3E%3C/svg%3E") center / contain; }
 #codeBig { font: 800 58px/1.1 var(--type); letter-spacing: .06em; } #inviteText { margin-bottom: 14px; color: var(--soft); }
 #crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; margin: 22px 0 16px; }
 #crowd li { text-align: center; font-weight: 700; position: relative; overflow-wrap: anywhere; }
@@ -195,7 +198,7 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
 }
 @media (max-width: 760px) {
   main { padding: 4px 14px 20px; } header { padding: 4px 14px; }
-  #home, #lobby { grid-template-columns: minmax(0, 1fr); gap: 22px; } .setup { grid-column: 1; grid-row: auto; }
+  #home, #lobby { grid-template-columns: minmax(0, 1fr); gap: 22px; } .setup, .open .crowd { grid-column: 1; grid-row: auto; }
   h1 { font-size: 54px; } .lead { font-size: 18px; margin: 8px 0 16px; } #enter { padding: 16px; } #caption { min-height: 0; margin-top: 16px; font-size: 18px; } [data-screen=home] header { min-height: 0; }
   /* The start button stays in reach however long the settings are. */
   #start { position: fixed; z-index: 1; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); min-height: 54px; box-shadow: 0 0 0 6px #12493fd9, 0 8px 24px #0008; } #start:disabled { opacity: 1; background: #b9c9c4; } #lobby:has(#start:not([hidden])) { padding-bottom: 96px; }
@@ -263,7 +266,7 @@ dialog { border: 0; padding: 20px; width: min(620px, 94vw); background: #fff; co
   body:not(.kb) #app #players { grid-area: 2 / 1; display: flex; flex-direction: column; overflow: hidden auto; background: none; box-shadow: none; border-radius: 0 8px 8px 0; }
   #players li { flex: 1 1 0; min-height: 34px; max-height: 74px; } #players li.me b { color: var(--biro); } #players li.me.turn b { color: var(--tape); }
   #players button { height: 100%; min-height: 0; grid-template-columns: 32px 1fr auto; gap: 0 8px; padding: 2px 8px; } #players .pic { width: 32px; height: 32px; margin: 5px 0 0; } #players b { max-width: none; font-size: 15px; } #players :is(small, .plus) { grid-column: auto; font-size: 13px; line-height: 1.2; } #players li:has(.plus) .plus { grid-area: 2 / 2; margin: 0; align-self: start; } #players button { align-content: center; } #players .turn .busy { display: block; width: 20px; height: 20px; }
-  #players .more { display: block; background: none; color: #fff; } #players .more button { display: block; } #players .more b { font-size: 14px; text-decoration: underline; } 
+  #players li.more { display: block; background: none; color: #fff; } #players .more button { display: block; } #players .more b { font-size: 14px; text-decoration: underline; } 
   #players.slim li { min-height: 19px; } #players.slim .more { display: none; } #players.slim button { padding-block: 0; grid-template-columns: 20px 1fr auto; gap: 6px; } #players.slim .pic { width: 18px; height: 18px; margin: 3px 0 0; grid-row: 1; } #players.slim div:not(.pic) { display: flex; align-items: baseline; gap: 6px; } #players.slim b { flex: 1; font-size: 13px; } #players.slim small { font-size: 12px; } #players.slim .unit { display: none; }
   #players.slim li:has(.plus) .plus { grid-area: 1 / 3; font-size: 13px; }
   body:not(.kb) #app #players.tiny { display: grid; grid-template-columns: 1fr 1fr; } #players.tiny li { min-height: 0; } #players.tiny :is(small, .plus, .busy) { display: none; } #players.tiny button { padding: 0 3px; gap: 3px; } #players.tiny b { font-size: 11px; }

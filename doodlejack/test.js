@@ -240,7 +240,9 @@ test('a round is one turn each, and everyone is told which turn it is', () => {
 });
 test('public rooms start by themselves, nobody is in charge, and computer players make up the numbers', () => {
   const g = make(), bots = new DJ.Bots(g); g.public = true; g.max = 8; const a = g.add({ name: 'A' });
-  run(g, 2500, bots); assert.equal(g.phase, 'choose'); assert.equal(g.players.filter(p => p.bot).length, 2);
+  run(g, 2500, bots); assert.equal(g.players.length, 1); run(g, 1500, bots); assert.equal(g.phase, 'lobby'); assert.equal(g.players.filter(p => p.bot).length, 2, 'the computers join before the game starts'); g.flush();
+  assert(box[a.id].some(m => m.k === 'sys' && /computers are joining/.test(m.text)));
+  run(g, 6000, bots); assert.equal(g.phase, 'choose');
   const b = g.add({ name: 'B' }); assert.equal(g.turns, 4, 'somebody who arrives gets a turn in this round'); assert(g.queue.includes(b.id));
   const cfg = JSON.stringify(g.cfg); g.handle(a.id, { t: 'cfg', c: { ...g.cfg, secs: 180 } }); assert.equal(JSON.stringify(g.cfg), cfg, 'the first one in cannot change the settings');
   g.handle(a.id, { t: 'kick', who: b.id }); assert(g.get(b.id).on, 'or throw anybody out alone');
@@ -248,7 +250,7 @@ test('public rooms start by themselves, nobody is in charge, and computer player
   g.handle(b.id, { t: 'kick', who: a.id }); assert.equal(gone, null); g.handle(c.id, { t: 'kick', who: a.id }); assert.equal(gone, a.id, 'two others can remove even the first one in');
 });
 test('public rooms: an artist who never draws does not hold everyone up, and chat cannot be flooded', () => {
-  const g = make(), [a, b, c] = ['A', 'B', 'C'].map(name => g.add({ name })); g.public = true; run(g, 2500); g.pick(0); run(g, 26000); assert.equal(g.phase, 'reveal'); assert.equal(g.why, 'idle');
+  const g = make(), [a, b, c] = ['A', 'B', 'C'].map(name => g.add({ name })); g.public = true; run(g, 9500); g.pick(0); run(g, 26000); assert.equal(g.phase, 'reveal'); assert.equal(g.why, 'idle');
   const before = box[b.id].filter(m => m.t === 'chat' && m.k === 'say').length; for (let i = 0; i < 20; i++) g.handle(a.id, { t: 'say', text: 'spam ' + i });
   assert.equal(box[b.id].filter(m => m.t === 'chat' && m.k === 'say').length - before, 6);
 });
