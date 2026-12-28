@@ -10,9 +10,9 @@
   const el = (tag, props = {}, ...kids) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) if (k === 'pic') e.innerHTML = v; else if (k in e) e[k] = v; else e.setAttribute(k, v);
-    e.append(...kids.filter(k => k != null)); return e;
+    e.append(...kids.flat().filter(k => k != null)); return e;
   };
-  const pic = p => el('div', { className: 'pic', pic: DJ.face(p.av) });
+  const pic = p => el('div', { className: p.bot && DJ.isPublic(code) ? 'pic cpu' : 'pic', pic: DJ.face(p.av) });
   const press = (b, on) => (b.setAttribute('aria-pressed', on), b);
 
   let face = keep.get('face') || DJ.anyone(), view = null, me = null, code = null, endAt = 0, prankEnd = 0, coolEnd = 0;
@@ -230,15 +230,19 @@
   const link = () => (DJ.config.shareBase || location.href.split('#')[0]) + '#' + code;
   function lobby() {
     const s = view, open = DJ.isPublic(code), boss = s.host === me && !open, people = s.players;
-    document.querySelector('.invite').hidden = solo; $('opts').hidden = open; $('codeBig').textContent = code || '';
+    document.querySelector('.invite').hidden = solo; document.querySelector('.setup').hidden = open; $('lobby').classList.toggle('open', open); $('codeBig').textContent = code || '';
     $('share').hidden = !navigator.share;
     $('crowdTitle').textContent = people.length === 1 ? 'Just you so far' : `${people.length} players`;
     $('crowd').replaceChildren(...people.map(p => el('li', {}, pic(p), p.name, el('small', {}, p.id === me ? 'You' : p.id === s.host ? 'Host' : p.bot ? 'Computer' : ''),
       boss && p.id !== me ? el('button', { type: 'button', onclick: () => toHost({ t: 'kick', who: p.id }) }, 'Remove') : null)));
+    const real = people.filter(p => !p.bot).length, fill = people.length > real;
+    $('inviteTitle').textContent = !open ? 'Invite your friends' : fill ? 'Computers are joining you' : real > 2 ? 'Everyone is here' : 'Looking for people';
+    $('inviteText').textContent = !open ? 'Send them the link. It opens straight into this room, with no sign-up.'
+      : fill ? `${real > 1 ? 'Only a few people are' : 'Nobody else is'} here yet, so computers will play with you. They have a robot badge, and real people take their places as they come.` : 'The game starts by itself in a few seconds.';
     $('addBot').hidden = !boss || people.length >= DJ.config.maxPlayers;
     options(s.cfg, boss, people.length);
     $('start').hidden = !boss; $('start').disabled = people.length < 2; $('start').textContent = people.length < 2 ? 'Waiting for one more player' : 'Start the game';
-    $('startNote').textContent = open ? 'The game starts by itself in a moment.' : !boss ? 'The host starts the game.' : people.length < 2 ? 'You need at least one more player.' : ''; $('startNote').hidden = !$('startNote').textContent;
+    $('startNote').textContent = !boss ? 'The host starts the game.' : people.length < 2 ? 'You need at least one more player.' : ''; $('startNote').hidden = !$('startNote').textContent;
   }
   // Built again only when something in it changed, so an open menu never closes under your finger.
   let explain = false;
@@ -291,11 +295,12 @@
     $('players').replaceChildren(...list.map(p => {
       const li = el('li', { className: [p.id === me && 'me', p.got && 'got', p.id === s.turn && 'turn', !p.on && 'off'].filter(Boolean).join(' ') },
         el('button', { type: 'button', onclick: () => person(p.id), 'aria-label': `${p.name}, ${p.score} points` }, el('span', { className: 'rank' }, '#' + rank(p)), pic(p),
-          el('div', {}, el('b', {}, p.name, p.id === me ? el('em', {}, ' (you)') : null), el('small', {}, s.run ? p.bot ? 'Guessing' : `${p.score} word${p.score === 1 ? '' : 's'}` : p.score, s.run ? '' : el('span', { className: 'unit' }, DJ.isPublic(code) && p.bot ? ', computer' : ` points${['vote', 'judge'].includes(s.ph) && p.voted ? ', voted' : s.ph === 'duel' && p.in ? ', done' : ''}`))),
+          el('div', {}, el('b', {}, p.name, p.id === me ? el('em', {}, ' (you)') : null), el('small', {}, s.run ? p.bot ? 'Guessing' : `${p.score} word${p.score === 1 ? '' : 's'}` : DJ.isPublic(code) && p.bot ? [el('span', { className: 'unit' }, 'Computer, '), p.score] : p.score, s.run ? '' : el('span', { className: 'unit' }, DJ.isPublic(code) && p.bot ? '' : ` points${['vote', 'judge'].includes(s.ph) && p.voted ? ', voted' : s.ph === 'duel' && p.in ? ', done' : ''}`))),
           p.delta ? el('span', { className: 'plus' }, '+' + p.delta) : p.id === s.turn ? el('span', { className: 'busy', pic: DJ.icons.pen }) : null));
       li.dataset.id = p.id; return li;
     }));
     if (!solo && code && !DJ.isPublic(code)) $('players').append(el('li', { className: 'more' }, el('button', { type: 'button', onclick: copyRoom }, el('b', {}, 'Copy the link'), el('small', {}, `Room ${code}`))));
+    if (!solo && DJ.isPublic(code) && s.players.some(p => p.bot && p.on)) $('players').append(el('li', { className: 'more' }, el('button', { type: 'button', onclick: () => flash('Not enough people are online right now, so computers fill the empty seats', 'good') }, el('b', {}, 'Why computers?'), el('small', {}, 'They fill empty seats'))));
     $('round').replaceChildren(...s.run ? [`Best ${Math.max(s.run.best, s.run.score)}`] : [`Round ${s.round}\u00a0of\u00a0${s.cfg.rounds}`, el('small', {}, `Turn ${s.turnNo}\u00a0of\u00a0${s.turns}`)]);
 
     // The one button that goes with the pen sits at the top corner of the board, where nothing else moves.
@@ -351,7 +356,7 @@
     else if (s.ph === 'choose') {
       o.append(el('p', { className: 'where' }, `Round ${s.round} of ${s.cfg.rounds}, turn ${s.turnNo} of ${s.turns}`));
       if (mine) o.append(h('Your turn. Pick a word to draw'), el('div', { className: 'cards' }, ...s.choices.map((t, i) => el('button', { type: 'button', onclick: () => toHost({ t: 'pick', i }) }, t, s.levels?.[i] ? el('small', {}, LEVELS[s.levels[i]]) : null))));
-      else o.append(pic(art), h(`${art.name} is choosing a word`), el('p', { className: 'hintline' }, learn(s)));
+      else o.append(pic(art), h(`${art.name}${DJ.isPublic(code) && art.bot ? ', a computer,' : ''} is choosing a word`), el('p', { className: 'hintline' }, learn(s)));
     } else if (s.ph === 'brief') {
       o.className = 'role' + (fk.faker ? ' faker' : '');
       if (fk.faker) o.append(h('You are the faker'), p(`Everyone else knows the word. All you know is: ${fk.cat}. Add your line, blend in, and work out what it is.`));

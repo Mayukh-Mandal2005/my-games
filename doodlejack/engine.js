@@ -106,7 +106,7 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
       if (!this.host && !bot) this.host = p.id;
       // In a public room nobody who has just arrived should wait a whole round for a turn.
       if (this.public && !bot && this.turns && !['lobby', 'over'].includes(this.phase)) { this.queue.push(p.id); this.turns++; }
-      this.say(null, { k: 'sys', text: `${p.name} joined` });
+      this.say(null, { k: 'sys', text: `${p.name} joined${this.public ? bot ? ' (computer)' : ', a real person' : ''}` });
       this.change();
       return p;
     }
@@ -194,13 +194,16 @@ var DJ = globalThis.DJ || (globalThis.DJ = {});
     // the numbers to three, so there is always a game to walk into.
     balance() {
       const want = Math.max(0, 3 - this.active().filter(p => !p.bot).length), bots = this.players.filter(p => p.bot);
+      if (bots.length < want) this.say(null, { k: 'sys', text: 'Not enough people are here yet, so computers are joining to play with you.' });
       for (let i = bots.length; i < want; i++) DJ.addBot(this);
       for (const b of bots.slice(want)) if (b.id !== this.turn || ['lobby', 'over'].includes(this.phase)) this.remove(b);
     }
     mindRoom() {
       const t = this.now();
       if (this.phase === 'lobby' || this.phase === 'over') {
-        this.autoAt ||= t + (this.phase === 'over' ? 12000 : 2000);
+        // Whoever comes in alone sees the computers join, and has time to read why.
+        this.autoAt ||= t + (this.phase === 'over' ? 12000 : 9000);
+        if (this.phase === 'lobby' && t >= this.autoAt - 6000) this.balance();
         if (t >= this.autoAt) { this.autoAt = 0; this.balance(); this.start(); }
       } else this.autoAt = 0;
       // An artist who has walked away from the screen should not cost everyone a minute.

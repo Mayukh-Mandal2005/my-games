@@ -33,7 +33,7 @@ The host's browser knows the secret word, so a technical host could peek. That i
 **Play** joins one of the public rooms (`DJ.PUBLIC` in `net.js`) that has a free seat, or opens one. Their codes contain a U and an A, which private codes never do. In them:
 
 - Everything goes through our server, never directly between browsers, so strangers don't see each other's IP address. The PeerJS backup is not used.
-- Nobody is in charge: the game starts by itself, settings are the usual ones, and computer players make up the numbers to three. Somebody who arrives gets a turn in the same round.
+- Nobody is in charge: the game starts by itself, settings are the usual ones, and computer players make up the numbers to three. The room says so before the first game (nine seconds, in which the computers join in plain sight), each one wears a robot badge, and real people take their places. Somebody who arrives gets a turn in the same round.
 - `clean.js` blanks swearing, links, numbers and handles in names and chat. Drawings cannot be filtered.
 - **Report** hides that player for you. Two reports or more, from at least half of the other people, remove them, including whoever runs the room.
 

@@ -36,7 +36,7 @@
           <button id="face" type="button" aria-label="Change your look"></button>
           <label>Your name<input id="name" maxlength="14" autocomplete="off" placeholder="Type a name"></label>
         </div>
-        <button id="play" class="big with-friends" type="button">Play<small>With anyone who’s online</small></button>
+        <button id="play" class="big with-friends" type="button">Play<small>With people online. Computers fill empty seats</small></button>
         <div class="pair with-friends"><button id="go" class="big" type="submit">Create a room</button><button id="showJoin" class="big" type="button" aria-expanded="false" aria-controls="joinBox">Join a room</button></div>
         <div id="joinBox" class="or with-friends" hidden>
           <label for="code" class="hide">Room code</label>
@@ -56,7 +56,7 @@
 
   <main id="lobby">
     <section class="sheet invite">
-      <h2>Invite your friends</h2>
+      <h2 id="inviteTitle">Invite your friends</h2>
       <p id="codeBig"></p>
       <p id="inviteText">Send them the link. It opens straight into this room, with no sign-up.</p>
       <div class="row"><button id="copy" class="big" type="button">Copy the link</button><button id="share" class="big pale" type="button">Share</button></div>
